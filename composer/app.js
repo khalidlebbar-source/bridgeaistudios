@@ -174,7 +174,7 @@
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
       + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
-      + '<hr>' + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
+      + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', '', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', '', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', '', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
       + tb('geoPdf', 'Géotechnique', 'geo', { on: !!(S.geo && S.geo.sondages && S.geo.sondages.length), tip: 'Charger le rapport géotechnique (PDF) : sondages et essais pressiométriques' })
@@ -1478,6 +1478,46 @@
     if (an.des.kind === 'acier') h += pRO('σ acier inférieur (ELS)', f0(sp.sAcier) + ' MPa ≤ ' + an.des.fy);
     return h;
   }
+  /* ───────── Groupes de pieux : transfert des appuis sur pieux vers le module HADÈS (hades.html) ─────────
+   * géométrie des fondations, descente de charges estimée (G, Q), freinage réparti, sol tiré du sondage retenu. */
+  function hadesOpen(id) {
+    const sups = M.supports.filter((s) => s.fo && s.fo.mode === 'pieux' && s.fo.n > 0);
+    if (!sups.length) { alert('Aucun appui fondé sur pieux : choisissez « Pieux forés » dans Appuis › Fondations.'); return; }
+    const gB = (S.hyp && S.hyp.gammaB) || 25, cb = M.cb || { gG: 1.35, gQ: 1.6, els: 1.2 };
+    const sd = S.geo && S.geo.sondages ? (S.geo.sondages.find((d) => S.spsNom === 'rapport : ' + d.sondage) || S.geo.sondages.find((d) => (d.essais || []).length >= 3)) : null;
+    const appuis = sups.map((s) => {
+      const fo = s.fo, D = fo.D, nb = fo.split ? fo.split.n : 1, nx = Math.max(1, fo.nr || 1), ny = Math.max(1, fo.m || Math.round(fo.n / nx / nb) || 1);
+      const ex = nx > 1 ? Math.max(fo.s || 3 * D, ((fo.Lx || 0) - 2 * D) / (nx - 1)) : 0, ey = ny > 1 ? Math.max(fo.sy || fo.s || 3 * D, ((fo.Ly || 0) - 2 * D) / (ny - 1)) : 0;
+      const e = fo.e || 1.5, Gb = (s.G + s.Gapp + gB * (fo.V || 0)) / nb, Q = s.Q / nb;
+      const md = (M.modules || []).find((m) => s.j >= m.a && s.j <= m.b) || { a: 0, b: M.xs.length - 1, L: M.Ltot || 0 };
+      const nSup = md.b - md.a + 1, Lm = md.L || 0;
+      const Hfr = (S.reglement === 'EC' ? Math.min(900, Math.max(180, 0.6 * 2 * 300 + 0.10 * 9 * 3 * Lm)) : 300) / nSup / nb;
+      const bras = (s.H || 0) + e;
+      const G = [0, 0, Gb, 0, 0, 0], Qv = [0, 0, Q, 0, 0, 0], Qh = [Hfr, 0, 0, 0, -Hfr * bras, 0];
+      const combos = C.hadesCombos({ G, Q: Qv, Qh, gG: cb.gG, gQ: cb.gQ, els: cb.els }).map((c) => Object.assign(c, { d: c.d.map((v) => Math.round(v * 10) / 10), i: c.i.map((v) => Math.round(v * 10) / 10) }));
+      const qadm = ((S.fond && S.fond.qadm) || 2) * 1000, Qc = 1.4 * qadm, Qu = Qc / 0.6, Qtu = 0.4 * Qu;
+      let sol = null;
+      const avert = ['Descente de charges ESTIMÉE par le Composer (G, Q verticaux) et freinage ' + Math.round(Hfr) + ' kN appliqué en tête d’appui (bras ' + bras.toFixed(2).replace('.', ',') + ' m) : compléter les efforts horizontaux (vent, thermique, appareils d’appui) et les combinaisons sismiques.',
+        'Capacités Qu, Qc, Qtu, Qtc déduites de Qadm = ' + (qadm / 1000).toFixed(2).replace('.', ',') + ' MN : à remplacer par la note de portance (fascicule 62-V).'];
+      if (s.kind === 'culee') avert.push('Culée : ajouter la poussée des terres sur le mur de front et la semelle (efforts permanents horizontaux) et le poids des terres sur la semelle.');
+      if (sd && (sd.essais || []).length) {
+        const hf = e + 1.0, E = sd.essais.filter((t) => t.z > hf - 0.5).sort((a, b) => a.z - b.z);
+        sol = E.map((t, i) => { const z0 = i ? (E[i - 1].z + t.z) / 2 - hf : 0, z1 = i < E.length - 1 ? (t.z + E[i + 1].z) / 2 - hf : Math.max(fo.Lp || 15, t.z - hf) + 5; const kv = Math.round(C.hadesKf(t.em * 1000, D, 0.5)); return { nom: 'z = ' + t.z.toFixed(1).replace('.', ',') + ' m', e: +Math.max(0.2, z1 - Math.max(0, z0)).toFixed(2), EM: t.em, alpha: 0.5, kv, ki: 2 * kv, ks: 2 * kv, pl: Math.round((t.pf || 0.6 * t.pl) * 1000) }; });
+        avert.push('Sol tiré du sondage ' + sd.sondage + ' (EM, pf) avec α = 0,5 et tête des pieux à ' + hf.toFixed(1).replace('.', ',') + ' m sous le TN : ajuster α par couche et les modules sismiques.');
+      }
+      if (!sol || !sol.length) { sol = [{ nom: 'Couche 1', e: 3, kv: 20000, ki: 40000, ks: 40000, pl: 600 }, { nom: 'Couche 2', e: 30, kv: 80000, ki: 160000, ks: 160000, pl: 1500 }]; avert.push('Aucun essai pressiométrique retenu : stratigraphie par défaut à remplacer (rapport géotechnique).'); }
+      return { id: s.id + (nb > 1 ? ' (massif 1/' + nb + ')' : ''), P: {
+        nom: (S.projet && S.projet.ouvrage ? S.projet.ouvrage + ' — ' : '') + (s.kind === 'pile' ? 'Pile ' : 'Culée ') + s.id, D, L: fo.Lp || (S.fond && S.fond.long) || 15,
+        fc: 20.84, fissure: true, fe: 500, enrob: 0.07, tete: 'encastre', pied: 'libre', pas: 1, nsub: 8,
+        grille: { nx, ny, ex: +ex.toFixed(3), ey: +ey.toFixed(3), Lx: +(fo.Lx || ex * (nx - 1) + 2 * D).toFixed(2), Ly: +(fo.Ly || ey * (ny - 1) + 2 * D).toFixed(2) }, pieux: null,
+        sol, cap: { Qu: Math.round(Qu), Qtu: Math.round(Qtu), Qc: Math.round(Qc), Qtc: Math.round(0.7 * Qtu) }, Gsn: 0, flecheLim: 25, pctMin: 1.0, combos, ref: null, avert,
+      } };
+    });
+    const sel = Math.max(0, appuis.findIndex((a) => a.id.split(' ')[0] === id || a.id.split(' ')[0] === selId));
+    try { localStorage.setItem('bas.hades.import', JSON.stringify({ ouvrage: slug(), appuis, sel })); } catch (e) { alert('Stockage local indisponible.'); return; }
+    window.open('hades.html?import=1', '_blank');
+  }
+
   function tEfforts() {
     const an = M.an;
     if (!an) return '<p class="hint">Analyse indisponible pour cette configuration.</p>';
@@ -1669,6 +1709,7 @@
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, planche: k }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
       case 'ifc': download('maquette-' + slug() + '.ifc', C.buildIFC(M, { file: slug() }), 'application/x-step'); return;
+      case 'hades': hadesOpen(arg); return;
       case 'home': location.href = 'index.html'; return;
       case 'usage': setUsage(arg); break;
       case 'deck': setValue('tablier.type', arg); break;

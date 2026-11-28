@@ -209,6 +209,18 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     const okI = /FILE_SCHEMA\(\('IFC4X3_ADD2'\)\)/.test(t) && /IFCBRIDGE\(/.test(t) && (t.match(/IFCBRIDGEPART\(/g) || []).length === 13 && /IFCPILE\(.*\.BORED\./.test(t) && /IFCBEAM\(.*\.GIRDER_SEGMENT\./.test(t) && !/NaN|undefined|Infinity/.test(t) && /END-ISO-10303-21;/.test(t);
     ok(okI, 'maquette BIM IFC 4.3 : IfcBridge, 3 modules + 10 appuis en IfcBridgePart, pieux, poutres, quantités');
   }
+  { // groupe de pieux (méthode HADÈS) : validation sur la pile P1 du viaduc de l'oued Tensift (note KLE, logiciel HADÈS)
+    const H = require('../composer/hades.js'), R = H.hadesSolve(H.hadesDefaults());
+    let e = 0;
+    R.res.forEach((r) => {
+      const f = R.P.ref[r.nom], mx = (k) => Math.max(...r.heads.map((x) => Math.abs(x[k])));
+      r.heads.forEach((h, i) => { e = Math.max(e, Math.abs(h.N - f.N[i]) / f.N[i]); });
+      [[mx('Mx'), f.M[0]], [mx('My'), f.M[1]], [mx('Tx'), f.T[0]], [mx('Ty'), f.T[1]]].forEach(([a, b]) => { e = Math.max(e, Math.abs(a - b) / Math.max(b, 50)); });
+    });
+    const cmd = H.hadesCmd(H.hadesDefaults(), false);
+    ok(e < 0.03 && R.just.ok && R.just.ferr.retenu === '24 HA25' && /CR PIEU 4 COORXY/.test(cmd) && /elu_max\.res|elumax\.res/.test(cmd),
+      'pieux HADÈS : Tensift P1, 11 combinaisons, N, M, T à moins de 3 % du logiciel HADÈS (écart ' + (100 * e).toFixed(1) + ' %), 24 HA25 comme la note KLE');
+  }
   { // famille cadres, portiques et dalots : modèles, blocs juxtaposés, planche, métré, 3D
     const K = require('../composer/cadre.js'), SH = require('../composer/sheet.js'), V3 = require('../composer/view3d.js');
     const okK = [null, 'cadre', 'pietons', 'dalot'].every((m) => {

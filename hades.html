@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Groupe de pieux — Bridge Composer</title>
+<meta name="description" content="Bridge Composer, calcul des groupes de pieux sous semelle rigide selon la méthode du programme HADÈS (SETRA) : sol élastoplastique par couches, superposition différé + instantané, combinaisons ELU, ELS et ELA, efforts et déplacements en tête, profils le long des pieux, justifications (portance, compression moyenne, flexion composée, cisaillement, flèche), fichier de commandes HADÈS et note Excel.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<meta name="theme-color" content="#0c0e14">
+<style>
+:root{--bg:#ffffff;--chrome:#f1f3f6;--line:#cfd4dc;--txt:#1b2230;--mute:#5d6676;--acc:#1f5fd1;--acc2:#174aa6;--ui:'Segoe UI',system-ui,-apple-system,Arial,sans-serif}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:var(--ui);font-size:12px;color:var(--txt);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:#fff}
+header .brand{font:700 16px Georgia,serif;color:#0c0e14;text-decoration:none}header .brand span{color:var(--acc)}
+header .t{font-weight:600}header .sub{color:var(--mute)}
+header .fam{margin-left:auto;display:flex;gap:4px}header .fam a{border:1px solid var(--line);border-radius:6px;padding:4px 10px;text-decoration:none;color:var(--txt)}header .fam a:hover{border-color:var(--acc)}header .fam a.on{background:var(--acc);border-color:var(--acc);color:#fff}
+header .r{margin-left:auto;display:flex;gap:10px;align-items:center}header a{color:var(--mute)}header a:hover{color:var(--acc)}
+.bar{display:flex;align-items:flex-end;gap:2px;padding:6px 10px 0;background:var(--chrome);border-bottom:1px solid var(--line)}
+.mtab{border:1px solid transparent;border-bottom:none;background:none;padding:6px 14px;font:inherit;border-radius:5px 5px 0 0;cursor:pointer;color:var(--txt)}
+.mtab.on{background:#fff;border-color:var(--line);position:relative;top:1px;color:var(--acc2);font-weight:600}
+.bar .sp{flex:1}
+.btn{border:1px solid var(--line);background:#fff;border-radius:5px;padding:5px 10px;font:inherit;cursor:pointer;margin-bottom:5px}
+.btn:hover{border-color:var(--acc);color:var(--acc2)}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.stage{flex:1;position:relative;min-height:0}
+.pc{position:absolute;top:0;left:0;bottom:0;width:310px;border-right:1px solid var(--line);background:#f7f8fa;overflow-y:auto;font-size:12.5px}
+.pch{padding:10px 12px;border-bottom:1px solid var(--line);background:#fff}.pch b{display:block;letter-spacing:.04em}.pch small{color:var(--mute)}
+.pcs{border-bottom:1px solid var(--line)}.pcs summary{padding:8px 12px;font-weight:600;cursor:pointer;background:#eef1f5}
+.mods{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px}
+.mods button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px;font:inherit;cursor:pointer;text-align:left}.mods button:hover{border-color:var(--acc)}
+.mods button small{display:block;color:var(--mute);font-size:11px}
+table.pg{width:100%;border-collapse:collapse}table.pg td{padding:3px 12px;vertical-align:middle}table.pg td.v{width:118px}
+.pg input[type=text],.pg select{width:100%;border:1px solid var(--line);border-radius:4px;padding:3px 6px;font:inherit;background:#fff}
+.pg input[type=text]:focus,.pg select:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 2px rgba(31,95,209,.15)}
+.pg .u{color:var(--mute);margin-left:4px}.pg tr.note td{color:var(--mute);font-size:11.5px;padding-top:2px}
+.seg{display:flex;gap:4px}.seg button{flex:1;border:1px solid var(--line);background:#fff;border-radius:4px;padding:3px;font:inherit;cursor:pointer}.seg button.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+.main{position:absolute;top:0;left:310px;right:0;bottom:0;overflow:auto;background:#e9ecf1}
+#host{min-height:100%;display:flex;align-items:flex-start;justify-content:center;padding:14px}
+#host>svg.sheet{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.15);width:var(--zw,100%);height:auto}
+#host.d3{padding:0;height:100%;background:#fff;cursor:grab}#host.d3>svg{width:100%;height:100%}
+.zoom{position:absolute;right:16px;top:12px;display:flex;gap:4px;z-index:3}.zoom button{width:30px;height:28px;border:1px solid var(--line);background:#fff;border-radius:5px;cursor:pointer;font-size:15px}
+.warn{margin:8px 12px;padding:6px 8px;border-left:3px solid #e0a100;background:#fff8e1;color:#6b5200;font-size:11.5px}
+.bpde{background:#fff;max-width:1100px;width:100%;padding:16px 18px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.bph{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px}.bph small{display:block;color:var(--mute);margin-top:2px}
+table.bp{width:100%;border-collapse:collapse;font-size:12px}table.bp th{background:#e8ebf0;border:1px solid var(--line);padding:5px}
+table.bp td{border:1px solid #e1e4ea;padding:3px 6px;text-align:right}table.bp td.l{text-align:left}table.bp tr.lot td{background:#eef3fb;font-weight:600}
+table.bp tr.grand td{background:#fde9dc;font-weight:700}table.bp td.mute{color:var(--mute)}
+table.bp td.pu input{width:90px;text-align:right;border:1px solid var(--line);border-radius:3px;padding:2px 4px;font:inherit;background:#fffbea}
+table.bp td.pu input.own{background:#fff2cc;border-color:#d6a700}
+.bpk{display:flex;gap:12px;margin-top:12px}.bpk div{flex:1;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.bpk span{display:block;color:var(--mute)}.bpk b{font-size:16px}
+.hint{color:var(--mute);font-size:11.5px}
+@media (max-width:760px){header .fam a{padding:3px 5px;font-size:11px}.pc{position:static;width:100%;max-height:45vh}.main{position:static;height:55vh}.stage{display:flex;flex-direction:column;overflow:auto}header .sub{display:none}}
+
+.main{padding:0}
+.doc{background:#fff;max-width:1180px;margin:14px auto;padding:16px 18px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.doc h3{margin:0 0 4px;font-size:15px}.doc h4{margin:18px 0 6px;font-size:13px;color:var(--acc2)}.doc h4 small{color:var(--mute);font-weight:400;margin-left:6px}
+table.t{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:6px}table.t th{background:#e8ebf0;border:1px solid var(--line);padding:4px 5px;font-weight:600}
+table.t td{border:1px solid #e1e4ea;padding:3px 6px;text-align:right;white-space:nowrap}table.t td.l,table.t th.l{text-align:left}
+table.t tr.cat td{background:#eef3fb;font-weight:600;text-align:left}table.t td.ok{color:#137333;font-weight:600}table.t td.ko{color:#c5221f;font-weight:700;background:#fdecea}
+table.t td.ref{color:var(--mute)}table.t td.ec{color:var(--mute);font-size:11px}
+table.t input{width:64px;text-align:right;border:1px solid var(--line);border-radius:3px;padding:2px 4px;font:inherit;background:#fffbea}
+table.t input.nm{width:110px;text-align:left;background:#fff}table.t select{font:inherit;border:1px solid var(--line);border-radius:3px}
+.sol td.v input{width:100%}
+.mini{border:1px solid var(--line);background:#fff;border-radius:4px;padding:1px 7px;cursor:pointer;font:inherit}.mini:hover{border-color:var(--acc)}
+.verdict{display:inline-block;padding:3px 10px;border-radius:12px;font-weight:700}.verdict.ok{background:#e6f4ea;color:#137333}.verdict.ko{background:#fdecea;color:#c5221f}
+.kp{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}.kp div{flex:1;min-width:150px;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.kp span{display:block;color:var(--mute);font-size:11.5px}.kp b{font-size:15px}
+.charts{display:flex;flex-wrap:wrap;gap:12px}.charts svg{background:#fff;border:1px solid var(--line);border-radius:6px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.flex2{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}.flex2>div{flex:1;min-width:320px}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">BridgeAI <span>Studios</span></a>
+  <span class="t">Bridge Composer</span><span class="sub">— Groupe de pieux (méthode HADÈS)</span>
+  <nav class="fam" aria-label="Retour"><a href="composer.html">← Retour au Composer</a></nav>
+</header>
+<div class="bar" id="bar"></div>
+<div class="stage">
+  <aside class="pc" id="pc"></aside>
+  <div class="main" id="main"></div>
+</div>
+<input type="file" id="fOpen" accept=".json,application/json" hidden>
+<script src="composer/xlsx.js?v=2"></script>
+<script src="composer/hades.js?v=1"></script>
+<script src="composer/hades-app.js?v=1"></script>
+</body>
+</html>
