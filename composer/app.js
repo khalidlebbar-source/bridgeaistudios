@@ -633,14 +633,16 @@
   const FAMS = {
     poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PPBA', types: ['VIPP', 'PPBA'] },
     dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
-    cadre: { nom: 'Cadres et portiques', sous: 'cadres · portiques · dalots', types: [] },
     mixte: { nom: 'Ponts mixtes', sous: 'poutrelles enrobées · bipoutres', types: ['PRP', 'MIXTE'] },
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
+    cadre: { nom: 'Cadres', sous: 'PICF · une ou plusieurs ouvertures', types: [], page: 'cadre' },
+    portique: { nom: 'Portiques', sous: 'PIPO · une ou deux ouvertures', types: [], page: 'portique' },
+    dalot: { nom: 'Dalots hydrauliques', sous: 'dalots · blocs juxtaposés', types: [], page: 'dalot' },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
   const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
   function setFamille(k) {
-    if (k === 'cadre') { location.href = 'cadres.html'; return; }
+    if (FAMS[k] && FAMS[k].page) { location.href = 'cadres.html?modele=' + FAMS[k].page; return; }
     if (!FAMS[k]) return;
     S = familleDepart(k); side = 'G'; SVc = null; selId = 'tablier'; view = 'plan'; recompute(true);
   }
@@ -2273,7 +2275,7 @@
   let firstVisit = false;
   try { firstVisit = !localStorage.getItem(KEY); } catch (e) { /* stockage indisponible */ }
   renderVtools();
-  { const f = new URLSearchParams(location.search).get('famille'); if (f && FAMS[f] && f !== 'cadre') S = familleDepart(f); }
+  { const f = new URLSearchParams(location.search).get('famille'); if (f && FAMS[f] && !FAMS[f].page) S = familleDepart(f); }
   recompute(true);
   try { if (JSON.parse(localStorage.getItem(UIKEY) || '{}').ai) aiShow(true); } catch (e) { /* idem */ }
   window.addEventListener('resize', placePop);
@@ -2309,45 +2311,34 @@
       const M_ = C.compute(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; })), Md = C.compute(gab('PSIDA', [16, 16]));
       return [v3(M_, cam(-0.95, 0.2, 1.7)), pair(coupe(C.secScene(M_, { part: 'tablier' }), 'acc-hy1'), coupe(C.secScene(Md, { part: 'tablier' }), 'acc-hy2'))];
     });
-    sk('cadre', () => {   // trois sous-familles : cadre fermé à goussets, portique ouvert (PIPO), dalot hydraulique multiple
-      const SUB = [['cadre', 'cadre', 'Cadres', cam(-0.3, 0.25, 1.7)], ['portique', null, 'Portiques', cam(-0.35, 0.28, 1.75)], ['dalot', 'dalot', 'Dalots hydrauliques', cam(-0.4, 0.3, 1.15)]];
-      const Ks = SUB.map(([, d]) => C.cadreCompute(C.cadreNormalize(C.cadreDefaults(d)))), w = 140;
-      const v = Ks.map((K, i) => { const a = strip(C.render3D(C.cadre3D(K), SUB[i][3], { width: w, height: 240 }), w, 240); return `<svg x="${i * w}" y="0" width="${w}" height="240"${a.slice(4, a.indexOf('>'))}>${a.slice(a.indexOf('>') + 1)}`; }).join('');
-      const caps = SUB.map(([k, , l], i) => `<a href="cadres.html?modele=${k}" data-sub="${k}"><rect x="${i * w + 4}" y="4" width="${w - 8}" height="232" rx="8" class="hit"/><text x="${i * w + w / 2}" y="228" class="cap">${l}</text></a>`).join('');
-      const ct = Ks.map((K, i) => { const c = coupe(C.cadreScenes(K).ct(K), 'acc-k' + i); return `<svg x="${i * w + 4}" y="0" width="${w - 8}" height="120" viewBox="${vbx(c)}">${inner(c)}</svg>`; }).join('');
-      return [`<svg viewBox="0 0 420 240">${v}${caps}</svg>`, `<svg viewBox="0 0 420 120">${ct}</svg>`];
-    });
-    const COL = { poutres: '150,205,70', dalle: '74,134,232', cadre: '214,128,72', mixte: '60,170,210', hybride: '150,110,220' };
-    const css = `@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Outfit:wght@300;400;500&display=swap');
-#accueil{position:fixed;inset:0;z-index:9999;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px 16px;font-family:'Outfit',system-ui,sans-serif;color:#e8e4da;
+    [['cadre', 'cadre', cam(-0.3, 0.25, 1.6)], ['portique', null, cam(-0.35, 0.28, 1.6)], ['dalot', 'dalot', cam(-0.4, 0.3, 1.2)]].forEach(([k, d, c]) => sk(k, () => {   // cadre fermé à goussets, PIPO, dalot multiple
+      const K = C.cadreCompute(C.cadreNormalize(C.cadreDefaults(d)));
+      return [strip(C.render3D(C.cadre3D(K), c, { width: 420, height: 240 }), 420, 240), coupe(C.cadreScenes(K).ct(K), 'acc-' + k)];
+    }));
+    const COL = { poutres: '150,205,70', dalle: '74,134,232', mixte: '46,182,150', hybride: '150,110,220', cadre: '214,128,72', portique: '226,170,70', dalot: '60,170,210' };
+    const css = `#accueil{position:fixed;inset:0;z-index:9999;overflow:hidden;display:flex;flex-direction:column;padding:16px 20px 20px;font-family:'Outfit',system-ui,sans-serif;color:#e8e4da;
 background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transparent 60%),#0c0e14}
-#accueil .top{width:100%;max-width:1500px;display:flex;align-items:center;justify-content:space-between}
-#accueil .brand{font-family:'Cormorant Garamond',serif;font-size:22px;color:#fff;text-decoration:none;letter-spacing:.01em}#accueil .brand span{color:#c9a84c}
+#accueil .top{flex:none;width:100%;max-width:1500px;margin:0 auto 14px;display:flex;align-items:center;justify-content:space-between}
+#accueil .brand{font-family:'Cormorant Garamond',serif;font-size:22px;color:#fff;text-decoration:none}#accueil .brand span{color:#c9a84c}
 #accueil .back{font-size:13px;color:#8892a4;text-decoration:none;border:1px solid rgba(255,255,255,.08);border-radius:99px;padding:6px 14px}#accueil .back:hover{color:#e8c97a;border-color:rgba(201,168,76,.35)}
-#accueil .tag{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#c9a84c;margin-bottom:10px}
-#accueil h1{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:clamp(40px,6vw,68px);line-height:1.05;margin:0 0 12px;color:#fff;text-align:center}
-#accueil h1 em{font-style:italic;color:#e8c97a}
-#accueil p.sub{margin:0 0 clamp(28px,5vh,48px);color:#8892a4;font-size:15px;text-align:center;font-weight:300}
-#accueil .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;width:100%;max-width:1500px;margin:auto 0}@media (min-width:1101px) and (min-height:700px){#accueil .grid .v3{aspect-ratio:4/3}}@media (max-width:1100px){#accueil .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:760px){#accueil .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#accueil .grid button{--c:120,140,200;min-width:0;display:flex;flex-direction:column;gap:10px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:16px 16px 18px;border-radius:16px;
+#accueil .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px;width:100%;max-width:1500px;margin:0 auto}
+#accueil .grid button{--c:120,140,200;grid-column:span 3;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:12px 14px 14px;border-radius:16px;
 border:1px solid rgba(var(--c),.32);background:linear-gradient(160deg,rgba(var(--c),.20) 0%,rgba(var(--c),.07) 55%,rgba(255,255,255,.015) 100%);transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
-#accueil .grid button:hover,#accueil .grid button:focus-visible{outline:none;transform:translateY(-4px);border-color:rgba(var(--c),.7);box-shadow:0 14px 40px rgba(var(--c),.16);
-background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
-#accueil .v3{border-radius:10px;background:radial-gradient(120% 90% at 50% 30%,rgba(var(--c),.14),rgba(0,0,0,.35));overflow:hidden;aspect-ratio:420/240}#accueil .v3 svg{width:100%;height:100%;display:block}#accueil .ct{border-radius:8px;background:rgba(0,0,0,.25);aspect-ratio:420/110;overflow:hidden;padding:4px 6px}#accueil .ct>svg{width:100%;height:100%;display:block;filter:invert(1) hue-rotate(180deg) brightness(.92)}#accueil .v3 .hit{fill:transparent;stroke:transparent}#accueil .v3 a:hover .hit{stroke:rgba(var(--c),.8);fill:rgba(var(--c),.06)}#accueil .v3 .cap{font-size:12.5px;fill:rgba(232,228,218,.7);text-anchor:middle;font-family:'Outfit',sans-serif}
-#accueil svg .s{fill:rgba(var(--c),.10);stroke:rgba(232,228,218,.75);stroke-width:1.5;stroke-linejoin:round}#accueil svg .f{fill:rgba(var(--c),.28);stroke:rgb(var(--c))}
-#accueil svg .k{fill:none;stroke:rgba(232,228,218,.35);stroke-width:1.2}#accueil svg .d{stroke-dasharray:4 3}
-#accueil svg .o{fill:#0c0e14;stroke:rgb(var(--c));stroke-width:1.5}#accueil svg .w{fill:none;stroke:#3ca9d2;stroke-width:1.5}
-#accueil svg .m{fill:none;stroke:rgb(var(--c));stroke-width:3.4}#accueil svg .t{stroke-width:2.2}#accueil svg .p{stroke:rgba(232,228,218,.7);stroke-width:5}
-#accueil svg .j{stroke:#c9a84c;stroke-width:1.4;stroke-dasharray:3 2}#accueil svg text{font-size:10px;font-family:'Outfit',sans-serif}#accueil svg .tj{fill:#c9a84c;text-anchor:middle}#accueil svg .tl{fill:rgba(232,228,218,.6)}
-#accueil .nm{font-family:'Cormorant Garamond',serif;font-size:25px;line-height:1.1;color:#fff}#accueil .ty{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgb(var(--c))}
-#accueil .go{font-size:12.5px;color:#8892a4;margin-top:auto}#accueil .grid button:hover .go{color:#e8c97a}
-@media (max-width:560px){#accueil .grid{grid-template-columns:1fr}#accueil .grid{margin-top:20px}}`;
+#accueil .grid button:nth-child(n+5){grid-column:span 4}
+#accueil .grid button:hover,#accueil .grid button:focus-visible{outline:none;transform:translateY(-3px);border-color:rgba(var(--c),.7);box-shadow:0 14px 40px rgba(var(--c),.16);background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
+#accueil .v3{flex:1 1 0;min-height:0;border-radius:10px;background:radial-gradient(120% 90% at 50% 30%,rgba(var(--c),.14),rgba(0,0,0,.35));overflow:hidden}#accueil .v3 svg{width:100%;height:100%;display:block}
+#accueil .ct{flex:0 0 24%;min-height:0;border-radius:8px;background:rgba(0,0,0,.25);overflow:hidden;padding:4px 6px}#accueil .ct>svg{width:100%;height:100%;display:block;filter:invert(1) hue-rotate(180deg) brightness(.92)}
+#accueil .meta{flex:none;display:flex;flex-direction:column;gap:3px}#accueil .meta .ty{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#accueil .nm{font-family:'Cormorant Garamond',serif;font-size:clamp(19px,1.7vw,25px);line-height:1.1;color:#fff}#accueil .ty{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:rgb(var(--c))}
+@media (max-width:900px),(max-height:560px){#accueil{overflow:auto}#accueil .grid{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}#accueil .grid button,#accueil .grid button:nth-child(n+5){grid-column:auto}
+#accueil .v3{flex:none;aspect-ratio:420/240}#accueil .ct{flex:none;aspect-ratio:420/100}}
+@media (max-width:560px){#accueil .grid{grid-template-columns:1fr}}`;
     const ov = document.createElement('div');
     ov.id = 'accueil'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choisir le type d’ouvrage');
     ov.innerHTML = `<style>${css}</style><div class="top"><a class="brand" href="/">BridgeAI <span>Studios</span></a><a class="back" href="/">← Accueil du site</a></div>`
       + '<div class="grid">'
-      + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><div class="ct">${CT[k] || ''}</div><span class="ty">${FAMS[k].sous}</span><span class="nm">${FAMS[k].nom}</span><span class="go">Composer →</span></button>`).join('') + '</div>';
-    ov.addEventListener('click', (ev) => { const sb = ev.target.closest('[data-sub]'); if (sb) { ev.preventDefault(); location.href = 'cadres.html?modele=' + sb.dataset.sub; return; } const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (k !== 'cadre') ov.remove(); setFamille(k); });
+      + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><div class="ct">${CT[k] || ''}</div><span class="meta"><span class="nm">${FAMS[k].nom}</span><span class="ty">${FAMS[k].sous}</span></span></button>`).join('') + '</div>';
+    ov.addEventListener('click', (ev) => { const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (!FAMS[k].page) ov.remove(); setFamille(k); });
     document.body.appendChild(ov);
   }
 })();
