@@ -86,8 +86,28 @@
     delete S.trace; delete S.geo;
     return S;
   }
+  /* ───────── Ouvrage de départ de la famille « ponts à poutres » : viaduc sur l'oued Tensift (KLE Ingénierie / UNIVERSBAT) ─────────
+     Rocade de Marrakech RN8–RN9, PK 5+000 — projet d'exécution de la variante VIPP, janvier 2018 (rapport de présentation et métré KLE).
+     VIPP à 9 travées (≈ 41,50 m, poutres de 41,40 m, hourdis 373,40 m), tronçonné en 3 modules de 3 travées : joints de chaussée de
+     souffle 100 aux culées et 200 sur les piles de joint (P3, P6). Tablier double sur l'ouvrage réel ; on présente ici un seul tablier
+     (11,00 m : trottoir 1,00 + piste cyclable 1,50 + chaussée 7,50 + bande 1,00 côté GBA), 4 poutres VIPP + prédalles + hourdis.
+     Piles : fût unique de 3,30 m² et chevêtre de 3,00 m, semelle 7,40 × 7,40 × 2,00 sur 4 pieux Ø 1,20 de 15 m ; fûts de 8,00 à 12,50 m.
+     Culées : mur de front sur semelle 7,40 × 11,00 × 2,00 sur 6 pieux Ø 1,20, murs en retour, dalle de transition 4,00 × 0,30. */
+  function tensift() {
+    const S = gabaritKLE({ type: 'VIPP', travees: Array(9).fill(41.5), roulable: 9.0, trottoirG: 1.0, trottoirD: 1.0, jumeaux: false,
+      hPiles: [8, 8, 9, 9, 12.5, 12.5, 11, 9].map((h) => h + 2.0), hCulees: [8.4, 8.4], fondPiles: 'pieux', fondCulees: 'pieux' });
+    S.projet = { nom: 'Viaduc sur l’oued Tensift — rocade de Marrakech (RN8–RN9)', ouvrage: 'OA Tensift — VIPP 9 travées en 3 modules', moa: 'Commune de Marrakech', lieu: 'Marrakech, PK 5+000', ref: 'Marché n° 93/2016CC', phase: 'Projet d’exécution', indice: '00', date: '01/2018', bet: 'KLE Ingénierie', dessine: '', verifie: '', valide: '' };
+    S.tablier = Object.assign(S.tablier, { modules: [3, 6], p: { n: 4 } });
+    S.piles = { type: 'marteau', hauteurs: S.piles.hauteurs, dim: { a: 1.50, bf: 2.20, bch: 3.0, hch: 2.0, h2: 1.0 }, fdim: { Lx: 7.4, Ly: 7.4, e: 2.0, nr: 2, m: 2 } };
+    S.culees = { type: 'remblayee', retours: 'U', gg: true, dalleTransition: true, hauteurs: [8.4, 8.4], dim: { egg: 0.3, Ldt: 4.0 }, fdim: { Lx: 7.4, Ly: 11.0, e: 2.0, nr: 2, m: 3 } };
+    S.fond = Object.assign({}, S.fond, { piles: 'pieux', culees: 'pieux', diam: 1.2, long: 15, qadm: 4.5 });   // pieux ancrés dans l'argilite très dure
+    S.equip = { retenue: 'BN4', corniches: true, etancheite: true, revetement: 0.06, gargouilles: true };
+    S.hyp = { betonTab: 'C40/50', betonApp: 'C30/37', betonFond: 'C30/37' };
+    return S;
+  }
   root.COMP = root.COMP || {};
+  root.COMP.tensift = tensift;
   root.COMP.vitrine = V;
   root.COMP.gabaritKLE = gabaritKLE;
-  if (typeof module === 'object' && module.exports) module.exports = { vitrine: V, gabaritKLE };
+  if (typeof module === 'object' && module.exports) module.exports = { vitrine: V, gabaritKLE, tensift };
 })(typeof self !== 'undefined' ? self : this);

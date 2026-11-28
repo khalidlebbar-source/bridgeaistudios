@@ -211,6 +211,10 @@
     out.tablier.continu = !!out.tablier.continu && T.cont;
     if (!T.iso) out.tablier.continu = true;
     out.tablier.dalleContinuite = out.tablier.dalleContinuite !== false;
+    { // modules : piles portant un joint de chaussée intermédiaire (tablier tronçonné)
+      const nT = (out.travees || []).length, m = Array.isArray(out.tablier.modules) ? out.tablier.modules : [];
+      out.tablier.modules = Array.from(new Set(m.map((v) => Math.round(+v)).filter((v) => v >= 1 && v < nT))).sort((a, b) => a - b);
+    }
     out.tablier.jumeaux = !!out.tablier.jumeaux;
     out.tablier.dab = out.tablier.dab > 0 ? clamp(num(out.tablier.dab, 0.6), 0.3, 2) : undefined;
     out.tablier.hp = out.tablier.hp > 0 ? clamp(num(out.tablier.hp, 0), 0.5, 5) : undefined;
@@ -1142,6 +1146,11 @@
 
     // lignes d'appui
     const indep = iso && !S.tablier.dalleContinuite && n > 1;
+    /* modules : tablier tronçonné par des joints de chaussée intermédiaires sur les piles S.tablier.modules (ex. 3 + 3 + 3 travées) */
+    const modJ = new Set(indep ? [] : (S.tablier.modules || []).filter((j) => j > 0 && j < n));
+    const cuts = [0].concat(Array.from(modJ).sort((a, b) => a - b), [n]);
+    const modules = cuts.slice(0, -1).map((a, k) => ({ a, b: cuts[k + 1], x0: xs[a], x1: xs[cuts[k + 1]], L: xs[cuts[k + 1]] - xs[a] }));
+    const modOf = (j, side) => modules.find((m) => (side === 'G' ? m.b === j : side === 'D' ? m.a === j : j >= m.a && j <= m.b && (j > m.a || j === 0)) ) || modules.find((m) => j >= m.a && j <= m.b);
     // déplacement horizontal : dilatation ΔT × 1e-5 + retrait et fluage (béton) ou retrait de la dalle seule (mixte)
     const xFix = Ltot / 2, epsU = HY.dT * 1e-5 + (T.famille === 'mixte' ? 0.5 : 1) * HY.retrait * 1e-4;
     const lines = [];
@@ -1149,19 +1158,19 @@
     const nbB = sec.bear.length;
     const Lsup = Math.max(2.5, (Math.max.apply(null, sec.bear) - Math.min.apply(null, sec.bear)) + 1.2);
     const mkLine = (j, side, x, Lg, Ld) => {
-      const kc = kCont(j, n, cont);
+      const md = modOf(j, side), kc = cont ? kCont(j - md.a, md.b - md.a, md.b - md.a > 1) : kCont(j, n, cont);
       const G = g * (Lg + Ld) / 2 * kc;
       const tq = trafic(S, PT, Lg, Ld, kc, g, { LPhi });
       const Q = tq.Q;
       const els = G + cb.els * Q, elu = cb.gG * G + cb.gQ * Q;
-      const ux = (indep ? (Lg || Ld) / 2 : Math.abs(x - xFix)) * epsU * 1000; // mm
+      const ux = (indep ? (Lg || Ld) / 2 : Math.abs(x - (md.x0 + md.x1) / 2)) * epsU * 1000; // mm (point fixe au milieu du module)
       const Rb = (G + cb.els * Q * kExc) / nbB;
       const app = appareil(Rb, ux);
       return { j, side, x, Lg, Ld, kc, G, Q, els, elu, det: tq.det, ux, nb: nbB, Rb, app };
     };
     for (let j = 0; j <= n; j++) {
       const Lg = j > 0 ? tr[j - 1] : 0, Ld = j < n ? tr[j] : 0;
-      if (cont || j === 0 || j === n) lines.push(mkLine(j, j === 0 ? 'D' : j === n ? 'G' : 'C', xs[j], Lg, Ld));
+      if ((cont && !modJ.has(j)) || j === 0 || j === n) lines.push(mkLine(j, j === 0 ? 'D' : j === n ? 'G' : 'C', xs[j], Lg, Ld));
       else { lines.push(mkLine(j, 'G', xs[j] - 0.45, Lg, 0)); lines.push(mkLine(j, 'D', xs[j] + 0.45, 0, Ld)); }
     }
 
@@ -1226,9 +1235,11 @@
         const Lj = (j > 0 ? tr[j - 1] : 0) + (j < n ? tr[j] : 0);
         jt(j === 0 ? -dab : j === n ? Ltot + dab : xs[j], Math.ceil(Lj * epsU * 1000 / 5) * 5, (j === 0 || j === n ? 'C' : 'P') + j);
       }
-    } else {
-      const ux = Ltot / 2 * epsU * 1000, Wmm = Math.ceil(2 * ux / 5) * 5;
-      jt(-dab, Wmm, 'C0'); jt(Ltot + dab, Wmm, 'C' + n);
+    } else {   // joints aux culées et sur les piles de joint des modules
+      const uxm = (m) => m.L / 2 * epsU * 1000;
+      jt(-dab, Math.ceil(2 * uxm(modules[0]) / 5) * 5, 'C0');
+      modules.slice(1).forEach((m, k) => jt(xs[m.a], Math.ceil(2 * (uxm(modules[k]) + uxm(m)) / 5) * 5, 'P' + m.a));
+      jt(Ltot + dab, Math.ceil(2 * uxm(modules[modules.length - 1]) / 5) * 5, 'C' + n);
     }
     if (rail) {
       const LT_ = indep ? Math.max.apply(null, tr) : Ltot / 2, lim = T.famille === 'mixte' ? 60 : 90;
@@ -1347,7 +1358,7 @@
 
     return {
       S, T, PT, W, h, hAuto, pd, sec, st, xs, Ltot, Ldeck, dab, cont, iso, surf, g, gStruct, gEnt, sup, cb, LPhi,
-      lines, supports, joints, metres: M, lots, sousTotal, total, kpi, warn, notes, Lsup, trace: TR,
+      lines, supports, joints, modules, metres: M, lots, sousTotal, total, kpi, warn, notes, Lsup, trace: TR,
     };
   }
 

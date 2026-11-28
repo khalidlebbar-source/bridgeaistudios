@@ -108,9 +108,11 @@
         if (fam === 'prp') line(P, [x0 + 0.1, -h + 0.02], [x1 - 0.1, -h + 0.02], 'acierL');
       }
     };
-    if (M.cont) piece(-dab, Ltot + dab);
+    const mj = new Set((M.modules || []).slice(1).map((m) => m.a));   // piles de joint (tablier tronçonné en modules)
+    if (M.cont) (M.modules || [{ a: 0, b: n }]).forEach((m) => piece(m.a === 0 ? -dab : xs[m.a] + 0.05, m.b === n ? Ltot + dab : xs[m.b] - 0.05));
     else for (let i = 0; i < n; i++) piece(i === 0 ? -dab : xs[i] + 0.03, i === n - 1 ? Ltot + dab : xs[i + 1] - 0.03);
-    if (fam === 'poutres' && !M.cont && S.tablier.dalleContinuite) for (let i = 1; i < n; i++) rect(P, xs[i] - 0.03, 0, xs[i] + 0.03, yInner, 'vuB');
+    if (fam === 'poutres' && !M.cont && S.tablier.dalleContinuite) for (let i = 1; i < n; i++) if (!mj.has(i)) rect(P, xs[i] - 0.03, 0, xs[i] + 0.03, yInner, 'vuB');
+    mj.forEach((j) => { line(P, [xs[j], 0.9], [xs[j], 0.15], 'axeC'); text(P, [xs[j], 1.1], 'JOINT', { ht: 2.2, lay: 'note' }); });
     // corniche (bande sombre) et dispositif de retenue vus en élévation
     if (S.equip.corniches || rail) rect(P, -dab, 0.30, Ltot + dab, -Math.min(0.35, 0.4 * h), 'cornE');
     const yg = rail ? 1.40 : 1.05, stp = Math.max(2, Math.ceil(ech / 100));

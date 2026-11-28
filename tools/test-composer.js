@@ -189,6 +189,12 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     });
     ok(okJ, 'ponts-dalles jumelés (PSI-DA, PSI-DP) : pont gauche et pont droit distincts, plans sans valeur invalide');
   }
+  { // modules : tablier tronçonné par des joints intermédiaires (Tensift : VIPP 9 travées = 3 + 3 + 3, joints 100 aux culées, 200 sur P3 et P6)
+    const Mt = C.compute(C.normalize(require('../composer/vitrine.js').tensift()));
+    const okM = Mt.modules.length === 3 && Mt.joints.map((j) => j.lab).join() === 'C0,P3,P6,C9' && Mt.joints[1].W > Mt.joints[0].W && !Mt.S.tablier.jumeaux
+      && C.coffrageList(Mt).every(([k]) => !bad(C.coffrageSVG(Mt, k.slice(4)))) && !bad(C.sheetSVG(Mt, { planche: 1 })) && C.bpde(Mt).rub.find((r) => r.n === 500).lignes.filter((l) => l.n === 502).length === 4;
+    ok(okM, 'modules : Tensift VIPP 9 travées en 3 modules (joints de chaussée C0, P3, P6, C9), plans et métré');
+  }
   { // famille cadres, portiques et dalots : modèles, blocs juxtaposés, planche, métré, 3D
     const K = require('../composer/cadre.js'), SH = require('../composer/sheet.js'), V3 = require('../composer/view3d.js');
     const okK = [null, 'cadre', 'pietons', 'dalot'].every((m) => {

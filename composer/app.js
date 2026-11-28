@@ -642,9 +642,9 @@
     if (!FAMS[k]) return;
     S = familleDepart(k); side = 'G'; SVc = null; selId = 'tablier'; view = 'plan'; recompute(true);
   }
-  /* ouvrage de départ de chaque famille : PRO2334 (KLE) pour les ponts à poutres, gabarit KLE en dalle ou en mixte pour les autres */
+  /* ouvrage de départ de chaque famille : viaduc de l'oued Tensift (KLE) pour les ponts à poutres, gabarit KLE en dalle ou en mixte pour les autres */
   function familleDepart(k) {
-    if (k === 'poutres' && VIT) return C.normalize(JSON.parse(JSON.stringify(C.vitrine)));
+    if (k === 'poutres') return C.normalize(C.tensift ? C.tensift() : JSON.parse(JSON.stringify(C.vitrine)));   // viaduc de l'oued Tensift : VIPP 9 travées en 3 modules
     const tr = k === 'dalle' ? [12, 15, 12] : [30, 40, 30];
     let D = C.gabaritKLE ? C.normalize(C.gabaritKLE({ type: 'VIPP', travees: tr })) : C.normalize(C.defaults('route'));
     D.travees = tr.slice(); D.tablier.type = k === 'dalle' ? 'PSIDA' : 'MIXTE'; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; D.tablier.deux = false; delete D.gauche; delete D.droit;
@@ -673,6 +673,8 @@
       + pSel('Tablier', 'tablier.type', FAMS[famOf(S.tablier.type)].types.filter((k) => C.TYPES[k]).map((k) => [k, C.TYPES[k].nom + ' — ' + C.TYPES[k].titre]))
       + `<tr><td>Nombre de travées</td><td class="v"><div class="pcn"><button type="button" class="mini" data-cmd="delSpan"${n <= 1 ? ' disabled' : ''} title="Retirer la dernière travée">−</button><b>${n}</b><button type="button" class="mini" data-cmd="addSpan"${n >= 12 ? ' disabled' : ''} title="Ajouter une travée">+</button></div></td></tr>`
       + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
+      + (n > 2 ? `<tr><td title="Tablier tronçonné : joints de chaussée intermédiaires sur des piles">Modules (joints intermédiaires)</td><td class="v"><input type="text" class="txt" data-k="tablier.modules" data-txt="1" value="${esc((S.tablier.modules || []).map((j) => 'P' + j).join(', '))}" placeholder="aucun — ex. P3, P6" aria-label="Piles de joint"></td></tr>`
+        + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>` : '')
       + pNum('Biais', 'biais', 'gr')
       + (rail ? pNum('Nombre de voies', 'profil.nbVoiesFer', '') + pNum('Entraxe des voies', 'profil.entraxe', 'm')
         : pNum('Trottoir gauche', 'profil.trottoirG', 'm') + pNum('Chaussée (roulable)', 'profil.roulable', 'm') + pNum('Trottoir droit', 'profil.trottoirD', 'm'))
@@ -1602,6 +1604,7 @@
   }
   function setValue(k, v) {
     if (k === 'usage') return setUsage(v);
+    if (k === 'tablier.modules' && !Array.isArray(v)) v = String(v || '').split(/[^0-9]+/).filter(Boolean).map(Number);
     SVc = null;
     if (deux() && /^(tablier|piles|culees|fond|profil)\./.test(k) && !['tablier.jumeaux', 'tablier.deux', 'tablier.joint'].includes(k)) {   // réglage propre au pont actif
       const key = side === 'G' ? 'gauche' : 'droit', o = S[key] = S[key] && typeof S[key] === 'object' ? S[key] : {};
@@ -1789,6 +1792,11 @@
   { const pc = $('#pc');
     pc.addEventListener('click', (ev) => { const x = ev.target.closest('[data-pcx]'); if (!x) return; const [c, v] = x.dataset.pcx.split(':');
       if (c === 'fam') { setFamille(v); return; }
+      if (c === 'mod') {   // répartition en k modules de longueurs voisines
+        const k = +v, tr = SV().travees, Lt = tr.reduce((a, b) => a + b, 0), cuts = []; let acc = 0;
+        tr.forEach((L, i) => { acc += L; if (i < tr.length - 1 && cuts.length < k - 1 && acc >= Lt * (cuts.length + 1) / k - 1e-6) cuts.push(i + 1); });
+        setValue('tablier.modules', cuts); recompute(true); return;
+      }
       if (c === 'side') { side = v; saveUI('side', v); recompute('nohist'); } else if (c === 'dup') { dupliquer(v); recompute(true); } });
     pc.addEventListener('click', (ev) => { const r = ev.target.closest('[data-pcs]'); if (!r) return; const id = r.dataset.pcs; if (pcOpen.has(id)) pcOpen.delete(id); else pcOpen.add(id); select(id, { pop: false, keepView: true }); });
     pc.addEventListener('toggle', (ev) => { const d = ev.target; if (d.dataset && d.dataset.pc) { if (d.open) pcShut.delete(d.dataset.pc); else pcShut.add(d.dataset.pc); } }, true); }
