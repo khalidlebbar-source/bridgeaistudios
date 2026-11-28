@@ -237,7 +237,7 @@
     if (c.blocs > nbD) text(P, [xR + 1.2, z1 / 2], '… ' + c.blocs + ' blocs identiques (joint ' + frn(c.jb) + ')', { ht: 2.6, anchor: 'start', lay: 'note' });
     // corbeaux et dalles de transition
     if (c.dt.on) [[0, -1], [xR, 1]].forEach(([xe, sd]) => {
-      const cb = g.cor, zc = z1 - 0.40;
+      const cb = g.cor, zc = g.zT - c.gs - cb.h;   // corbeau : arase supérieure à la naissance du gousset
       poly(P, [[xe, zc], [xe + sd * cb.b, zc], [xe + sd * cb.b, zc + cb.h - 0.10], [xe + sd * (cb.b - 0.10), zc + cb.h], [xe, zc + cb.h]], 'beton');
       const L = c.dt.L, d = 0.05 * L;
       poly(P, [[xe + sd * 0.02, zc + cb.h], [xe + sd * L, zc + cb.h - d], [xe + sd * L, zc + cb.h - d + c.dt.e], [xe + sd * 0.02, zc + cb.h + c.dt.e]], 'hachP');
@@ -467,7 +467,11 @@
       }
     });
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => box(-t.La, g.Wt + t.La, y, y + sy * t.e, 0, g.H1));
-    if (c.dt.on) { mat = 'dt'; ph = 'dt'; box(-c.dt.L, 0, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); box(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); }
+    if (c.dt.on) {   // corbeaux sortant des piédroits (arase à la naissance du gousset) et dalles de transition posées dessus
+      const cb = g.cor, zc = g.zT - c.gs;
+      mat = 'beton'; ph = 'gg'; box(-cb.b, 0, 0, Lo, zc - cb.h, zc); box(g.Wt, g.Wt + cb.b, 0, Lo, zc - cb.h, zc);
+      mat = 'dt'; ph = 'dt'; box(-c.dt.L, 0, 0.5, Lo - 0.5, zc, zc + c.dt.e); box(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, zc, zc + c.dt.e);
+    }
     const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     F.forEach((fc) => fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
     return { faces: F, box: bx };
