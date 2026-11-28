@@ -151,6 +151,11 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
       const Mx = C.compute(C.normalize(S)), v = C.coffrageSVG(Mx, 'tablier'); return !bad(v) && /CONTRE-FLECHE/.test(v) && /DETAILS DES TROTTOIRS/.test(v) && /VUE EN PLAN/.test(v); });
     ok(okP, 'ponts-dalles PSI-DA / PSI-DP : plan de coffrage du tablier comme le modèle KLE (OA26)');
   }
+  { // métré & estimation : BPDE par rubriques (100 à 500), prix modifiables, total TTC et coût au m² de tablier
+    const S = C.normalize(require('../composer/vitrine.js').vitrine), B0 = C.bpde(C.compute(S)); S.bpde = { 303: 2000 }; const B1 = C.bpde(C.compute(C.normalize(S)));
+    ok(B0.rub.map((r) => r.n).join() === '100,200,300,350,400,500' && B0.parM2 > 3000 && B0.parM2 < 20000 && B1.ht > B0.ht && Math.abs(B0.ttc - Math.round(B0.ht * 1.2 / 1000) * 1000) < 1,
+      'métré & estimation : rubriques KLE, prix modifiables, TTC et coût au m² (' + Math.round(B0.parM2) + ' MAD HT/m²)');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));

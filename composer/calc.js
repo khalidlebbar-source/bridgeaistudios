@@ -1334,6 +1334,65 @@
     };
   }
 
+  /* ───────── Bordereau des prix — détail estimatif (BPDE), présentation KLE (PK145 Oued Adroum, déc. 2025) ─────────
+     rubriques 100 travaux généraux, 200 terrassements, 300 appuis, 350 fondations profondes, 400 tablier, 500 équipements ;
+     quantités tirées de l'ouvrage calculé ; prix unitaires HT (MAD) du modèle, modifiables (S.bpde[n° de prix]). */
+  const BPDE_PU = { 101: 400000, 102: 40000, 201: 50, 202: 50, 203: 100, 301: 800, 302: 800, 303: 1500, 304: 150, 305: 180, 306: 14, 307: 20,
+    351: 2500, 352: 1500, 353: 14, 354: 1500, 355: 60, 401: 1500, 402: 180, 403: 14, 404: 60, 405: 42, 406: 50000, 407: 18000, 408: 150,
+    501: 750, 502: 5000, 503: 4000, 504: 120, 505: 150, 506: 150, 507: 120, 508: 800, 509: 1000, 510: 1800, 511: 600, 512: 150 };
+  function bpde(M) {
+    const S = M.S, ov = S.bpde || {}, mt = M.metres, rail = S.usage === 'rail';
+    const q = (re, lot, u) => sum(mt.filter((m) => (!lot || m.lot.startsWith(lot)) && (!u || m.u === u) && re.test(m.des)).map((m) => m.q));
+    const R = [], add = (n, des, u, qte) => { if (!(qte > 0)) return; const pu = ov[n] > 0 ? ov[n] : BPDE_PU[n]; R.push({ n, des, u, q: qte, pu, def: BPDE_PU[n], mt: qte * pu }); };
+    const sups = M.supports, fos = sups.map((s) => s.fo), Ld = M.Ldeck, W = M.W;
+    const vFouille = q(/^Fouilles/, '4.', 'm³'), vSem = q(/^Béton de semelles/, '4.', 'm³'), vProp = q(/propreté/, '4.', 'm³');
+    const gros = sum(sups.map((s) => (s.geo.gros > 0 && s.fo.mode !== 'pieux' ? (s.fo.B + 1.0) * (s.fo.L + 1.0) * s.geo.gros : 0)));
+    const bApp = q(/^Béton des (piles|culées)/, '', 'm³') + vSem, cOrd = q(/^Coffrage de semelles/, '4.', 'm²'), cSoi = q(/^Coffrage des (piles|culées)/, '', 'm²');
+    const aApp = q(/^Aciers (des piles|des culées|de semelles)/, '', 'kg');
+    // 100
+    const R1 = []; R1.push(['TRAVAUX GENERAUX', 100]);
+    add(101, 'Installation et repli du chantier', 'F', 1); add(102, 'Signalisation temporaire et définitive', 'F', 1);
+    // 200
+    add(201, 'Déblai des fouilles yc blindage', 'm³', vFouille); add(202, 'Remblai des fouilles', 'm³', Math.max(0, vFouille - vSem - vProp - gros));
+    add(203, 'Remblai contigu', 'm³', q(/Remblai technique/, '', 'm³'));
+    // 300
+    add(301, 'Béton de propreté', 'm³', vProp); add(302, 'Gros béton', 'm³', gros); add(303, 'Béton ' + (S.hyp.betonApp || 'C30/37'), 'm³', bApp);
+    add(304, 'Coffrage ordinaire', 'm²', cOrd); add(305, 'Coffrage soigné', 'm²', cSoi); add(306, 'Aciers HA', 'Kg', aApp);
+    add(307, 'Badigeonnage', 'm²', cOrd + 0.35 * q(/^Coffrage des culées/, '', 'm²'));
+    // 350 fondations profondes
+    const pz = fos.filter((f) => f.mode === 'pieux');
+    if (pz.length) {
+      const ml = sum(pz.map((f) => f.mlPieux)), nb = sum(pz.map((f) => f.n));
+      add(351, 'Forage et bétonnage des pieux Ø' + fr(S.fond.diam, 2) + ' m', 'm', ml); add(352, 'Béton des pieux', 'm³', sum(pz.map((f) => f.Vp)));
+      add(353, 'Aciers des pieux', 'Kg', q(/^Aciers de pieux/, '4.', 'kg')); add(354, 'Recépage des pieux', 'U', nb); add(355, 'Auscultation sonique des pieux', 'm', 3 * ml);
+    }
+    // 400 tablier
+    add(401, 'Béton ' + (S.hyp.betonTab || 'C35/45'), 'm³', q(/^Béton/, '1.', 'm³'));
+    add(402, 'Coffrage soigné', 'm²', q(/^Coffrage/, '1.', 'm²')); add(403, 'Aciers HA', 'Kg', q(/^Aciers/, '1.', 'kg'));
+    add(404, 'Précontrainte', 'Kg', q(/^Précontrainte/, '1.', 'kg')); add(405, 'Charpente métallique / poutrelles', 'Kg', q(/(Charpente|Poutrelles|profilés)/i, '1.', 'kg'));
+    if (M.T.famille === 'poutres') {
+      const nP = M.sec.bear.length * Math.max(1, M.cont ? 1 : M.S.travees.length) * (M.cont ? M.S.travees.length : 1);
+      add(406, 'Atelier de préfabrication des poutres', 'F', 1); add(407, 'Mise en place des poutres préfabriquées', 'U', nP);
+      const i = M.sec.info || {}; add(408, 'Préfabrication et mise en place des prédalles', 'm²', Math.max(0, W - (i.btab || 0) * M.sec.bear.length) * Ld);
+    }
+    // 500 équipements
+    add(501, 'Appareils d’appui en élastomère fretté (yc bossage)', 'dm³', q(/^Appareils d/, '5.', 'dm³'));
+    M.joints.forEach((jj) => add(502, 'Joints de chaussée souffle ' + jj.W + ' (' + jj.lab + ')', 'm', W));
+    if (!rail) add(503, 'Joints de trottoir', 'm', M.joints.length * ((S.profil.trottoirG || 0) + (S.profil.trottoirD || 0)));
+    add(504, 'Etanchéité sur ouvrage', 'm²', q(/^Étanchéité/, '5.', 'm²')); add(505, 'Revêtement sur ouvrage', 'm²', q(/^Enrobés/, '5.', 'm²'));
+    if (!rail) { add(506, 'Corps de trottoir', 'm²', Ld * ((S.profil.trottoirG || 0) + (S.profil.trottoirD || 0))); add(507, 'Bordures de trottoir', 'm', 2 * Ld); }
+    add(508, 'Corniches préfabriquées yc contre corniche', 'm', q(/^Corniches/, '5.', 'ml'));
+    add(509, 'Garde-corps S7', 'm', rail || S.equip.retenue !== 'GC' ? 2 * Ld : q(/^Garde-corps/, '5.', 'ml'));
+    add(510, S.equip.retenue === 'GBA' ? 'Glissières en béton adhérent (GBA)' : 'Barrières BN4', 'm', !rail && S.equip.retenue !== 'GC' ? 2 * Ld : 0);
+    add(511, 'Gargouilles', 'U', q(/^Gargouilles/, '5.', 'u')); add(512, 'Drainage derrière les culées tout compris', 'm²', sum(sups.filter((s) => s.kind === 'culee').map((s) => W * Math.max(1, s.H))));
+    // regroupement par rubrique, totaux, prix au m² de tablier
+    const RUB = [[100, 'TRAVAUX GENERAUX'], [200, 'TERRASSEMENTS'], [300, 'APPUIS'], [350, 'FONDATIONS PROFONDES'], [400, 'TABLIER'], [500, 'EQUIPEMENTS']];
+    const rub = RUB.map(([n, t]) => { const L = R.filter((r) => r.n >= n && r.n < (n === 300 ? 350 : n === 350 ? 400 : n + 100)); return { n, t, lignes: L, mt: sum(L.map((r) => r.mt)) }; }).filter((r) => r.lignes.length);
+    const ht = sum(rub.map((r) => r.mt)); rub.forEach((r) => { r.pct = ht > 0 ? r.mt / ht : 0; });
+    const surf = W * Ld, tva = 0.20 * ht;
+    return { rub, ht, tva, ttc: Math.round((ht + tva) / 1000) * 1000, surf, parM2: ht / surf, devise: S.devise || 'MAD' };
+  }
+
   /* ───────── Tabliers jumelés traités comme deux ouvrages (gauche / droit) ─────────
      L'état commun décrit la paire ; chaque ouvrage est une moitié (largeur (W − joint) / 2, poutres, fûts et pieux de son côté),
      à laquelle s'ajoutent ses réglages propres S.gauche / S.droit (cotes saisies pour ce pont seul). */
@@ -1367,7 +1426,7 @@
 
   return {
     fr, frn, TYPES, TYPE_KEYS, CLASSES_BETON, hypDefaults, PILES, CULEES, PRIX, HEB, ELASTO,
-    defaults, normalize, compute, deuxOuvrages, ouvrageRaw, ouvrageS, seatDrop, aboutD, typeStatus, predimH, profilEnTravers, lrAt, xyAt, tnAt, normTrace, culeeProfil,
+    defaults, normalize, compute, bpde, BPDE_PU, deuxOuvrages, ouvrageRaw, ouvrageS, seatDrop, aboutD, typeStatus, predimH, profilEnTravers, lrAt, xyAt, tnAt, normTrace, culeeProfil,
     _int: { eta, etaInt, axleMax, lm71, sw2, area, coffLen, appareil, kCont },
   };
 });

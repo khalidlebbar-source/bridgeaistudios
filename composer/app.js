@@ -628,7 +628,7 @@
   /* ───────── Panneau de contrôle (à gauche du plan d'ensemble et des plans de coffrage) :
      on configure l'ouvrage ici, toutes les planches se mettent à jour ───────── */
   const pcOpen = new Set(), pcShut = new Set();
-  const pcShown = () => view.startsWith('plan') || view.startsWith('cof:');
+  const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   function renderPC() {
     const el = $('#pc'); if (!el || el.hidden) return;
     const GS = globalS(), S = SV();   // le panneau lit le pont actif (deux ouvrages) ou l'ouvrage entier
@@ -828,6 +828,38 @@
     return h;
   }
 
+  /* ───────── Métré & estimation : bordereau des prix — détail estimatif (présentation KLE), prix unitaires modifiables ───────── */
+  const fq = (v, u) => (u === 'F' || u === 'U' ? f0(v) : u === 'Kg' ? f0(v) : fx(v, 2));
+  function metreHTML() {
+    const B = C.bpde(M), dv = B.devise, ouv = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m');
+    let h = `<div class="bpde"><div class="bph"><div><b>BORDEREAU DES PRIX — DÉTAIL ESTIMATIF</b><small>${ouv}</small></div>`
+      + `<div class="bpb"><button type="button" class="mini" data-cmd="bpdeXls">Exporter vers Excel</button><button type="button" class="mini" data-cmd="bpdeReset">Prix du modèle</button></div></div>`
+      + `<table class="t bp"><thead><tr><th>N° PRIX</th><th class="l">DÉSIGNATION</th><th>UNITÉ</th><th>QTÉ</th><th>PU HT (${esc(dv)})</th><th>MONTANT (${esc(dv)})</th><th>%</th></tr></thead><tbody>`;
+    B.rub.forEach((r) => {
+      h += `<tr class="lot"><td>${r.n}</td><td class="l">${esc(r.t)}</td><td></td><td></td><td></td><td>${f0(r.mt)}</td><td>${fx(100 * r.pct, 1)}</td></tr>`;
+      r.lignes.forEach((l) => {
+        const own = S.bpde && S.bpde[l.n] > 0;
+        h += `<tr><td class="mute">${l.n}</td><td class="l">${esc(l.des)}</td><td class="mute">${esc(l.u)}</td><td>${fq(l.q, l.u)}</td>`
+          + `<td class="pu"><input type="text" inputmode="decimal" data-k="bpde.${l.n}" value="${own ? esc(show(S.bpde[l.n])) : ''}" placeholder="${esc(f0(l.def))}" aria-label="Prix unitaire ${l.n}"${own ? ' class="own"' : ''}></td><td>${f0(l.mt)}</td><td></td></tr>`;
+      });
+    });
+    h += `<tr class="grand"><td></td><td class="l">TOTAL HT</td><td></td><td></td><td></td><td>${f0(B.ht)}</td><td>100</td></tr>`
+      + `<tr class="tot"><td></td><td class="l">TVA 20 %</td><td></td><td></td><td></td><td>${f0(B.tva)}</td><td></td></tr>`
+      + `<tr class="grand"><td></td><td class="l">TOTAL TTC ARRONDI</td><td></td><td></td><td></td><td>${f0(B.ttc)}</td><td></td></tr></tbody></table>`
+      + `<div class="bpk"><div><span>Coût du m² de tablier</span><b>${f0(B.parM2)} ${esc(dv)} HT/m²</b></div><div><span>Surface du tablier</span><b>${fx(B.surf, 0)} m²</b><small>${fr(M.W, 2)} m × ${fr(M.Ldeck, 2)} m</small></div><div><span>Total TTC</span><b>${f0(B.ttc)} ${esc(dv)}</b></div></div>`
+      + '<p class="hint">Quantités calculées sur l’ouvrage configuré (elles suivent le panneau de contrôle). Prix unitaires du modèle KLE (BPDE PK145, déc. 2025) en grisé : saisissez un prix pour le remplacer, videz la case pour revenir au modèle.</p></div>';
+    return h;
+  }
+  function bpdeXls() {
+    const B = C.bpde(M), e = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), n = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
+    let x = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'
+      + `<tr><td colspan="6"><b>${e(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — BORDEREAU DES PRIX — DÉTAIL ESTIMATIF</b></td></tr><tr><th>N° PRIX</th><th>DESIGNATION</th><th>UNITE</th><th>QTE</th><th>PU HT</th><th>MONTANT</th></tr>`;
+    B.rub.forEach((r) => { x += `<tr><td><b>${r.n}</b></td><td><b>${e(r.t)}</b></td><td></td><td></td><td></td><td><b>${n(r.mt)}</b></td></tr>`; r.lignes.forEach((l) => { x += `<tr><td>${l.n}</td><td>${e(l.des)}</td><td>${e(l.u)}</td><td>${n(l.q)}</td><td>${n(l.pu)}</td><td>${n(l.mt)}</td></tr>`; }); });
+    x += `<tr><td></td><td><b>TOTAL HT</b></td><td></td><td></td><td></td><td><b>${n(B.ht)}</b></td></tr><tr><td></td><td>Prix HT/m² de tablier</td><td></td><td></td><td></td><td>${n(B.parM2)}</td></tr>`
+      + `<tr><td></td><td>TVA 20%</td><td></td><td></td><td></td><td>${n(B.tva)}</td></tr><tr><td></td><td><b>TOTAL TTC ARRONDI</b></td><td></td><td></td><td></td><td><b>${n(B.ttc)}</b></td></tr></table></body></html>`;
+    download('BPDE-' + slug() + '.xls', '﻿' + x, 'application/vnd.ms-excel');
+  }
+
   /* ───────── Fenêtre principale : onglets (vues graphiques et tableaux), rendu, sélection, navigation ───────── */
   const cv = $('#cv');
   const VIEWS = [['plan', 'Plan d’ensemble'], ['3d', 'Vue 3D']];
@@ -842,7 +874,7 @@
   function renderTabs() {
     const nW = M ? M.warn.length : 0;
     const nP = M && C.sheetCount ? C.sheetCount(M) : 1;
-    const V2 = [].concat(nP > 1 ? Array.from({ length: nP }, (_, i) => [i ? 'plan' + (i + 1) : 'plan', 'Plan d’ensemble — planche ' + (i + 1)]) : [['plan', 'Plan d’ensemble']], M && C.coffrageList ? C.coffrageList(M) : [], VIEWS.slice(1));
+    const V2 = [].concat(nP > 1 ? Array.from({ length: nP }, (_, i) => [i ? 'plan' + (i + 1) : 'plan', 'Plan d’ensemble — planche ' + (i + 1)]) : [['plan', 'Plan d’ensemble']], M && C.coffrageList ? C.coffrageList(M) : [], [['metre', 'Métré & estimation']], VIEWS.slice(1));
     let h = V2.map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}" data-cmd="view" data-arg="${v}">${l}</button>`).join('');
     h += openT.map((k) => `<span class="dtab tt${view === 't:' + k ? ' on' : ''}" data-cmd="tab" data-arg="${k}" role="button" tabindex="0">${ico(k)}${TABLES[k]}${k === 'msg' && nW ? `<span class="bd">${nW}</span>` : ''}<button class="dx" data-cmd="closeT" data-arg="${k}" title="Fermer" aria-label="Fermer ${TABLES[k]}">×</button></span>`).join('');
     $('#dtabsList').innerHTML = h;
@@ -854,6 +886,10 @@
     renderTabs();
     const tp = $('#tpane');
     if (isTable()) { cv.hidden = true; tp.hidden = false; renderTable(); return; }
+    if (view === 'metre') {   // bordereau des prix — détail estimatif, à côté des plans
+      cv.hidden = true; tp.hidden = false; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; cv.parentElement.classList.toggle('splitL', sh); if (sh && !was) renderPC(); }
+      $('#ph3').hidden = true; cv.parentElement.classList.remove('split3'); $('#res').innerHTML = metreHTML(); return;
+    }
     cv.hidden = false; tp.hidden = true; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; cv.parentElement.classList.toggle('splitL', sh); if (sh && !was) renderPC(); } $('#ph3').hidden = view !== '3d'; cv.parentElement.classList.toggle('split3', view === '3d'); if (view !== '3d') stopSeq();
     const cw = Math.max(260, cv.clientWidth), ch = Math.max(180, cv.clientHeight);
     if (view === 'diag') {
@@ -1545,6 +1581,8 @@
   const saveJSON = () => download('composer-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2), 'application/json');
 
   function run(cmd, arg) {
+    if (cmd === 'bpdeXls') return bpdeXls();
+    if (cmd === 'bpdeReset') { S.bpde = {}; recompute(true); return; }
     const n = S.travees.length;
     switch (cmd) {
       case 'new':
