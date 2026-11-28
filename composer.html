@@ -178,6 +178,19 @@ table.pg{width:100%;border-collapse:collapse;table-layout:fixed}
 .pc .pcs[open]>summary::before{transform:rotate(90deg)}
 .pc .pcs>summary span{margin-left:auto;font-weight:500;letter-spacing:0;text-transform:none;color:#6b7383}
 .pc .pcj{padding:8px 12px;background:#fff8e6;border-bottom:1px solid #f0e2bf;display:flex;flex-direction:column;gap:6px}
+.pc .pcstep{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);background:#f6f8fb;position:sticky;top:0;z-index:2}
+.pc .pcstep button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 2px;cursor:pointer;font:inherit;font-size:11.5px;font-weight:600;color:#1b2230;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pc .pcstep button i{font-style:normal;width:18px;height:18px;border-radius:50%;background:#e6eaf0;color:#5d6676;font-size:10.5px;display:grid;place-items:center}
+.pc .pcstep button.on{border-color:var(--acc);background:#eaf1fd;color:var(--acc2)}.pc .pcstep button.on i{background:var(--acc);color:#fff}
+.pc .pctile{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:#fff}
+.pc .pctile button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 4px 5px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pc .pctile button svg{width:64px;height:26px}.pc .pctile button span{font-size:10.5px;line-height:1.15;text-align:center;color:#1b2230}
+.pc .pctile button:hover{border-color:var(--acc)}.pc .pctile button.on{border-color:var(--acc);background:#eaf1fd;box-shadow:inset 0 0 0 1px var(--acc)}
+.pc tr.grp.acc td{cursor:pointer}.pc tr.grp.acc td::before{content:'▸ ';color:#6b7383}.pc tr.grp.acc.open td::before{content:'▾ '}
+.pc .pcsol{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:#fff}
+.pc .pcsol button{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-weight:600;font-size:12.5px;color:#1b2230}
+.pc .pcsol button:hover{border-color:var(--acc);background:#f4f8ff}.pc .pcsol button>b{flex:none;width:38px;height:30px;border-radius:6px;background:#7a5b00;color:#fff;font-size:11px;display:grid;place-items:center}.pc .pcsol small{display:block;font-weight:400;color:var(--mute);font-size:11px}
+.pc .pcsub{padding:6px 12px 2px;font-size:11.5px;color:var(--mute)}
 .pc .pcfam{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:#fff}
 .pc .pcfam button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 8px;text-align:left;cursor:pointer;font:inherit;line-height:1.25}
 .pc .pcfam button b{display:block;font-size:12px}.pc .pcfam button small{color:var(--mute);font-size:10.5px}
@@ -671,6 +684,6 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/justif.js?v=13"></script>
 <script src="composer/wizard.js?v=16"></script>
 <script src="composer/vitrine.js?v=8"></script>
-<script src="composer/app.js?v=85"></script>
+<script src="composer/app.js?v=86"></script>
 </body>
 </html>

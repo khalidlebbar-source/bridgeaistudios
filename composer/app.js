@@ -175,7 +175,7 @@
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
       + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
-    h += '<div class="tgrp">' + tb('new', '', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', '', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', '', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
+    h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
       + tb('geoPdf', 'Géotechnique', 'geo', { on: !!(S.geo && S.geo.sondages && S.geo.sondages.length), tip: 'Charger le rapport géotechnique (PDF) : sondages et essais pressiométriques' })
       + tb('nota', 'Nota', 'nota', { on: !!(S.nota || '').trim() })
@@ -628,6 +628,8 @@
   /* ───────── Panneau de contrôle (à gauche du plan d'ensemble et des plans de coffrage) :
      on configure l'ouvrage ici, toutes les planches se mettent à jour ───────── */
   const pcOpen = new Set(), pcShut = new Set();
+  let pcStep = 'gen';   // étape affichée dans la carte
+  const pcGrp = {};   // groupe de cotes ouvert, par étape
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   /* familles d'ouvrages (carte du Composer) */
   const FAMS = {
@@ -665,7 +667,7 @@
     const el = $('#pc'); if (!el || el.hidden) return;
     const GS = globalS(), S = SV();   // le panneau lit le pont actif (deux ouvrages) ou l'ouvrage entier
     const rail = S.usage === 'rail', n = S.travees.length, tab = (x) => `<table class="pg"><tbody>${x}</tbody></table>`;
-    const sec = (k, t, sub, body) => `<details class="pcs" data-pc="${k}"${pcShut.has(k) ? '' : ' open'}><summary>${t}${sub ? `<span>${sub}</span>` : ''}</summary>${body}</details>`;
+    const sec = (k, t, sub, body) => (k !== pcStep ? '' : `<div class="pcs pcsx" data-pc="${k}">${sub ? `<div class="pcsub">${sub}</div>` : ''}${body}</div>`);
     let h = `<div class="pch"><b>PANNEAU DE CONTRÔLE</b><small>${esc(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — ${n} travée${n > 1 ? 's' : ''} · ${fr(M.Ltot, 2)} m · W ${fr(M.W, 2)} m</small></div>`;
     if (GS.tablier.jumeaux) {
       const d2 = !!GS.tablier.deux;
@@ -675,17 +677,30 @@
           + `<small>Tablier, piles, culées et fondations se saisissent pour le pont ${side === 'G' ? 'gauche' : 'droit'} ; les planches et la 3D montrent ce pont.</small>`
           : '<small>Cochez pour saisir et dessiner séparément le pont gauche et le pont droit (sinon, les deux tabliers sont identiques).</small>') + '</div>';
     }
-    { const fc = famOf(S.tablier.type);   // les quatre familles du Composer : la carte n'affiche que les tabliers de la famille choisie
-      const ft = '<div class="pcfam">' + Object.keys(FAMS).map((k) => `<button type="button" data-pcx="fam:${k}" class="${k === fc ? 'on' : ''}" title="${esc(FAMS[k].sous)}"><b>${FAMS[k].nom}</b><small>${FAMS[k].sous}</small></button>`).join('') + '</div>';
-      const i = h.indexOf('</small></div>') + '</small></div>'.length; h = h.slice(0, i) + ft + h.slice(i); }
+    /* la carte : une étape à la fois (ouvrage, tablier, piles, culées), choix visuel du type puis cotes principales */
+    const STEPS = [['gen', 'Ouvrage', 'route'], ['tab', 'Tablier', S.tablier.type], ['pile', 'Piles', S.piles.type], ['culee', 'Culées', S.culees.type], ['sol', 'Sol', 'geo']].filter(([k]) => k !== 'pile' || M.supports.some((x) => x.kind === 'pile'));
+    if (!STEPS.some(([k]) => k === pcStep)) pcStep = 'gen';
+    h += '<div class="pcstep" style="grid-template-columns:repeat(' + STEPS.length + ',1fr)">' + STEPS.map(([k, l, ic], i) => `<button type="button" data-pcx="step:${k}" class="${k === pcStep ? 'on' : ''}"><i>${i + 1}</i>${l}</button>`).join('') + '</div>';
+    if (pcStep === 'sol') {   // géotechnique : importer le rapport ou un sondage, ou saisir les valeurs
+      const SD = (S.geo && S.geo.sondages) || [];
+      h += '<div class="pcsol"><button type="button" data-cmd="geoPdf"><b>PDF</b><span>Importer le rapport géotechnique<small>PDF — sondages et essais lus par l’assistant</small></span></button>'
+        + '<button type="button" data-cmd="sps"><b>.sps</b><span>Importer un sondage pressiométrique<small>fichier .sps</small></span></button></div>'
+        + (SD.length || S.sps ? `<div class="pcsub">${SD.length ? SD.length + ' sondage' + (SD.length > 1 ? 's' : '') + ' importé' + (SD.length > 1 ? 's' : '') : ''}${S.sps ? (SD.length ? ' · ' : '') + 'sondage : ' + esc(S.spsNom || '.sps') : ''} — <a href="#" data-cmd="pick" data-arg="geo">voir le détail</a></div>` : '')
+        + tab(G('Saisie directe') + pNum('σ admissible du sol (ELS)', 'fond.sigma', 'MPa') + pSel('Fondation des piles', 'fond.piles', [['superficielle', 'Semelles'], ['pieux', 'Pieux forés']]) + pSel('Fondation des culées', 'fond.culees', [['superficielle', 'Semelles'], ['pieux', 'Pieux forés']])
+          + pNum('Diamètre des pieux', 'fond.diam', 'm') + pNum('Longueur des pieux', 'fond.long', 'm') + pNum('Charge admissible par pieu', 'fond.qadm', 'MN')
+          + pNote('Valeurs du rapport géotechnique ; un sondage importé permet d’estimer σ (fascicule 62).'));
+    }
+    const tiles = (cmd, keys, cur, lab) => '<div class="pctile">' + keys.map((k) => `<button type="button" data-cmd="${cmd}" data-arg="${k}" class="${k === cur ? 'on' : ''}">${icoW(k)}<span>${esc(lab(k))}</span></button>`).join('') + '</div>';
+    if (pcStep === 'tab') { const ty = FAMS[famOf(S.tablier.type)].types.filter((k) => C.TYPES[k]); if (ty.length > 1) h += tiles('deck', ty, S.tablier.type, (k) => GAL_LAB[k] || C.TYPES[k].nom); }
+    if (pcStep === 'pile') h += tiles('pile', Object.keys(C.PILES), S.piles.type, (k) => C.PILES[k].nom.replace(/^Piles? /i, ''));
+    if (pcStep === 'culee') h += tiles('culee', Object.keys(C.CULEES), S.culees.type, (k) => C.CULEES[k].nom.replace(/^Culées? /i, ''));
     h += sec('gen', 'Général', '', tab(
       pSel('Type d’ouvrage', 'usage', [['route', 'Pont-route'], ['rail', 'Pont-rail']])
-      + pSel('Tablier', 'tablier.type', FAMS[famOf(S.tablier.type)].types.filter((k) => C.TYPES[k]).map((k) => [k, C.TYPES[k].nom + ' — ' + C.TYPES[k].titre]))
       + `<tr><td>Nombre de travées</td><td class="v"><div class="pcn"><button type="button" class="mini" data-cmd="delSpan"${n <= 1 ? ' disabled' : ''} title="Retirer la dernière travée">−</button><b>${n}</b><button type="button" class="mini" data-cmd="addSpan"${n >= 12 ? ' disabled' : ''} title="Ajouter une travée">+</button></div></td></tr>`
       + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
       + (n > 2 ? `<tr><td title="Tablier tronçonné : joints de chaussée intermédiaires sur des piles">Modules (joints intermédiaires)</td><td class="v"><input type="text" class="txt" data-k="tablier.modules" data-txt="1" value="${esc((S.tablier.modules || []).map((j) => 'P' + j).join(', '))}" placeholder="aucun — ex. P3, P6" aria-label="Piles de joint"></td></tr>`
         + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>`
-        + (M.modules && M.modules.length > 1 ? M.modules.map((m, k) => pSel('Module ' + (k + 1) + ' (' + M.supports[m.a].id + ' → ' + M.supports[m.b].id + ')', 'tablier.hyb.' + k,
+        + (M.modules && M.modules.length > 1 && famOf(S.tablier.type) === 'hybride' ? M.modules.map((m, k) => pSel('Module ' + (k + 1) + ' (' + M.supports[m.a].id + ' → ' + M.supports[m.b].id + ')', 'tablier.hyb.' + k,
           [['', 'comme le tablier (' + C.TYPES[S.tablier.type].nom + ')']].concat(FAMS.hybride.types.filter((t) => C.TYPES[t] && t !== S.tablier.type).map((t) => [t, C.TYPES[t].nom + ' — ' + C.TYPES[t].titre])))).join('') : '') : '')
       + pNum('Biais', 'biais', 'gr')
       + (rail ? pNum('Nombre de voies', 'profil.nbVoiesFer', '') + pNum('Entraxe des voies', 'profil.entraxe', 'm')
@@ -728,7 +743,7 @@
     const piles = M.supports.filter((x) => x.kind === 'pile');
     if (piles.length) {
       const g0 = piles[0].geo, fu = g0.fut || {}, ch = g0.ch || {}, dm = S.piles.dim || {}, fd = S.piles.fdim || {}, ty = S.piles.type, P_ = 'piles.dim.';
-      let t = selV('Forme de pile', 'piles.type', ty, [['colonnes', 'Pile semelle + fûts (colonnes)'], ['voile', 'Pile voile'], ['marteau', 'Pile marteau'], ['vy', 'Pile en V / Y']]);
+      let t = '';   // la forme se choisit sur les vignettes de l'étape
       if (ty === 'colonnes') {
         t += selV('Section des fûts', 'piles.col', S.piles.col, [['circ', 'Circulaire'], ['carre', 'Carrée'], ['rect', 'Rectangulaire'], ['octo', 'Octogonale'], ['ellip', 'Elliptique']]) + chkV('Fûts groupés par paires', 'piles.paires', S.piles.paires)
           + G('Fûts') + nv(S.piles.col === 'circ' ? 'Diamètre des fûts' : 'Épaisseur des fûts (sens du pont)', P_ + 'D', dm.D, fu.D) + (['rect', 'ellip'].includes(S.piles.col) ? nv('Largeur des fûts (transversale)', P_ + 'bc', dm.bc, fu.b) : '')
@@ -758,8 +773,7 @@
     // culées : chaque culée a sa forme et ses cotes (C0 et dernière culée), comme sur les plans
     const cul = M.supports.filter((x) => x.kind === 'culee');
     if (cul.length) {
-      let t = selV('Forme de culée', 'culees.type', S.culees.type, [['enterree', 'Culée enterrée à colonnes'], ['remblayee', 'Culée voile (remblayée, mur de front)']])
-        + (rail ? '' : chkV('Dalles de transition', 'culees.dalleTransition', S.culees.dalleTransition));
+      let t = (rail ? '' : chkV('Dalles de transition', 'culees.dalleTransition', S.culees.dalleTransition));
       h += sec('culee', 'Culées', cul.length + ' culées', tab(t) + '<ul class="pcl">' + cul.map((x) => {
         const o = pcOpen.has(x.id), k = x.j === 0 ? 0 : 1, par = (S.culees.par || [])[k] || {}, pd = Object.assign({}, S.culees.dim, par.dim || {}), pf = Object.assign({}, S.culees.fdim, par.fdim || {});
         const g = x.geo, so = g.sommier || {}, co = g.colonnes, rt = g.retours || {}, B_ = 'culees.par.' + k + '.', D_ = B_ + 'dim.', ent = S.culees.type === 'enterree';
@@ -781,6 +795,17 @@
       }).join('') + '</ul>');
     }
     const sc = el.scrollTop; el.innerHTML = h; el.scrollTop = sc;
+    /* cotes en accordéon : un seul groupe ouvert à la fois dans l'étape (Fût, Chevêtre, Fondation…), pour tenir sans défiler */
+    el.querySelectorAll('.pcsx > table.pg').forEach((tb) => {
+      const rows = [...tb.rows], heads = rows.filter((r) => r.classList.contains('grp'));
+      if (heads.length < 2) return;
+      const open = Math.min(pcGrp[pcStep] || 0, heads.length - 1);
+      let g = -1;
+      rows.forEach((r) => {
+        if (r.classList.contains('grp')) { g++; r.classList.add('acc'); r.classList.toggle('open', g === open); r.dataset.g = g; return; }
+        if (g >= 0 && g !== open) r.style.display = 'none';
+      });
+    });
   }
 
   /* conserve la saisie en cours (focus, texte brut, curseur) pendant un rendu */
@@ -1844,8 +1869,9 @@
     recompute(false);
   };
   { const pc = $('#pc');
-    pc.addEventListener('click', (ev) => { const x = ev.target.closest('[data-pcx]'); if (!x) return; const [c, v] = x.dataset.pcx.split(':');
+    pc.addEventListener('click', (ev) => { const gr = ev.target.closest('tr.grp.acc'); if (gr) { pcGrp[pcStep] = +gr.dataset.g; renderPC(); return; } const x = ev.target.closest('[data-pcx]'); if (!x) return; const [c, v] = x.dataset.pcx.split(':');
       if (c === 'fam') { setFamille(v); return; }
+      if (c === 'step') { pcStep = v; renderPC(); pc.scrollTop = 0; return; }
       if (c === 'mod') {   // répartition en k modules de longueurs voisines
         const k = +v, tr = SV().travees, Lt = tr.reduce((a, b) => a + b, 0), cuts = []; let acc = 0;
         tr.forEach((L, i) => { acc += L; if (i < tr.length - 1 && cuts.length < k - 1 && acc >= Lt * (cuts.length + 1) / k - 1e-6) cuts.push(i + 1); });
