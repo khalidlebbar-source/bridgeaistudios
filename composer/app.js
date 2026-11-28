@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Plan d’ensemble DXF (AutoCAD)', 'dxf')
+      + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf')
       + '<hr>' + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', '', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', '', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', '', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -1588,6 +1588,13 @@
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 500);
   }
   const today = () => new Date().toLocaleDateString('fr-FR');
+  /* DXF de toutes les planches, telles qu'affichées (plan d'ensemble + plans de coffrage), calques KLE */
+  function allDXF() {
+    const sh = [], nP = C.sheetCount ? C.sheetCount(M) : 1;
+    for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: C.sheetSVG(M, { dims: showDims, planche: k }) });
+    if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: C.coffrageSVG(M, v.slice(4), { dims: showDims }) }));
+    return C.sheetsDXF(sh);
+  }
   const saveJSON = () => download('composer-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2), 'application/json');
 
   function run(cmd, arg) {
@@ -1612,7 +1619,7 @@
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, planche: k }), 'image/svg+xml'), 400 * (k - 1)); return; }
-      case 'dxf': download('composer-' + slug() + '.dxf', C.buildDXF(M, { date: today() }), 'application/dxf'); return;
+      case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
       case 'home': location.href = 'index.html'; return;
       case 'usage': setUsage(arg); break;
       case 'deck': setValue('tablier.type', arg); break;
@@ -1776,7 +1783,7 @@
   const FORMATS = {
     json: { lab: 'Projet Bridge Composer', ext: '.json', mime: 'application/json', data: () => JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2) },
     svg: { lab: 'Plan d’ensemble A1 (vectoriel)', ext: '.svg', mime: 'image/svg+xml', data: () => '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims }).replace(/ width="\d+" height="\d+"/, ' width="841mm" height="594mm"') },
-    dxf: { lab: 'Plan d’ensemble AutoCAD', ext: '.dxf', mime: 'application/dxf', data: () => C.buildDXF(M, { date: today() }) },
+    dxf: { lab: 'Toutes les planches AutoCAD (calques KLE)', ext: '.dxf', mime: 'application/dxf', data: () => allDXF() },
     pdf: { lab: 'Note de prédimensionnement', ext: '.pdf', print: true },
   };
   async function saveAs(base, fmt) {
@@ -1885,7 +1892,7 @@
       L.push(H('Vue')); L.push(it('Ajuster la vue', 'fit', null, { ic: 'fit' }));
       [['elev', 'Élévation', 'elev'], ['sec', 'Coupe transversale', 'sec'], ['3d', 'Vue 3D', 'v3d']].forEach(([v, l, ic]) => L.push(it(l, 'view', v, { on: view === v, radio: true, ic })));
       L.push('-'); if (view === '3d') L.push(it('Fil de fer', 'wire', null, { on: wire })); else L.push(it('Afficher les cotes', 'dims', null, { on: showDims }));
-      L.push('-'); L.push(it('Exporter le plan DXF', 'dxf', null, { ic: 'dxf' }));
+      L.push('-'); L.push(it('Exporter les planches DXF', 'dxf', null, { ic: 'dxf' }));
       return L;
     }
     if (/^T\d+$/.test(id)) {
@@ -1952,7 +1959,7 @@
     }
     if (id === 'projet') {
       L.push(H('Projet')); props(id);
-      L.push(it('Enregistrer', 'save', null, { ic: 'save', kbd: 'Ctrl+S' })); L.push(it('Note PDF', 'pdf', null, { ic: 'pdf' })); L.push(it('Plan DXF', 'dxf', null, { ic: 'dxf' }));
+      L.push(it('Enregistrer', 'save', null, { ic: 'save', kbd: 'Ctrl+S' })); L.push(it('Note PDF', 'pdf', null, { ic: 'pdf' })); L.push(it('Planches DXF', 'dxf', null, { ic: 'dxf' }));
       return L;
     }
     L.push(H({ equip: 'Équipements' }[id] || id)); props(id);

@@ -1827,7 +1827,7 @@
         if (p.k === 'poly') {
           const d = p.pts.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('') + (p.closed && p.pts.length > 2 ? 'Z' : '');
           if (p.lay !== 'sol') p.pts.forEach((q) => g(X(q[0]), Y(q[1])));
-          out.push(`<path${p.tag ? ` data-tag="${p.tag}"` : ''} d="${d}" style="${(STY[p.lay] || STY.vu).split('#ID-').join('#' + id + '-')}${p.pts.length === 2 || !p.closed ? ';fill:none' : ''}"/>`);
+          out.push(`<path data-l="${p.lay}"${p.tag ? ` data-tag="${p.tag}"` : ''} d="${d}" style="${(STY[p.lay] || STY.vu).split('#ID-').join('#' + id + '-')}${p.pts.length === 2 || !p.closed ? ';fill:none' : ''}"/>`);
           if (p.lay === 'sol' || p.lay === 'remblai') {   // terrain : trait du terrain et hachures courtes en dessous (convention de dessin), sans aplat
             const yb = Math.min(...p.pts.map((q) => q[1])), n = p.pts.length, sp = 3.2 * kp, tl = 2.2 * kp;
             let dd = '';
@@ -1843,12 +1843,12 @@
           }
         } else if (p.k === 'text') {
           const fs = p.ht * kp;
-          T(X(p.p[0]), Y(p.p[1]) - p.dy * kp, p.s, fs, p.anchor, (p.fill ? ` fill="${p.fill}"` : '') + (p.rot ? ` transform="rotate(${p.rot} ${X(p.p[0]).toFixed(2)} ${(Y(p.p[1]) - p.dy * kp).toFixed(2)})"` : '') + (p.bold ? ' font-weight="700"' : '') + (p.lay === 'titre' ? ' fill="#000"' : '') + (p.tag ? ` data-tag="${p.tag}"` : ''));
+          T(X(p.p[0]), Y(p.p[1]) - p.dy * kp, p.s, fs, p.anchor, (p.fill ? ` fill="${p.fill}"` : '') + (p.rot ? ` transform="rotate(${p.rot} ${X(p.p[0]).toFixed(2)} ${(Y(p.p[1]) - p.dy * kp).toFixed(2)})"` : '') + (p.bold ? ' font-weight="700"' : '') + (p.lay === 'titre' ? ' fill="#000"' : '') + (p.tag ? ` data-tag="${p.tag}"` : '') + ' data-l="' + p.lay + '"');
         } else if (p.k === 'title') {
           const fs = 7 * kp, x = X(p.p[0]), y = Y(p.p[1]);
-          T(x, y, p.s, fs, 'middle');
-          T(x, y + fs * 0.75, p.sub, 3.4 * kp, 'middle');
-          if (p.sub2) T(x, y + fs * 1.65, p.sub2, 4.6 * kp, 'middle');
+          T(x, y, p.s, fs, 'middle', ' data-l="titre"');
+          T(x, y + fs * 0.75, p.sub, 3.4 * kp, 'middle', ' data-l="echelle"');
+          if (p.sub2) T(x, y + fs * 1.65, p.sub2, 4.6 * kp, 'middle', ' data-l="titre"');
         } else if (p.k === 'dim') {
           if (opt.dims === false) return;
           const off = p.off * kp, fs = 2.9 * kp, ah = 1.8 * kp, aw = 0.32 * kp, ov = 1.2 * kp;

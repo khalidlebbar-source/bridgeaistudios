@@ -171,6 +171,14 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     });
     ok(okX && nb >= 4, 'export Excel du métré : quantités recalculables facteur par facteur (' + nb + ' ouvrages), feuilles Quantités / BPDE / Paramètres');
   }
+  { // DXF de toutes les planches (plan d'ensemble + coffrages) avec les calques KLE
+    const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), sh = [];
+    for (let k = 1; k <= C.sheetCount(Mv); k++) sh.push({ name: 'PE ' + k, svg: C.sheetSVG(Mv, { planche: k }) });
+    C.coffrageList(Mv).forEach(([v, l]) => sh.push({ name: l, svg: C.coffrageSVG(Mv, v.slice(4)) }));
+    const d = C.sheetsDXF(sh), L = new Set(); d.replace(/\r\n8\r\n([^\r]+)/g, (m, l) => L.add(l));
+    ok(/AC1009/.test(d) && /EOF\r\n$/.test(d) && !/NaN|undefined|Infinity/.test(d) && ['KLE-Ligne section', 'KLE-Cotation', 'KLE-Hachure', 'KLE-Ligne-axe', 'KLE-Titre', 'CARTOUCHE'].every((l) => L.has(l)) && (d.match(/\r\nTEXT\r\n/g) || []).length > 1000,
+      'DXF de toutes les planches (' + sh.length + ') : calques KLE, hachures, cotes, textes');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));
