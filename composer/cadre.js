@@ -407,6 +407,7 @@
       mat = 'beton'; ph = 'futs'; g.leg.forEach(([x, e]) => box(x0 + x, x0 + x + e, y0, y1, g.zR, g.zT));
       mat = 'hourdis'; ph = 'hourdis'; box(x0, x0 + g.B, y0, y1, g.zT, g.Ht);
       if (c.gs > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zT - c.gs], [xa + c.gs, g.zT], [xa, g.zT]], y0, y1); prism([[xb, g.zT - c.gs], [xb, g.zT], [xb - c.gs, g.zT]], y0, y1); });
+      if (!g.P && c.gi > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zR], [xa + c.gi, g.zR], [xa, g.zR + c.gi]], y0, y1); prism([[xb, g.zR], [xb, g.zR + c.gi], [xb - c.gi, g.zR]], y0, y1); });   // goussets inférieurs (cadres, dalots)
     }));
     const t = c.tete, a = t.ang * Math.PI / 200;
     mat = 'beton'; ph = 'gg';
