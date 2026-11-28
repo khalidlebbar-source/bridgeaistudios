@@ -636,8 +636,8 @@
     prp: { nom: 'Poutrelles enrobées', sous: 'poutrelles métalliques enrobées', types: ['PRP'] },
     mixte: { nom: 'Bipoutres mixtes', sous: 'bipoutres acier-béton', types: ['MIXTE'] },
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
-    cadre: { nom: 'Cadres', sous: 'PICF · une ou plusieurs ouvertures', types: [], page: 'cadre' },
-    portique: { nom: 'Portiques', sous: 'PIPO · portique simple ou multiple', types: [], page: 'portique' },
+    cadre: { nom: 'Cadres', sous: 'une ou plusieurs ouvertures', types: [], page: 'cadre' },
+    portique: { nom: 'Portiques', sous: 'portique simple ou multiple', types: [], page: 'portique' },
     dalot: { nom: 'Dalots hydrauliques', sous: 'dalots simples ou multiples', types: [], page: 'dalot' },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
