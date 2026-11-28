@@ -46,7 +46,7 @@
     };
     if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 2, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
     if (kind === 'pietons') { S.usage = 'pietons'; Object.assign(S.cadre, { type: 'cadre', n: 1, O: 4.0, H: 3.0, et: 0.35, er: 0.35, ep: 0.30, ei: 0.30, gs: 0.20, gi: 0.15, Lo: 18.0, nL: 2, hr: 1.5, tete: Object.assign({}, S.cadre.tete, { type: 'aile', La: 4.5, e: 0.30, H2: 0.6, B: 2.2, es: 0.40, ang: 30 }), dt: { on: false, L: 3.0, e: 0.30 } }); }
-    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, La: 3.0, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
+    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, ret: 1.0, La: 3.0, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
     return S;
   }
   function cadreNormalize(S0) {
@@ -62,7 +62,7 @@
       .forEach(([k, a, b]) => { c[k] = clamp(num(+c[k], D.cadre[k]), a, b); });
     if (c.type === 'portique') { c.gi = 0; c.blocs = 1; }
     const t = c.tete; t.type = ['aile', 'U', 'soutenement', 'aucune'].includes(t.type) ? t.type : 'aile';
-    t.La = clamp(num(+t.La, 4), 0.5, 40); t.ev = clamp(num(+t.ev, 0), 0, 50); t.hp = clamp(num(+t.hp, 0.8), 0.3, 3); t.e = clamp(num(+t.e, 0.3), 0.15, 1.5); t.H2 = clamp(num(+t.H2, 0.6), 0.2, 10); t.ang = clamp(num(+t.ang, 15), 0, 60); t.B = clamp(num(+t.B, 2.5), 0.5, 10); t.es = clamp(num(+t.es, 0.6), 0.2, 2);
+    t.La = clamp(num(+t.La, 4), 0.5, 40); t.ev = clamp(num(+t.ev, 0), 0, 50); t.ret = clamp(num(+t.ret, 0), 0, 5); t.hp = clamp(num(+t.hp, 0.8), 0.3, 3); t.e = clamp(num(+t.e, 0.3), 0.15, 1.5); t.H2 = clamp(num(+t.H2, 0.6), 0.2, 10); t.ang = clamp(num(+t.ang, 15), 0, 60); t.B = clamp(num(+t.B, 2.5), 0.5, 10); t.es = clamp(num(+t.es, 0.6), 0.2, 2);
     c.par = Object.assign({ on: true, e: 0.30 }, c.par); c.par.on = c.par.on !== false; c.par.e = clamp(num(+c.par.e, 0.30), 0.15, 0.8);
     c.dt.on = !!c.dt.on; c.dt.L = clamp(num(+c.dt.L, 4), 1, 8); c.dt.e = clamp(num(+c.dt.e, 0.3), 0.2, 0.5);
     ['B', 'e', 'av', 'gb'].forEach((k) => { c.sem[k] = clamp(num(+c.sem[k], D.cadre.sem[k]), 0, 15); });
@@ -115,7 +115,8 @@
       const tev = Math.tan((tete.ev || 0) * Math.PI / 200), Lw = tete.La * Math.sqrt(1 + tev * tev), Wm = Wt + tete.La * tev, We = Wt + 2 * tete.La * tev;
       rT.push({ p: 'Têtes', t: 'Murs en U' + (tete.ev > 0 ? ' évasés (' + frn(tete.ev) + ' gr)' : '') + ' (4) — ép. ' + frn(tete.e), f: [2 * nT, rnd3(Lw), hm, tete.e], o: 'Nbre × longueur développée × hauteur moyenne × épaisseur' });
       if (!P) rT.push({ p: 'Têtes', t: 'Radier des têtes' + (tete.ev > 0 ? ' (trapèze, largeur moyenne)' : ''), f: [nT, tete.La, rnd3(Wm), c.er], o: 'Nbre × longueur × largeur moyenne × épaisseur' });
-      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × ' + frn(tete.hp || 0.8) + ' en extrémité de radier', f: [nT, rnd3(We), 0.30, tete.hp || 0.8], o: 'Nbre × largeur × épaisseur × profondeur' });
+      if (tete.ret > 0) rT.push({ p: 'Têtes', t: 'Retours des murs en about (4) ' + frn(tete.ret) + ' m, ép. ' + frn(tete.e), f: [2 * nT, tete.ret, tete.H2, tete.e], o: 'Nbre × longueur × hauteur × épaisseur' });
+      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × ' + frn(tete.hp || 0.8) + ' en extrémité de radier' + (tete.ret > 0 ? ', retours compris' : ''), f: [nT, rnd3(We + 2 * (tete.ret || 0)), 0.30, tete.hp || 0.8], o: 'Nbre × largeur × épaisseur × profondeur' });
     } else if (tete.type === 'soutenement') {
       rT.push({ p: 'Têtes', t: 'Murs de soutènement en tête (voile) ép. ' + frn(tete.e), f: [nT, Wt + 2 * tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
       rT.push({ p: 'Têtes', t: 'Semelles des murs de soutènement ' + frn(tete.B) + ' × ' + frn(tete.es), f: [nT, Wt + 2 * tete.La, tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
@@ -326,7 +327,8 @@
       const dx = t.La * Math.tan((t.ev || 0) * Math.PI / 200), ye = y + sy * t.La;
       poly(P, [[0, y], [-dx, ye], [-dx + t.e, ye], [t.e, y]], 'beton'); poly(P, [[Wt, y], [Wt + dx, ye], [Wt + dx - t.e, ye], [Wt - t.e, y]], 'beton');
       poly(P, [[t.e, y], [Wt - t.e, y], [Wt + dx - t.e, ye], [-dx + t.e, ye]], 'vuT');
-      if (t.para) line(P, [-dx, y + sy * (t.La - 0.15)], [Wt + dx, y + sy * (t.La - 0.15)], 'vu');
+      const Lr = t.ret || 0; if (Lr > 0) { rect(P, -dx - Lr, ye, -dx, ye - sy * t.e, 'beton'); rect(P, Wt + dx, ye, Wt + dx + Lr, ye - sy * t.e, 'beton'); }
+      if (t.para) line(P, [-dx - Lr, y + sy * (t.La - 0.15)], [Wt + dx + Lr, y + sy * (t.La - 0.15)], 'vu');
       D.dv(P, Wt, y, y + sy * t.La, Wt + D.m(10));
     });
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => { rect(P, -t.La, y, Wt + t.La, y + sy * t.e, 'beton'); rect(P, -t.La, y + sy * (t.e - (t.B - 1.0)), Wt + t.La, y + sy * (t.e + 1.0), 'vu'); });
@@ -425,7 +427,8 @@
       const cx = (P0[0] + P1[0] + P2[0]) / 3, cz = (P0[1] + P1[1] + P2[1]) / 3;
       face([P0, P1, P2].map((q) => [q[0], y0, q[1]]), [0, 1, 0]); face([P0, P1, P2].map((q) => [q[0], y1, q[1]]), [0, -1, 0]);
       const mx = (P0[0] + P1[0]) / 2 - cx, mz = (P0[1] + P1[1]) / 2 - cz;
-      face([[P0[0], y0, P0[1]], [P1[0], y0, P1[1]], [P1[0], y1, P1[1]], [P0[0], y1, P0[1]]], [-mx, 0, -mz]);
+      const nb = Math.max(1, Math.ceil(Math.abs(y1 - y0) / 1.5));
+      for (let k = 0; k < nb; k++) { const ya = y0 + (y1 - y0) * k / nb, yb = y0 + (y1 - y0) * (k + 1) / nb; face([[P0[0], ya, P0[1]], [P1[0], ya, P1[1]], [P1[0], yb, P1[1]], [P0[0], yb, P0[1]]], [-mx, 0, -mz]); }
     };
     const boxS = (x0, x1, y0, y1, z0, z1) => prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], Math.min(y0, y1), Math.max(y0, y1), true);   // en bandes
     const segs = Array.from({ length: c.nL }, (_, k) => [Lo * k / c.nL + (k ? 0.01 : 0), Lo * (k + 1) / c.nL - (k < c.nL - 1 ? 0.01 : 0)]);
@@ -457,7 +460,10 @@
         mat = 'fond'; ph = 'semelles';
         const R = [[0, y], [g.Wt, y], [g.Wt + dx, ye], [-dx, ye]];
         solid(R.map((q) => [q[0], q[1], 0]), R.map((q) => [q[0], q[1], g.zR]));
-        if (t.para) { const hp = t.hp || 0.8, ep = 0.30, P1 = [[-dx, ye], [g.Wt + dx, ye], [g.Wt + dx - sy * 0 , ye - sy * ep], [-dx, ye - sy * ep]]; solid(P1.map((q) => [q[0], q[1], -hp]), P1.map((q) => [q[0], q[1], 0])); }
+        const Lr = t.ret || 0;   // petits retours des murs en about, parafouille prolongée sous les retours
+        if (t.para) { const hp = t.hp || 0.8, ep = 0.30, P1 = [[-dx - Lr, ye], [g.Wt + dx + Lr, ye], [g.Wt + dx + Lr, ye - sy * ep], [-dx - Lr, ye - sy * ep]]; solid(P1.map((q) => [q[0], q[1], -hp]), P1.map((q) => [q[0], q[1], 0])); }
+        mat = 'beton'; ph = 'gg';
+        if (Lr > 0) [[-dx, -1], [g.Wt + dx, 1]].forEach(([xb, sx]) => { const R = [[xb, ye], [xb + sx * Lr, ye], [xb + sx * Lr, ye - sy * t.e], [xb, ye - sy * t.e]]; solid(R.map((q) => [q[0], q[1], 0]), R.map((q) => [q[0], q[1], hB])); });
         mat = 'beton'; ph = 'gg';
       }
     });

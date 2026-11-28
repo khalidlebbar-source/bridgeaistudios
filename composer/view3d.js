@@ -263,7 +263,7 @@
           else [-1, 1].forEach((sg) => box(back, back + o * Lr, sg * Lw / 2, sg * (Lw / 2 - er), 0, Math.max(zr0, -g.retours.h - 0.5)));
         }
         ph = null;
-        if (g.dt) { mat = 'dt'; box(back, back + o * g.dt.L, -g.dt.B / 2, g.dt.B / 2, -0.40, -0.70); mat = 'beton'; }
+        if (g.dt) { mat = 'dt'; box(back, back + o * g.dt.L, -g.dt.B / 2, g.dt.B / 2, -0.60, -0.90); mat = 'beton'; }
         }
       }
       // fondation

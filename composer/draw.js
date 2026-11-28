@@ -1513,7 +1513,7 @@
         // structure : parties vues (murs en retour, colonnes) puis coupées (garde-grève, sommier, mur de front, dalle de transition)
         R.seen.forEach((c) => poly(P, c.pts.map(Q), c.lay === 'col' ? 'col' : c.lay === 'vuB' ? 'vuB' : 'vu'));
         R.cut.forEach((c) => poly(P, c.pts.map(Q), c.lay));
-        if (g.dt) { const a = lo_(X(R.ub + 0.30), X(R.ub + 0.30 + g.dt.L)); dim(P, [a[0], yTop - 0.40], [a[1], yTop - 0.40], 'h', 6, 'dalle de transition ' + frn(g.dt.L) + ' — 5 %'); }
+        if (g.dt) { const a = lo_(X(R.ub + 0.30), X(R.ub + 0.30 + g.dt.L)); dim(P, [a[0], yTop - 0.60], [a[1], yTop - 0.60], 'h', 6, 'dalle de transition ' + frn(g.dt.L) + ' — 5 %'); }
         if (rem) {   // drainage (plans KLE) : nappe drainante + géotextile contre le mur, drain Ø160 en pied, barbacanes Ø100 tous les 1,50 m
           const ub_ = R.uf + g.mur.e, yTN = 0.6 + 0.5;
           line(P, [X(ub_ + 0.08), 0.3], [X(ub_ + 0.08), Math.max(0.6, H - so.h - (so.b - g.mur.e))], 'vuT');

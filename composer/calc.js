@@ -940,6 +940,7 @@
      u : distance à l'axe des appareils, positive vers le remblai ; z : cote rapportée au dessus du sommier (appui des appareils),
      le dessus de la fondation est en z = −H, le dessus du tablier en z = hgg.
      Renvoie les contours coupés (cut) et vus (seen), l'emprise de la fondation [u0, u1] et son centre uc. */
+  const ZDT = 0.60;   // arase supérieure de la dalle de transition sous le profil en long (m) : corbeau calé en partie haute du garde-grève
   function culeeProfil(sp) {
     const g = sp.geo, f = sp.fo, H = sp.H, hgg = g.hgg, nez = g.nez || 0, ug = g.dab + 0.05 + nez, ub = ug + g.egg, tal = g.tal || 0;
     const cut = [], seen = [], P = (a, pts, lay, role) => a.push({ pts, lay, role });
@@ -963,16 +964,16 @@
       return { cut, seen, u0: uc - B / 2, u1: uc + B / 2, uc, ug, ub, uf: null, uE: null, hgg, back: [[ut, -hs]], B, tal, ut };
     }
     if (g.dt && g.egg > 0) {
-      P(cut, [[ug, hgg], [ub, hgg], [ub, hgg - 0.40], [ub + 0.30, hgg - 0.40], [ub + 0.30, hgg - 0.70], [ub, hgg - 0.85], [ub, 0], [ug, 0]], 'beton');
+      P(cut, [[ug, hgg], [ub, hgg], [ub, hgg - ZDT], [ub + 0.30, hgg - ZDT], [ub + 0.30, hgg - ZDT - 0.30], [ub, hgg - ZDT - 0.45], [ub, 0], [ug, 0]], 'beton');
       const L = g.dt.L, d = 0.05 * L;
-      P(cut, [[ub + 0.30, hgg - 0.40], [ub + 0.30 + L, hgg - 0.40 - d], [ub + 0.30 + L, hgg - 0.70 - d], [ub + 0.30, hgg - 0.70]], 'beton');
-      P(cut, [[ub + 0.30, hgg - 0.70], [ub + 0.30 + L, hgg - 0.70 - d], [ub + 0.30 + L, hgg - 0.80 - d], [ub + 0.30, hgg - 0.80]], 'prop');
+      P(cut, [[ub + 0.30, hgg - ZDT], [ub + 0.30 + L, hgg - ZDT - d], [ub + 0.30 + L, hgg - ZDT - 0.30 - d], [ub + 0.30, hgg - ZDT - 0.30]], 'beton');
+      P(cut, [[ub + 0.30, hgg - ZDT - 0.30], [ub + 0.30 + L, hgg - ZDT - 0.30 - d], [ub + 0.30 + L, hgg - ZDT - 0.40 - d], [ub + 0.30, hgg - ZDT - 0.40]], 'prop');
     } else if (g.egg > 0) P(cut, [[ug, hgg], [ub, hgg], [ub, 0], [ug, 0]], 'beton');
     if (g.dt && !(g.egg > 0)) {     // disposition 3 (PP73) : dalle de transition sur corbeau, sans garde-grève
       const L = g.dt.L, d = 0.05 * L, uc0 = ub - 0.30;
-      P(cut, [[uc0, 0], [ub, 0], [ub, hgg - 0.70], [uc0, hgg - 0.70]], 'beton');
-      P(cut, [[uc0, hgg - 0.40], [ub + L, hgg - 0.40 - d], [ub + L, hgg - 0.70 - d], [uc0, hgg - 0.70]], 'beton');
-      P(cut, [[ub, hgg - 0.70], [ub + L, hgg - 0.70 - d], [ub + L, hgg - 0.80 - d], [ub, hgg - 0.80]], 'prop');
+      P(cut, [[uc0, 0], [ub, 0], [ub, hgg - ZDT - 0.30], [uc0, hgg - ZDT - 0.30]], 'beton');
+      P(cut, [[uc0, hgg - ZDT], [ub + L, hgg - ZDT - d], [ub + L, hgg - ZDT - 0.30 - d], [uc0, hgg - ZDT - 0.30]], 'beton');
+      P(cut, [[ub, hgg - ZDT - 0.30], [ub + L, hgg - ZDT - 0.30 - d], [ub + L, hgg - ZDT - 0.40 - d], [ub, hgg - ZDT - 0.40]], 'prop');
     }
     const B = f.mode === 'pieux' ? (f.e > 0 ? f.Lx : 0) : f.B;
     let u0, u1, uc, back, uf = null, uE = null;
