@@ -2296,7 +2296,7 @@
     const cam = (yaw, pitch, zoom) => ({ yaw, pitch, zoom, panX: 0, panY: 0 });
     const v3 = (M_, c) => strip(C.render3D(C.build3DH(M_), c, { width: 420, height: 240 }), 420, 240);
     /* coupe type du tablier (dessin du Composer, sans cotes ni textes) */
-    const coupe = (sc, id) => { sc.P = sc.P.filter((q) => q.k === 'poly' && !['lead', 'arrowF', 'pente', 'axe', 'axeC', 'cote', 'note'].includes(q.lay)); return C.toSVG(sc, { width: 420, kp: 1.6, pad: 4, id, dims: false }); };
+    const coupe = (sc, id) => { sc.P = sc.P.filter((q) => q.k === 'poly' && !['lead', 'arrowF', 'pente', 'axe', 'axeC', 'cote', 'note'].includes(q.lay) && !(q.lay === 'vuT' && q.pts.length === 2));   /* sans cotes ni lignes de rappel */ return C.toSVG(sc, { width: 420, kp: 1.6, pad: 4, id, dims: false }); };
     const inner = (x) => x.slice(x.indexOf('>') + 1, x.lastIndexOf('</svg>')), vbx = (x) => (x.match(/viewBox="([^"]+)"/) || [0, '0 0 100 40'])[1];
     const pair = (a, b) => `<svg viewBox="0 0 420 120"><svg x="0" y="0" width="205" height="120" viewBox="${vbx(a)}">${inner(a)}</svg><svg x="215" y="0" width="205" height="120" viewBox="${vbx(b)}">${inner(b)}</svg></svg>`;
     const SK = {}, CT = {};
