@@ -633,14 +633,15 @@
   const FAMS = {
     poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PPBA', types: ['VIPP', 'PPBA'] },
     dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
-    mixte: { nom: 'Ponts mixtes', sous: 'poutrelles enrobées · bipoutres', types: ['PRP', 'MIXTE'] },
+    prp: { nom: 'Poutrelles enrobées', sous: 'PRP · poutrelles métalliques enrobées', types: ['PRP'] },
+    mixte: { nom: 'Bipoutres mixtes', sous: 'bipoutres acier-béton', types: ['MIXTE'] },
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
     cadre: { nom: 'Cadres', sous: 'PICF · une ou plusieurs ouvertures', types: [], page: 'cadre' },
     portique: { nom: 'Portiques', sous: 'PIPO · une ou deux ouvertures', types: [], page: 'portique' },
     dalot: { nom: 'Dalots hydrauliques', sous: 'dalots · blocs juxtaposés', types: [], page: 'dalot' },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
-  const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
+  const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : f === 'prp' ? 'prp' : 'mixte'; };
   function setFamille(k) {
     if (FAMS[k] && FAMS[k].page) { location.href = 'cadres.html?modele=' + FAMS[k].page; return; }
     if (!FAMS[k]) return;
@@ -654,10 +655,10 @@
       H.projet = Object.assign({}, H.projet, { nom: 'Pont hybride — modèle Tensift', ouvrage: 'Hybride : 2 modules VIPP 3 × 41,50 + 1 module PSI-DA 3 × 15,00' });
       return C.normalize(H);
     }
-    const tr = k === 'dalle' ? [12, 15, 12] : [30, 40, 30];
+    const tr = k === 'dalle' ? [12, 15, 12] : k === 'prp' ? [15, 18, 15] : [30, 40, 30];
     let D = C.gabaritKLE ? C.normalize(C.gabaritKLE({ type: 'VIPP', travees: tr })) : C.normalize(C.defaults('route'));
-    D.travees = tr.slice(); D.tablier.type = k === 'dalle' ? 'PSIDA' : 'MIXTE'; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; D.tablier.deux = false; delete D.gauche; delete D.droit;
-    D.projet = Object.assign({}, D.projet, { nom: k === 'dalle' ? 'Pont-dalle' : 'Pont mixte', ouvrage: k === 'dalle' ? 'Pont-dalle PSI-DA 12 + 15 + 12 m (gabarit KLE)' : 'Bipoutre mixte 30 + 40 + 30 m' });
+    D.travees = tr.slice(); D.tablier.type = k === 'dalle' ? 'PSIDA' : k === 'prp' ? 'PRP' : 'MIXTE'; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; D.tablier.deux = false; delete D.gauche; delete D.droit;
+    D.projet = Object.assign({}, D.projet, { nom: k === 'dalle' ? 'Pont-dalle' : k === 'prp' ? 'Pont à poutrelles enrobées' : 'Pont mixte', ouvrage: k === 'dalle' ? 'Pont-dalle PSI-DA 12 + 15 + 12 m (gabarit KLE)' : k === 'prp' ? 'Poutrelles enrobées PRP 15 + 18 + 15 m' : 'Bipoutre mixte 30 + 40 + 30 m' });
     return C.normalize(D);
   }
   function renderPC() {
@@ -2288,7 +2289,7 @@
     const strip = (svg, w, h) => svg.replace('<svg ', `<svg width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" `).replace(/<g style="pointer-events:none[\s\S]*?<\/g><\/svg>/, '</svg>');
     /* modèles des vignettes : 3 travées, piles sur semelle et pieux, culées remblayées sur semelle et pieux */
     const gab = (type, tr, f) => {
-      const D = C.gabaritKLE({ type: type === 'PSIDA' || type === 'MIXTE' ? 'VIPP' : type, travees: tr, fondPiles: 'pieux', fondCulees: 'pieux', hPiles: tr.slice(1).map(() => 8), hCulees: [7, 7] });
+      const D = C.gabaritKLE({ type: ['PSIDA', 'MIXTE', 'PRP'].includes(type) ? 'VIPP' : type, travees: tr, fondPiles: 'pieux', fondCulees: 'pieux', hPiles: tr.slice(1).map(() => 8), hCulees: [7, 7] });
       D.travees = tr.slice(); D.tablier.type = type; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; delete D.gauche; delete D.droit;
       if (type !== 'PSIDA') D.piles = { type: 'marteau', hauteurs: D.piles.hauteurs, dim: { a: 1.5, bf: 2.2, bch: 3.0, hch: 1.8, h2: 1.0 }, fdim: { Lx: 6.0, Ly: 6.0, e: 1.5, nr: 2, m: 2 } };
       D.culees = { type: 'remblayee', retours: 'suspendus', gg: true, dalleTransition: true, hauteurs: [7, 7], dim: { egg: 0.3, Ldt: 4.0 }, fdim: { Lx: 6.0, Ly: 11.0, e: 1.5, nr: 2, m: 3 } };
@@ -2306,6 +2307,7 @@
     const fam = (k, S_, c) => sk(k, () => { const M_ = C.compute(S_); return [v3(M_, c), coupe(C.secScene(M_, { part: 'tablier' }), 'acc-' + k)]; });
     fam('poutres', gab('VIPP', [33, 33, 33]), cam(-0.95, 0.2, 1.7));
     fam('dalle', gab('PSIDA', [14, 18, 14], (D) => { D.piles = { type: 'voile', hauteurs: D.piles.hauteurs, dim: { nl: 1, e: 0.9, bch: 0.9, Lv: 6.5 }, fdim: {} }; D.culees.fdim = {}; D.fond = Object.assign({}, D.fond, { piles: 'superficielle', culees: 'superficielle' }); }), cam(-0.85, 0.22, 1.45));   /* piles à voile unique sans chevêtre, fondations superficielles */
+    fam('prp', gab('PRP', [15, 18, 15]), cam(-0.9, 0.22, 1.25));
     fam('mixte', gab('MIXTE', [35, 45, 35]), cam(-0.95, 0.2, 1.7));
     sk('hybride', () => {
       const M_ = C.compute(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; })), Md = C.compute(gab('PSIDA', [16, 16]));
@@ -2315,7 +2317,7 @@
       const K = C.cadreCompute(C.cadreNormalize(C.cadreDefaults(d)));
       return [strip(C.render3D(C.cadre3D(K), c, { width: 420, height: 240 }), 420, 240), coupe(C.cadreScenes(K).ct(K), 'acc-' + k)];
     }));
-    const COL = { poutres: '150,205,70', dalle: '74,134,232', mixte: '46,182,150', hybride: '150,110,220', cadre: '214,128,72', portique: '226,170,70', dalot: '60,170,210' };
+    const COL = { poutres: '150,205,70', dalle: '74,134,232', prp: '46,182,150', mixte: '206,86,110', hybride: '150,110,220', cadre: '214,128,72', portique: '226,170,70', dalot: '60,170,210' };
     const css = `#accueil{position:fixed;inset:0;z-index:9999;overflow:hidden;display:flex;flex-direction:column;padding:16px 20px 20px;font-family:'Outfit',system-ui,sans-serif;color:#e8e4da;
 background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transparent 60%),#0c0e14}
 #accueil .top{flex:none;width:100%;max-width:1500px;margin:0 auto 14px;display:flex;align-items:center;justify-content:space-between}
@@ -2324,13 +2326,12 @@ background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transpa
 #accueil .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px;width:100%;max-width:1500px;margin:0 auto}
 #accueil .grid button{--c:120,140,200;grid-column:span 3;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:12px 14px 14px;border-radius:16px;
 border:1px solid rgba(var(--c),.32);background:linear-gradient(160deg,rgba(var(--c),.20) 0%,rgba(var(--c),.07) 55%,rgba(255,255,255,.015) 100%);transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
-#accueil .grid button:nth-child(n+5){grid-column:span 4}
 #accueil .grid button:hover,#accueil .grid button:focus-visible{outline:none;transform:translateY(-3px);border-color:rgba(var(--c),.7);box-shadow:0 14px 40px rgba(var(--c),.16);background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
 #accueil .v3{flex:1 1 0;min-height:0;border-radius:10px;background:radial-gradient(120% 90% at 50% 30%,rgba(var(--c),.14),rgba(0,0,0,.35));overflow:hidden}#accueil .v3 svg{width:100%;height:100%;display:block}
 #accueil .ct{flex:0 0 24%;min-height:0;border-radius:8px;background:rgba(0,0,0,.25);overflow:hidden;padding:4px 6px}#accueil .ct>svg{width:100%;height:100%;display:block;filter:invert(1) hue-rotate(180deg) brightness(.92)}
 #accueil .meta{flex:none;display:flex;flex-direction:column;gap:3px}#accueil .meta .ty{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #accueil .nm{font-family:'Cormorant Garamond',serif;font-size:clamp(19px,1.7vw,25px);line-height:1.1;color:#fff}#accueil .ty{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:rgb(var(--c))}
-@media (max-width:900px),(max-height:560px){#accueil{overflow:auto}#accueil .grid{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}#accueil .grid button,#accueil .grid button:nth-child(n+5){grid-column:auto}
+@media (max-width:900px),(max-height:560px){#accueil{overflow:auto}#accueil .grid{flex:none;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none}#accueil .grid button
 #accueil .v3{flex:none;aspect-ratio:420/240}#accueil .ct{flex:none;aspect-ratio:420/100}}
 @media (max-width:560px){#accueil .grid{grid-template-columns:1fr}}`;
     const ov = document.createElement('div');

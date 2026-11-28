@@ -975,7 +975,12 @@
         const xb = (Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2;
         pts = pts.map((q) => [q[0], q[1] + (q[1] >= -tb - 1e-9 ? dyx(q[0]) : dyx(xb))]);   // table inclinée, âme et talon translatés
       }
-      P.push({ k: 'poly', pts, lay: pg.mat === 'acier' ? 'acier' : 'hachD', closed: true, ds: !!pv && pg.role === 'poutre' });
+      let dsD = false;
+      if (pv && fam === 'dalle' && pg.role === 'dalle' && sec.info.er != null) {   // dévers sur l'extrados et les encorbellements ; nervure à intrados horizontal
+        const out = []; pts.forEach((a, n) => { const b = pts[(n + 1) % pts.length]; out.push(a); if (Math.abs(a[1]) < 1e-9 && Math.abs(b[1]) < 1e-9 && a[0] * b[0] < 0) out.push([0, 0]); });
+        pts = out.map((q) => [q[0], q[1] + (q[1] >= -sec.info.er - 1e-6 ? dyx(q[0]) : 0)]); dsD = true;
+      }
+      P.push({ k: 'poly', pts, lay: pg.mat === 'acier' ? 'acier' : 'hachD', closed: true, ds: (!!pv && pg.role === 'poutre') || dsD });
     });
     if (fam === 'poutres' && sec.info.btab) {        // prédalles (.060) posées de .060 sur les tables
       const i = sec.info, bx = sec.bear;

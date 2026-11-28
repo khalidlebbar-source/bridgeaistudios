@@ -475,13 +475,13 @@
       const PO = S.tablier.p || {};   // cotes saisies (encorbellements, appareils) — vides : modèle
       const lc = PO.lc > 0 ? Math.min(PO.lc, W * 0.4) : h >= 0.5 ? clamp(r05(0.15 * W), 0.5, Math.min(2.5, W * 0.25)) : 0;
       const et = PO.et > 0 ? PO.et : rail ? 0.25 : 0.20, er = PO.er > 0 ? Math.min(PO.er, h) : clamp(r05(0.45 * h + 0.02), et + 0.10, h);
-      const Bn = W - 2 * lc;
+      const Bn = W - 2 * lc, dn = lc > 0 ? (PO.dn >= 0 && PO.dn != null && PO.dn !== '' ? Math.min(+PO.dn, (h - er)) : r05(0.25 * (h - er) + 0.02)) : 0;   // fruit des flancs de la nervure (≈ 1/4)
       const pts = lc > 0
-        ? [[-W / 2, 0], [W / 2, 0], [W / 2, -et], [Bn / 2, -er], [Bn / 2, -h], [-Bn / 2, -h], [-Bn / 2, -er], [-W / 2, -et]]
+        ? [[-W / 2, 0], [W / 2, 0], [W / 2, -et], [Bn / 2, -er], [Bn / 2 - dn, -h], [-Bn / 2 + dn, -h], [-Bn / 2, -er], [-W / 2, -et]]   // flancs de nervure inclinés, intrados horizontal
         : [[-W / 2, 0], [W / 2, 0], [W / 2, -h], [-W / 2, -h]];
       add(pts, 'beton', 'dalle');
       Abet = area(pts); coff = coffLen(pts, 0);
-      Object.assign(info, { lc, et, er, Bn });
+      Object.assign(info, { lc, et, er, Bn, dn });
       const nb = PO.nap > 0 ? Math.max(1, Math.round(PO.nap)) : Math.max(2, Math.ceil((Bn - 1.0) / 3.0) + 1), sp = PO.eap > 0 ? PO.eap : nb > 1 ? (Bn - 1.0) / (nb - 1) : 0;
       for (let i = 0; i < nb; i++) bear.push(-(nb - 1) * sp / 2 + i * sp);
       Object.assign(info, { nap: nb, eap: sp });
