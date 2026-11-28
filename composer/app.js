@@ -195,24 +195,24 @@
     const it = (cmd, arg, on, icon, l, sub) => `<button class="${on ? 'on' : ''}" data-cmd="${cmd}" data-arg="${arg}">${icon}<span>${l}</span>${sub ? `<small>${sub}</small>` : ''}</button>`;
     if (id === 'tablier' || id === 'section') {
       return g('Ouvrage', it('usage', 'route', S.usage !== 'rail', ico('route'), 'Pont-route') + it('usage', 'rail', S.usage === 'rail', ico('rail'), 'Pont-rail'), 'c2')
-        + g('Type de tablier', C.TYPE_KEYS.map((k) => { const st = C.typeStatus(k, S.travees, S.usage); return it('deck', k, S.tablier.type === k, icoW(k), GAL_LAB[k] || k, st.k === 'ok' ? '' : st.k === 'hors' ? 'hors domaine' : 'limite'); }).join(''));
+        + g('Type de tablier', C.TYPE_KEYS.map((k) => { const st = C.typeStatus(k, S.travees, S.usage); return it('deck', k, SV().tablier.type === k, icoW(k), GAL_LAB[k] || k, st.k === 'ok' ? '' : st.k === 'hors' ? 'hors domaine' : 'limite'); }).join(''));
     }
     if (/^P\d+$/.test(id) || id === 'appuis') {
-      let h = g('Forme des piles (toutes)', Object.keys(C.PILES).map((k) => it('pile', k, S.piles.type === k, icoW(k), C.PILES[k].nom)).join(''));
-      if (S.piles.type === 'voile') {   // les 9 modèles de base du PP73 (pièce 1.2.2) : groupe × type
+      let h = g('Forme des piles (toutes)', Object.keys(C.PILES).map((k) => it('pile', k, SV().piles.type === k, icoW(k), C.PILES[k].nom)).join(''));
+      if (SV().piles.type === 'voile') {   // les 9 modèles de base du PP73 (pièce 1.2.2) : groupe × type
         const vi = (gr, ty) => {
           const t = ty === 'A' ? 'M6 6H26V34H6Z' : ty === 'B' ? 'M4 6H28L24 34H8Z' : 'M8 6H24L28 34H4Z';
           const p = gr === 1 ? 'M34 6H38V34H34Z' : gr === 2 ? 'M33 6H39L37.5 34H34.5Z' : 'M34.5 6H37.5L39 34H33Z';
           return `<svg viewBox="0 0 44 40" aria-hidden="true"><path d="${t}" style="fill:#e9ecef;stroke:#2b2e36;stroke-width:1.2"/><path d="${p}" style="fill:#dee2e6;stroke:#2b2e36;stroke-width:1.2"/></svg>`;
         };
         let items = '';
-        [1, 2, 3].forEach((gr) => ['A', 'B', 'C'].forEach((ty) => { items += it('voile', gr + ty, S.piles.grp === gr && S.piles.face === ty, vi(gr, ty), gr + ty); }));
+        [1, 2, 3].forEach((gr) => ['A', 'B', 'C'].forEach((ty) => { items += it('voile', gr + ty, SV().piles.grp === gr && SV().piles.face === ty, vi(gr, ty), gr + ty); }));
         h += g('Modèles de voiles PP73 (groupe × type)', items, 'c3');
       }
       return h;
     }
-    if (/^C\d+$/.test(id)) return g('Forme des culées (les deux)', Object.keys(C.CULEES).map((k) => it('culee', k, S.culees.type === k, icoW(k), C.CULEES[k].nom)).join(''), 'c2');
-    if (id === 'travees') return g('Travées', it('addSpan', '', false, ico('addSpan'), 'Ajouter') + it('delSpan', '', false, ico('delSpan'), 'Retirer') + it('continu', '', S.tablier.continu, ico('continu'), 'Continues'));
+    if (/^C\d+$/.test(id)) return g('Forme des culées (les deux)', Object.keys(C.CULEES).map((k) => it('culee', k, SV().culees.type === k, icoW(k), C.CULEES[k].nom)).join(''), 'c2');
+    if (id === 'travees') return g('Travées', it('addSpan', '', false, ico('addSpan'), 'Ajouter') + it('delSpan', '', false, ico('delSpan'), 'Retirer') + it('continu', '', SV().tablier.continu, ico('continu'), 'Continues'));
     return '';
   }
   /* ───────── Grande fenêtre d'édition : saisie à gauche, l'élément se dessine en direct à droite ───────── */
@@ -410,9 +410,9 @@
           inp(dp + 'Lch', 50, 6, ch.L, 'L') + inp(dp + 'hch', 90, 17, ch.h, 'h') + inp(dp + 'D', 25, 45, fut.D, fut.sec === 'circ' ? 'Ø' : 'a') + inp(dp + 'n', 50, 45, fut.n, 'n', '', 0) + hIn(9, 58) + fIn(false));
         { const opt = (k, cur, L) => `<select data-sel="1" data-k="${k}">${L.map(([v, t]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
           A += `<div class="skx"><label>Section ${opt('piles.col', fut.sec, [['circ', 'circulaire'], ['carre', 'carrée'], ['rect', 'rectangulaire'], ['octo', 'octogonale'], ['ellip', 'elliptique']])}</label>`
-            + ((fut.sec === 'rect' || fut.sec === 'ellip') ? `<label>b (en travers) <input type="text" inputmode="decimal" data-k="piles.dim.bc" value="${S.piles.dim.bc > 0 ? esc(show(S.piles.dim.bc)) : ''}" placeholder="${esc(fr(fut.b, 2))}"><i>m</i></label>` : '')
+            + ((fut.sec === 'rect' || fut.sec === 'ellip') ? `<label>b (en travers) <input type="text" inputmode="decimal" data-k="piles.dim.bc" value="${SV().piles.dim.bc > 0 ? esc(show(SV().piles.dim.bc)) : ''}" placeholder="${esc(fr(fut.b, 2))}"><i>m</i></label>` : '')
             + `<label><input type="checkbox" data-chk="1" data-k="piles.paires"${fut.paires ? ' checked' : ''}> Fûts par paires (KLE LGV)</label>`
-            + (fut.paires ? `<label>Entraxe de paire <input type="text" inputmode="decimal" data-k="piles.dim.sp" value="${S.piles.dim.sp > 0 ? esc(show(S.piles.dim.sp)) : ''}" placeholder="${esc(fr(fut.s, 2))}"><i>m</i></label>` : '')
+            + (fut.paires ? `<label>Entraxe de paire <input type="text" inputmode="decimal" data-k="piles.dim.sp" value="${SV().piles.dim.sp > 0 ? esc(show(SV().piles.dim.sp)) : ''}" placeholder="${esc(fr(fut.s, 2))}"><i>m</i></label>` : '')
             + '</div>'; }
         B = view('Vue de côté', fond(100, 120, true) + r(120, 22, 80, 24) + r(148, 46, 24, 98, Cc) + dh(12, 120, 200),
           inp(dp + 'bch', 50, 6, ch.b, 'b') + fIn(true));
@@ -435,16 +435,16 @@
           A += `<div class="skx"><span><b>PP73 ${fut.grp}${fut.face}${fut.sect === 'arete' ? '1' : fut.sect === 'creuse' ? '2' : ''}</b></span>`
             + `<label>Lames ${opt('piles.dim.nl', fut.n, [[1, '1 voile'], [2, '2 lames'], [3, '3 lames']])}</label>`
             + `<label>Section ${opt('piles.sect', fut.sect, [['plane', 'plane'], ['arete', 'à arête (1A1)'], ['creuse', 'creuse (1A2)']])}</label>`
-            + (fut.sect === 'plane' ? `<label>Extrémités ${opt('piles.bout', S.piles.bout, [['droit', 'droites'], ['arrondi', 'arrondies'], ['pointu', 'pointues (avant-becs)']])}</label>` : '')
-            + (fut.face !== 'A' ? `<label>Fruit F <input type="text" inputmode="decimal" data-k="piles.dim.fruit" value="${S.piles.dim.fruit > 0 ? esc(show(S.piles.dim.fruit)) : ''}" placeholder="${esc(fr(fut.fruit * 100, 1))}"><i>%</i></label>` : '')
-            + (fut.grp !== 1 ? `<label>E₁ (pied) <input type="text" inputmode="decimal" data-k="piles.dim.e1" value="${S.piles.dim.e1 > 0 ? esc(show(S.piles.dim.e1)) : ''}" placeholder="${esc(fr(fut.e1, 2))}"><i>m</i></label>` : '')
+            + (fut.sect === 'plane' ? `<label>Extrémités ${opt('piles.bout', SV().piles.bout, [['droit', 'droites'], ['arrondi', 'arrondies'], ['pointu', 'pointues (avant-becs)']])}</label>` : '')
+            + (fut.face !== 'A' ? `<label>Fruit F <input type="text" inputmode="decimal" data-k="piles.dim.fruit" value="${SV().piles.dim.fruit > 0 ? esc(show(SV().piles.dim.fruit)) : ''}" placeholder="${esc(fr(fut.fruit * 100, 1))}"><i>%</i></label>` : '')
+            + (fut.grp !== 1 ? `<label>E₁ (pied) <input type="text" inputmode="decimal" data-k="piles.dim.e1" value="${SV().piles.dim.e1 > 0 ? esc(show(SV().piles.dim.e1)) : ''}" placeholder="${esc(fr(fut.e1, 2))}"><i>m</i></label>` : '')
             + '</div>'; }
       } else {
         A = view('Vue de face', fond(60, 200, false) + `<path d="M20 22H300V44L190 62H130L20 44Z" style="${C_}"/>` + r(130, 62, 60, 82) + dh(12, 20, 300) + dv(308, 22, 62) + dv(14, 22, 44) + dh(100, 130, 190) + dv(32, 62, 144),
           inp(dp + 'Lch', 50, 6, ch.L, 'L') + inp(dp + 'hch', 90, 21, ch.h, 'h') + inp(dp + 'h2', 11, 16, ch.h2, 'h₂') + inp(dp + 'bf', 50, 50, fut.b, 'b') + hIn(10, 52) + fIn(false));
         B = view('Vue de côté', fond(100, 120, true) + r(122, 22, 76, 40) + r(140, 62, 40, 82) + dh(12, 122, 198) + dh(100, 140, 180),
           inp(dp + 'bch', 50, 6, ch.b, 'b') + inp(dp + 'a', 50, 50, fut.a, 'ép.') + fIn(true));
-        A += `<div class="skx"><label>Fruit du fût <input type="text" inputmode="decimal" data-k="piles.dim.fruit" value="${S.piles.dim.fruit > 0 ? esc(show(S.piles.dim.fruit)) : ''}" placeholder="0"><i>%</i></label></div>`;
+        A += `<div class="skx"><label>Fruit du fût <input type="text" inputmode="decimal" data-k="piles.dim.fruit" value="${SV().piles.dim.fruit > 0 ? esc(show(SV().piles.dim.fruit)) : ''}" placeholder="0"><i>%</i></label></div>`;
       }
     } else {
       const so = g.sommier, rt = g.retours, en = g.type === 'enterree';
@@ -477,11 +477,11 @@
       {   // pile-culée PP73 : disposition de la partie supérieure, chevêtre, retours, section des appuis, nervure
         const opt = (k, cur, L) => `<select data-sel="1" data-k="${k}">${L.map(([v, t]) => `<option value="${v}"${String(cur) === String(v) ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
         A += `<div class="skx"><span><b>Disposition ${g.dispo}</b> (PP73)</span>`
-          + `<label><input type="checkbox" data-chk="1" data-k="culees.gg"${S.culees.gg !== false ? ' checked' : ''}> Mur garde-grève</label>`
-          + `<label>Chevêtre ${opt('culees.chev', S.culees.chev, [['L', 'long'], ['C', 'court']])}</label>`
+          + `<label><input type="checkbox" data-chk="1" data-k="culees.gg"${SV().culees.gg !== false ? ' checked' : ''}> Mur garde-grève</label>`
+          + `<label>Chevêtre ${opt('culees.chev', SV().culees.chev, [['L', 'long'], ['C', 'court']])}</label>`
           + `<label>Retours ${opt('culees.retours', rt.mode, [['AR', 'petits murs ≤ 1,50 m (AR)'], ['AV', 'murettes latérales (AV)'], ['suspendus', 'murs suspendus'], ['aucun', 'aucun']])}</label>`
-          + `<label>Appuis ${opt('culees.section', S.culees.section, [['circ', 'colonnes'], ['carre', 'poteaux carrés']])}</label>`
-          + (f.mode === 'superficielle' ? `<label><input type="checkbox" data-chk="1" data-k="culees.nervure"${S.culees.nervure !== false ? ' checked' : ''}> Nervure</label>` : '')
+          + `<label>Appuis ${opt('culees.section', SV().culees.section, [['circ', 'colonnes'], ['carre', 'poteaux carrés']])}</label>`
+          + (f.mode === 'superficielle' ? `<label><input type="checkbox" data-chk="1" data-k="culees.nervure"${SV().culees.nervure !== false ? ' checked' : ''}> Nervure</label>` : '')
           + '</div>';
       }
       // vue de face : sommier sur toute la largeur, colonnes, murs en retour
@@ -910,7 +910,7 @@
       return;
     }
     if (view === '3d') {
-      model3 = C.build3D(M);
+      model3 = build3Dx();
       draw3D();
       render3Panel();
       $('#vinfo').textContent = 'Vue 3D · glisser : rotation · Maj + glisser, bouton du milieu ou outil ✥ : déplacer · molette : zoom';
@@ -1527,6 +1527,17 @@
   }
 
   /* ───────── Calcul et rendu d'ensemble ───────── */
+  /* vue 3D : en tabliers jumelés traités comme deux ouvrages, les deux ponts côte à côte (chacun avec ses réglages) */
+  function build3Dx() {
+    if (!deux()) return C.build3D(M);
+    const W = C.compute(S).W, j = S.tablier.joint || 0, Wh = (W - j) / 2, F = [], bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    ['G', 'D'].forEach((sd) => {
+      let Mx; try { Mx = sd === side ? M : C.compute(C.ouvrageS(S, sd)); } catch (e) { return; }
+      const m = C.build3D(Mx), dy = (sd === 'G' ? -1 : 1) * (Wh + j) / 2;
+      m.faces.forEach((fc) => { fc.p = fc.p.map((q) => [q[0], q[1] + dy, q[2]]); if (sd !== side) fc.autre = true; F.push(fc); fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }); });
+    });
+    return { faces: F, box: bx };
+  }
   function recompute(full) {
     SVc = null;
     try { M = C.compute(deux() ? C.ouvrageS(S, side) : S); } catch (err) { console.error(err); return; }
@@ -1634,16 +1645,16 @@
         const f = $('#props input[type=text]:not([disabled]), #props select'); if (f) { f.focus(); if (f.select) f.select(); }
         return;
       }
-      case 'continu': S.tablier.continu = !S.tablier.continu; break;
-      case 'dalleC': S.tablier.dalleContinuite = !S.tablier.dalleContinuite; break;
-      case 'pile': S.piles.type = arg; break;
-      case 'voile': S.piles.grp = +arg[0]; S.piles.face = arg[1]; break;
-      case 'culee': S.culees.type = arg; break;
+      case 'continu': setValue('tablier.continu', !SV().tablier.continu); break;
+      case 'dalleC': setValue('tablier.dalleContinuite', !SV().tablier.dalleContinuite); break;
+      case 'pile': setValue('piles.type', arg); break;
+      case 'voile': setValue('piles.grp', +arg[0]); setValue('piles.face', arg[1]); break;
+      case 'culee': setValue('culees.type', arg); break;
       case 'reg': S.reglement = arg; break;
       case 'retenue': S.equip.retenue = arg; break;
-      case 'toggle': setPath(S, arg, !getPath(S, arg)); break;
-      case 'fondP': S.fond.piles = arg; break;
-      case 'fondC': S.fond.culees = arg; break;
+      case 'toggle': setValue(arg, !getPath(SV(), arg)); break;
+      case 'fondP': setValue('fond.piles', arg); break;
+      case 'fondC': setValue('fond.culees', arg); break;
       case 'tab': openTable(arg); return;
       case 'justif': openTable('justif'); if (!JZ.sum && !JZ.busy) runJustif(); return;
       case 'justifRun': runJustif(); return;
@@ -1654,7 +1665,7 @@
       case 'geoPdf': if (selId !== 'geo') select('geo', { reveal: true, keepView: true }); pickGeoPdf(); return;
       case 'geoDel': delete S.geo; if (/^rapport/.test(S.spsNom || '')) { delete S.sps; delete S.spsNom; } break;
       case 'geoUse': { const d = S.geo && S.geo.sondages[+arg]; if (!d) return; loadSondages().catch(() => null).then(() => { S.sps = geoToSps(d); S.spsNom = 'rapport : ' + d.sondage; S = C.normalize(S); recompute(true); }); return; }
-      case 'geoSig': S.fond.sigma = +arg; break;
+      case 'geoSig': setValue('fond.sigma', +arg); break;
       case 'spsDel': delete S.sps; delete S.spsNom; break;
       case 'otOpen': openOT(); return;
       case 'diag': diagK = arg; setView('diag'); return;
@@ -1746,7 +1757,7 @@
     if (!el.dataset || !el.dataset.k || el.dataset.txt || el.dataset.sel || el.dataset.chk) return;
     clearTimeout(tm);
     S = C.normalize(S);
-    const v = getPath(S, el.dataset.k);
+    const v = getPath(SV(), el.dataset.k);
     el.value = ['tablier.h', 'profil.largeurForcee', 'hyp.kExc', 'hyp.qTrottoir'].includes(el.dataset.k) || /\.dim\./.test(el.dataset.k) ? (v ? show(v) : '') : show(v);
     recompute(false);
   };
