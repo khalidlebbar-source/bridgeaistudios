@@ -639,6 +639,19 @@
       + pRO('Largeur du tablier W', '<b>' + fr(M.W, 2) + ' m</b>')
       + pChk('Deux tabliers jumelés', 'tablier.jumeaux') + (S.tablier.jumeaux ? pNum('Largeur du joint', 'tablier.joint', 'm', { val: S.tablier.joint }) : '')
       + pNum('Hauteur du tablier', 'tablier.h', 'm', { val: S.tablier.h || '', ph: fr(M.pd.h, 2) + ' (auto)' })));
+    if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab) {   // tablier : toutes les cotes de la poutre, du hourdis et des prédalles (vide = modèle)
+      const I = M.sec.info, pp = (l, k, d, u) => pNum(l, 'tablier.p.' + k, u == null ? 'm' : u, { val: S.tablier.p && S.tablier.p[k] > 0 ? S.tablier.p[k] : '', ph: fr(d, k === 'n' ? 0 : 3) });
+      h += sec('tab', 'Tablier', I.n + ' poutres' + (S.tablier.jumeaux ? ' (2 × ' + I.n / 2 + ')' : '') + ' · h ' + fr(M.h, 2) + ' m', tab(
+        G('Poutres') + pp('Nombre de poutres' + (S.tablier.jumeaux ? ' (par tablier)' : ''), 'n', S.tablier.jumeaux ? I.n / 2 : I.n, '') + pp('Entraxe des poutres', 'ent', I.ent) + pp('Débord de rive (axe poutre → bord)', 'rive', I.rive)
+        + pNum('Hauteur de la poutre', 'tablier.hp', 'm', { val: S.tablier.hp || '', ph: fr(I.hb + 0.02, 2) })
+        + pp('Largeur de la table', 'tab', I.btab) + pp('Épaisseur de la table (bord)', 'etab', I.etab) + pp('Goussets sous la table', 'gtab', I.gtab)
+        + pp('Âme en travée', 'b0', I.b0) + pp('Âme sur appui', 'bA', I.bA) + pp('Longueur de transition de l’âme', 'TR', I.TR)
+        + pp('Largeur du talon', 'bt', I.bt) + pp('Hauteur du talon', 'ht', I.ht) + pp('Gousset du talon en travée', 'gs', I.gs) + pp('Gousset du talon sur appui', 'gsA', I.gsA)
+        + G('Abouts et entretoises') + pNum('Axe d’appui → bout de poutre (culée)', 'tablier.dab', 'm', { val: S.tablier.dab || '', ph: fr(0.6, 2) })
+        + pp('Bout de poutre → entretoise', 'ea', I.ea) + pp('Épaisseur de l’entretoise d’about', 'ee', I.ee) + pp('Joint entre poutres sur pile', 'jt', I.jt)
+        + G('Hourdis et prédalles') + pp('Épaisseur du hourdis', 'eh', I.eh) + pp('Épaisseur des prédalles', 'pre', I.pre) + pp('Largeur courante des prédalles', 'prA', I.prA) + pp('Appui des prédalles sur la table', 'prR', I.prR)
+        + pNote('Cases vides : valeur du modèle PRO2334 (en grisé). Toute cote saisie remplace le modèle sur toutes les planches et la 3D.')));
+    }
     const sup = (kind, t, opts) => {
       const L = M.supports.filter((x) => x.kind === kind); if (!L.length) return '';
       return sec(kind, t, L.length + (kind === 'pile' ? ' pile' : ' culée') + (L.length > 1 ? 's' : ''), tab(opts) + '<ul class="pcl">' + L.map((x) => {

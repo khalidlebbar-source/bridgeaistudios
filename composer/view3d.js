@@ -128,7 +128,7 @@
         const c_ = bandsP.flatMap((x) => [x - LBp, x + LBp]).filter((x) => x > x0 + 0.05 && x < x1 - 0.05), q_ = [x0 + 0.05].concat(c_, [x1 - 0.05]);
         for (let m = 0; m < q_.length - 1; m++) {
           const xm = (q_[m] + q_[m + 1]) / 2; inside = bandsP.some((x) => Math.abs(xm - x) < LBp) ? 'hourdisB' : 'hourdis';
-          for (let k = 0; k < bx.length - 1; k++) { if (sec.jumeaux && bx[k] < 0 && bx[k + 1] > 0) continue; const ya = bx[k] + i.btab / 2 - 0.06, yb = bx[k + 1] - i.btab / 2 + 0.06; if (yb - ya > 0.2) box(q_[m], q_[m + 1], ya, yb, -i.eh, -i.eh + 0.06); }
+          for (let k = 0; k < bx.length - 1; k++) { if (sec.jumeaux && bx[k] < 0 && bx[k + 1] > 0) continue; const ya = bx[k] + i.btab / 2 - (i.prR || 0.06), yb = bx[k + 1] - i.btab / 2 + (i.prR || 0.06); if (yb - ya > 0.2) box(q_[m], q_[m + 1], ya, yb, -i.eh, -i.eh + (i.pre || 0.06)); }
         }
       });
       inside = null;
@@ -136,7 +136,7 @@
     }
     // entretoises d'about (sur appuis) entre poutres d'un même tablier
     if (M.T.famille === 'poutres' && sec.info && sec.info.btab) {
-      const i = sec.info, bx = sec.bear, zt = -i.eh - i.etab - 0.10, zb = -(h - 0.25), ee = 0.40;
+      const i = sec.info, bx = sec.bear, zt = -i.eh - i.etab - 0.10, zb = -(h - 0.25), ee = i.ee || 0.40;
       mat = 'prefa'; ph = 'entretoises';
       pieces.forEach(([x0, x1]) => [[x0 + 0.10, x0 + 0.10 + ee], [x1 - 0.10 - ee, x1 - 0.10]].forEach(([a, b2]) => {
         for (let k = 0; k < bx.length - 1; k++) {

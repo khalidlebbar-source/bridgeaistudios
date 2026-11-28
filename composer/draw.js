@@ -413,7 +413,7 @@
   function cofTablier(M, kind) {
     const S = M.S, sec = M.sec, i = sec.info || {};
     if (M.T.famille !== 'poutres' || !i.btab || S.tablier.type !== 'VIPP') return null;
-    const W = M.W, j = sec.jumeaux ? sec.joint / 2 : 0, bx = sec.bear.slice().sort((a, b) => a - b), dab = M.dab || 0.8, gap = 0.10;
+    const W = M.W, j = sec.jumeaux ? sec.joint / 2 : 0, bx = sec.bear.slice().sort((a, b) => a - b), dab = S.tablier.dab > 0 ? S.tablier.dab : 0.6, gap = i.jt || 0.10, bA2 = (i.bA || 0.4) / 2, b02 = (i.b0 || 0.23) / 2, fl = (i.btab || 1.5) / 2, prR = i.prR || 0.06, prA = i.prA || 1.0, dG = Math.max(0, bA2 - b02);
     const sups = M.supports.slice().sort((a, b) => a.x - b.x), out = {};
     const f2r = (v) => (Math.round(Math.abs(v) * 100 + 1e-6) / 100).toFixed(2).replace(/^0\./, '.'), f3r = (v) => Math.abs(v).toFixed(3).replace(/^0\./, '.');
     const dh = (P, x1, x2, y, yl, s_) => dim(P, [Math.min(x1, x2), y], [Math.max(x1, x2), y], 'h', (yl - y) * 1000 / curEch, s_ == null ? f2r(x2 - x1) : s_);
@@ -428,15 +428,15 @@
     const rives = beams.filter((q) => q.c0 || q.c1), centr = beams.filter((q) => !q.c0 && !q.c1);
     const B = kind === 'centr' ? (centr[0] || null) : rives[0];
     if (!B) return null;
-    const TR = 9.30, ea = 0.60, ee = 0.40;                       // transition d'âme, about, entretoise d'about
+    const TR = i.TR != null ? i.TR : 9.30, ea = i.ea || 0.60, ee = i.ee || 0.40;                       // transition d'âme, about, entretoise d'about
     // prédalles d'une poutre : D .60 à l'about culée, C 1.30 à cheval sur le joint de pile, B pour l'appoint, A 1.00 courantes
     const pred = (q) => {
       const r = []; let x = q.e0, xe = q.e1;
-      if (q.c0) r.push(['D', x, x + 0.60]); x += ea + ee;   // côté pile : la prédalle C de la travée précédente couvre le joint
-      const tail = []; if (q.c1) { tail.push(['D', xe - 0.60, xe]); xe -= ea + ee; } else { tail.push(['C', xe - 0.60, xe + gap + 0.60]); xe -= ea + ee; }
-      const n = Math.floor((xe - x) / 1.0 + 1e-6), rem = xe - x - n;
-      for (let m = 0; m < n; m++) r.push(['A', x + m, x + m + 1]);
-      if (rem > 0.05) r.push([rem < 0.78 ? 'B1' : 'B2', xe - rem, xe]);
+      if (q.c0) r.push(['D', x, x + ea]); x += ea + ee;   // côté pile : la prédalle C de la travée précédente couvre le joint
+      const tail = []; if (q.c1) { tail.push(['D', xe - ea, xe]); xe -= ea + ee; } else { tail.push(['C', xe - ea, xe + gap + ea]); xe -= ea + ee; }
+      const n = Math.floor((xe - x) / prA + 1e-6), rem = xe - x - n * prA;
+      for (let m = 0; m < n; m++) r.push(['A', x + m * prA, x + (m + 1) * prA]);
+      if (rem > 0.05) r.push([rem < 0.78 * prA ? 'B1' : 'B2', xe - rem, xe]);
       return r.concat(tail);
     };
     // ── VUE EN PLAN (1/2 tablier) 1/100 ──
@@ -449,16 +449,16 @@
         const xe = clip(q.e1);
         bx.forEach((b) => {
           const y = yb(b);
-          line(P, [q.e0, y - 0.75], [xe, y - 0.75], 'note'); line(P, [q.e0, y + 0.75], [xe, y + 0.75], 'note');
+          line(P, [q.e0, y - fl], [xe, y - fl], 'note'); line(P, [q.e0, y + fl], [xe, y + fl], 'note');
           // âme (orange) : .40 aux abouts, .23 en partie courante après 9.30 de transition
-          const w = (x) => { const d = Math.min(x - q.e0, q.e1 - x) - ea - ee; return d <= 0 ? 0.20 : d >= TR ? 0.115 : 0.20 - (0.085 * d) / TR; };
+          const w = (x) => { const d = Math.min(x - q.e0, q.e1 - x) - ea - ee; return d <= 0 ? bA2 : d >= TR ? b02 : bA2 - (dG * d) / TR; };
           [-1, 1].forEach((sg) => { const pts = []; for (let x = q.e0 + ea + ee; x <= xe + 1e-6; x += 0.5) pts.push([x, y + sg * w(x)]); P.push({ k: 'poly', pts, lay: 'orL', closed: false }); });
-          [q.e0 + ea, q.e0 + ea + ee].concat(q.e1 < xM ? [q.e1 - ea - ee, q.e1 - ea] : []).forEach((x) => line(P, [x, y - 0.69], [x, y + 0.69], 'orL'));
+          [q.e0 + ea, q.e0 + ea + ee].concat(q.e1 < xM ? [q.e1 - ea - ee, q.e1 - ea] : []).forEach((x) => line(P, [x, y - fl + prR], [x, y + fl - prR], 'orL'));
         });
         // prédalles entre poutres voisines d'un même demi-tablier
         for (let m = 0; m < bx.length - 1; m++) {
           if (j && bx[m] < 0 && bx[m + 1] > 0) continue;
-          const ya = yb(bx[m]) - 0.69, yc = yb(bx[m + 1]) + 0.69, lower = j && bx[m] > 0;
+          const ya = yb(bx[m]) - fl + prR, yc = yb(bx[m + 1]) + fl - prR, lower = j && bx[m] > 0;
           pred(q).forEach(([t, a, c]) => {
             if (a >= xM) return; c = Math.min(c, xM); rect(P, a, ya, c, yc, 'vuB'); line(P, [a, ya], [c, ya], 'epais'); line(P, [a, yc], [c, yc], 'epais');
             if (c - a > 0.3) { const xc = (a + c) / 2, ym = (ya + yc) / 2; circ(P, xc, ym, 0.17, 'cercR', 16); text(P, [xc, ym], t.charAt(0), { ht: 1.6, dy: lower ? 0.55 : -0.55, fill: '#e00000', rot: lower ? 180 : 0 }); }
@@ -477,10 +477,10 @@
       const yy = [-W / 2].concat(bx, j ? [-j, j] : [], [W / 2]).sort((a, b) => a - b);
       for (let n = 0; n < yy.length - 1; n++) dv(P, x0, yb(yy[n]), yb(yy[n + 1]), x0 - 1.1);
       half.forEach(([a, c]) => dv(P, x0, yb(a), yb(c), x0 - 2.6));
-      { const q = beams[0], pr = pred(q), A1 = pr.find((r) => r[0] === 'A'), D1 = pr[0]; const y1 = yb(bx[0]) - 0.69, y2 = yb(bx[bx.length - 1]) + 0.69;
+      { const q = beams[0], pr = pred(q), A1 = pr.find((r) => r[0] === 'A'), D1 = pr[0]; const y1 = yb(bx[0]) - fl + prR, y2 = yb(bx[bx.length - 1]) + fl - prR;
         if (A1) { dh(P, A1[1] + 3, A1[2] + 3, y1, y1 + 0.35); dh(P, A1[1] + 3, A1[2] + 3, y2, y2 - 0.35); }
         if (D1) { dh(P, D1[1], D1[2], y1, y1 + 0.35); dh(P, D1[1], D1[2], y2, y2 - 0.35); } }
-      { const q = beams.find((r) => !r.c1); if (q) { const pr = pred(q), C1 = pr[pr.length - 1], Bq = pr.find((r) => r[0].charAt(0) === 'B'); const y1 = yb(bx[0]) - 0.69, y2 = yb(bx[bx.length - 1]) + 0.69;
+      { const q = beams.find((r) => !r.c1); if (q) { const pr = pred(q), C1 = pr[pr.length - 1], Bq = pr.find((r) => r[0].charAt(0) === 'B'); const y1 = yb(bx[0]) - fl + prR, y2 = yb(bx[bx.length - 1]) + fl - prR;
         [y1, y2].forEach((y, n) => { const yl = y + (n ? -0.35 : 0.35); dh(P, C1[1], C1[2], y, yl); if (Bq) dh(P, Bq[1], Bq[2], y, yl); }); } }
       title(P, [(x0 + xM) / 2, yb(-W / 2) + 3.0], 'VUE EN PLAN (1/2 Tablier)', 100);
       out.vp = { P, ech: 100, titre: 'VUE EN PLAN (1/2 Tablier)' };
@@ -502,12 +502,13 @@
     // ── PRÉDALLES : VUE EN PLAN 1/20 ──
     {
       curEch = 20; const P = [], used = new Set(); beams.forEach((q) => pred(q).forEach((r) => used.add(r[0])));
-      const T = [['A', 1.00], ['B1', 0.75], ['B2', 0.80], ['C', 1.30], ['D', 0.60]].filter((t) => used.has(t[0]) || t[0] === 'B2'), Lp = 1.62;
+      const wOf = (t) => { let w = 0; beams.forEach((q) => pred(q).forEach((r) => { if (r[0] === t) w = Math.max(w, r[2] - r[1]); })); return w; };
+      const T = [['A', prA], ['B1', wOf('B1')], ['B2', wOf('B2')], ['C', 2 * ea + gap], ['D', ea]].filter((t) => used.has(t[0]) && t[1] > 0), Lp = (i.ent || 3) - 2 * fl + 2 * prR;
       let x = 0; const y0 = 0, xw = T.reduce((a, t) => a + t[1] + 0.45, -0.45);
       T.forEach(([t, w], n) => {
         const P0 = P.length;
         rect(P, x, 0, x + w, Lp, 'vuB'); dh(P, x, x + w, Lp, Lp + 0.12, f2r(w)); dv(P, x, 0, Lp, x - 0.18, f2r(Lp));
-        text(P, [x + w / 2, Lp + 0.30], 'TYPE ' + t + (t === 'D' ? ' (=B2)' : ''), { ht: 2.6, lay: 'note' });
+        text(P, [x + w / 2, Lp + 0.30], 'TYPE ' + t, { ht: 2.6, lay: 'note' });
         if (t === 'C') { text(P, [x + w / 2, Lp / 2], 'au niveau de la', { ht: 2.0, lay: 'note' }); text(P, [x + w / 2, Lp / 2], 'dalette de continuité', { ht: 2.0, lay: 'note', dy: -2.8 }); }
         for (let q = P0; q < P.length; q++) { const e = P[q]; const m = (v) => [v[0], v[1] + y0]; if (e.pts) e.pts = e.pts.map(m); if (e.a) { e.a = m(e.a); e.b = m(e.b); } if (e.p) e.p = m(e.p); }
         x += w + 0.45;
@@ -542,7 +543,7 @@
     }
     // ── POUTRE : ÉLÉVATION et VUE EN PLAN 1/50 ──
     {
-      curEch = 50; const L = B.L, x0 = 0, x1 = L, ht = 0.12, hw = 1.72, hg = 0.246, hT = 0.21, H = ht + hw + hg + hT, xs = [x0, x0 + ea, x0 + ea + ee, x0 + ea + ee + TR, x1 - ea - ee - TR, x1 - ea - ee, x1 - ea, x1];
+      curEch = 50; const L = B.L, x0 = 0, x1 = L, H = S.tablier.hp || Math.round((i.hb + 0.02) * 100) / 100, ht = i.etab, hg = i.gsA, hT = i.ht, hw = H - ht - hg - hT, xs = [x0, x0 + ea, x0 + ea + ee, x0 + ea + ee + TR, x1 - ea - ee - TR, x1 - ea - ee, x1 - ea, x1];
       const P = [], yT = H, yF = H - ht, yW = hT + hg, yb_ = hT;
       rect(P, x0, yF, x1, yT, 'vuB'); line(P, [x0, yF - 0.04], [x1, yF - 0.04], 'note');
       line(P, [x0, 0], [x1, 0], 'vuT'); line(P, [x0, yb_], [x1, yb_], 'vuT');
@@ -560,18 +561,18 @@
       title(P, [L / 2, yT + 1.5], 'POUTRE : ELEVATION', 50);
       out.pe = { P, ech: 50, titre: 'POUTRE : ELEVATION' };
       const Q = [];
-      rect(Q, x0, -0.75, x1, 0.75, 'vuB'); line(Q, [x0, -0.40], [x1, -0.40], 'orL'); line(Q, [x0, 0.40], [x1, 0.40], 'orL');
-      const w = (x) => { const d = Math.min(x - x0, x1 - x) - ea - ee; return d <= 0 ? 0.20 : d >= TR ? 0.115 : 0.20 - 0.085 * d / TR; };
+      rect(Q, x0, -fl, x1, fl, 'vuB'); line(Q, [x0, -i.bt / 2], [x1, -i.bt / 2], 'orL'); line(Q, [x0, i.bt / 2], [x1, i.bt / 2], 'orL');
+      const w = (x) => { const d = Math.min(x - x0, x1 - x) - ea - ee; return d <= 0 ? bA2 : d >= TR ? b02 : bA2 - dG * d / TR; };
       const top = [], bot = []; for (let x = xs[2]; x <= xs[5] + 1e-6; x += 0.25) { top.push([x, w(x)]); bot.unshift([x, -w(x)]); }
       poly(Q, top.concat(bot), 'grisF');
-      [[xs[1], xs[2]], [xs[5], xs[6]]].forEach(([a, c]) => rect(Q, a, -0.75, c, 0.75, 'grisF'));
-      rect(Q, x0 + 0.05, -0.20, xs[1], 0.20, 'vuB'); rect(Q, xs[6], -0.20, x1 - 0.05, 0.20, 'vuB');
+      [[xs[1], xs[2]], [xs[5], xs[6]]].forEach(([a, c]) => rect(Q, a, -fl, c, fl, 'grisF'));
+      rect(Q, x0 + 0.05, -bA2, xs[1], bA2, 'vuB'); rect(Q, xs[6], -bA2, x1 - 0.05, bA2, 'vuB');
       line(Q, [x0 - 0.3, 0], [x1 + 0.3, 0], 'axeC'); [B.b0 - B.e0, B.b1 - B.e0, L / 2].forEach((x) => line(Q, [x, -1.0], [x, 1.0], 'axeC'));
-      for (let n = 0; n < xs.length - 1; n++) dh(Q, xs[n], xs[n + 1], 0.75, 1.25, n >= 2 && n <= 4 ? f3r(xs[n + 1] - xs[n]) : null);
-      dh(Q, x0, B.b0 - B.e0, -0.75, -1.25); dh(Q, B.b0 - B.e0, B.b1 - B.e0, -0.75, -1.25); dh(Q, B.b1 - B.e0, x1, -0.75, -1.25); dh(Q, x0, x1, -0.75, -1.75);
-      [[x0, -0.55, -1.0], [x1, 0.55, 1.0]].forEach(([x, o, o2]) => { dv(Q, x, -0.75, 0, x + o); dv(Q, x, 0, 0.75, x + o); dv(Q, x, -0.75, 0.75, x + o2); dv(Q, x + (o < 0 ? 0.12 : -0.12), -0.20, 0.20, x + (o < 0 ? 0.12 : -0.12), '.40'); });
-      [xs[3], L / 2, xs[4]].forEach((x) => dv(Q, x, -0.115, -0.75, x, '.23'));
-      title(Q, [L / 2, 2.2], 'POUTRE : VUE EN PLAN', 50);
+      for (let n = 0; n < xs.length - 1; n++) dh(Q, xs[n], xs[n + 1], fl, fl + 0.5, n >= 2 && n <= 4 ? f3r(xs[n + 1] - xs[n]) : null);
+      dh(Q, x0, B.b0 - B.e0, -fl, -fl - 0.5); dh(Q, B.b0 - B.e0, B.b1 - B.e0, -fl, -fl - 0.5); dh(Q, B.b1 - B.e0, x1, -fl, -fl - 0.5); dh(Q, x0, x1, -fl, -fl - 1.0);
+      [[x0, -0.55, -1.0], [x1, 0.55, 1.0]].forEach(([x, o, o2]) => { dv(Q, x, -fl, 0, x + o); dv(Q, x, 0, fl, x + o); dv(Q, x, -fl, fl, x + o2); dv(Q, x + (o < 0 ? 0.12 : -0.12), -bA2, bA2, x + (o < 0 ? 0.12 : -0.12)); });
+      [xs[3], L / 2, xs[4]].forEach((x) => dv(Q, x, -b02, -fl, x, f2r(2 * b02)));
+      title(Q, [L / 2, fl + 1.45], 'POUTRE : VUE EN PLAN', 50);
       out.pp = { P: Q, ech: 50, titre: 'POUTRE : VUE EN PLAN' };
     }
     // ── DÉTAIL DES TROUS DE LEVAGE 1/20 (planche de rive) ; « identique » sur la planche centrale ──
@@ -825,7 +826,7 @@
       let pts = pg.pts;
       if (o.appui && pg.role === 'poutre' && fam === 'poutres' && sec.info.b0) {   // section sur appuis : âme épaissie à .40
         const xb = (Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2;
-        pts = pts.map((q) => (Math.abs(Math.abs(q[0] - xb) - sec.info.b0 / 2) < 0.004 ? [xb + Math.sign(q[0] - xb) * 0.20, q[1]] : q));
+        pts = pts.map((q) => (Math.abs(Math.abs(q[0] - xb) - sec.info.b0 / 2) < 0.004 ? [xb + Math.sign(q[0] - xb) * (sec.info.bA || 0.4) / 2, q[1]] : q));
       }
       if (pv && pg.role === 'poutre' && fam === 'poutres') {
         const xb = (Math.min(...pts.map((q) => q[0])) + Math.max(...pts.map((q) => q[0]))) / 2;
@@ -838,7 +839,7 @@
       for (let k = 0; k < bx.length - 1; k++) {
         const xa = bx[k] + i.btab / 2, xb = bx[k + 1] - i.btab / 2;
         if (sec.jumeaux && bx[k] < 0 && bx[k + 1] > 0) continue;
-        if (xb - xa > 0.1) rect(P, xa - 0.06, -i.eh, xb + 0.06, -i.eh + 0.06, 'pred');   // prédalle posée sur les tables (appui .060), dans l'épaisseur du hourdis
+        const pr_ = i.prR || 0.06, pe_ = i.pre || 0.06; if (xb - xa > 0.1) rect(P, xa - pr_, -i.eh, xb + pr_, -i.eh + pe_, 'pred');   // prédalle posée sur les tables (appui .060), dans l'épaisseur du hourdis
       }
     }
     const lc = sec.jumeaux ? (S.tablier.lcentre || 1.02) : 0;
@@ -996,9 +997,10 @@
       // prédalle cotée (deuxième travée de prédalles depuis la gauche)
       if (bx.length > 2 && part === 'tablier') {
         const i = sec.info, xa = bx[1] + i.btab / 2, xb = bx[2] - i.btab / 2, yp = -i.eh + dyx((xa + xb) / 2) - 0.35;
-        dim(P, [xa - 0.06, yp], [xa, yp], 'h', 0, f3(0.06)); dim(P, [xa, yp], [xb, yp], 'h', 0, f3(xb - xa)); dim(P, [xb, yp], [xb + 0.06, yp], 'h', 0, f3(0.06));
-        dim(P, [xa - 0.06, yp - 0.35], [xb + 0.06, yp - 0.35], 'h', 0, f3(xb - xa + 0.12));
-        dim(P, [bx[0] + i.btab / 2 + 0.3, -i.eh + 0.06 + dyx(bx[0] + i.btab / 2 + 0.3)], [bx[0] + i.btab / 2 + 0.3, -i.eh + dyx(bx[0] + i.btab / 2 + 0.3)], 'v', 0, f3(0.06));
+        const pr = i.prR || 0.06, pe = i.pre || 0.06;
+        dim(P, [xa - pr, yp], [xa, yp], 'h', 0, f3(pr)); dim(P, [xa, yp], [xb, yp], 'h', 0, f3(xb - xa)); dim(P, [xb, yp], [xb + pr, yp], 'h', 0, f3(pr));
+        dim(P, [xa - pr, yp - 0.35], [xb + pr, yp - 0.35], 'h', 0, f3(xb - xa + 2 * pr));
+        dim(P, [bx[0] + i.btab / 2 + 0.3, -i.eh + pe + dyx(bx[0] + i.btab / 2 + 0.3)], [bx[0] + i.btab / 2 + 0.3, -i.eh + dyx(bx[0] + i.btab / 2 + 0.3)], 'v', 0, f3(pe));
       }
     }
     tagFrom(P, iEq, 'equip');
@@ -1791,12 +1793,12 @@
     if (!i.btab || !['VIPP', 'PPBA'].includes(S.tablier.type)) return null;
     if (S.tablier.type === 'PPBA') return poutrePPBA(M, o);
     const ech = o.ech || 20, ap = o.where === 'appui', P = []; curEch = ech;
-    const H = S.tablier.hp || rnd2(i.hb + 0.02), B = 1.50, dv = 0.02;          // hauteur à l'axe, demi-dévers sur la table
-    const yTL = H - dv, yTR = H + dv, yL = yTL - 0.12, yR = yTR - 0.12;           // dessus et sous-face des bords de table
-    const xgL = -B / 2 + 0.525, xgR = B / 2 - 0.503, ygL = yL - 0.05, ygR = yR - 0.07;
-    const bw = ap ? 0.40 : 0.23, yW = ap ? null : H - 0.29;                      // âme ; départ de l'âme sous les goussets (travée)
+    const H = S.tablier.hp || rnd2(i.hb + 0.02), B = i.btab, dv = 0.02 * B / 1.5;   // hauteur à l'axe, demi-dévers sur la table (cotes de la poutre : modèle ou saisies)
+    const yTL = H - dv, yTR = H + dv, yL = yTL - i.etab, yR = yTR - i.etab;           // dessus et sous-face des bords de table
+    const kg = B / 1.5, xgL = -B / 2 + 0.525 * kg, xgR = B / 2 - 0.503 * kg, ygL = yL - 0.05 * Math.min(1, i.gtab / 0.17), ygR = yR - 0.07 * Math.min(1, i.gtab / 0.17);
+    const bw = ap ? i.bA : i.b0, yW = ap ? null : H - (i.etab + i.gtab);              // âme ; départ de l'âme sous les goussets (travée)
     const yWL = ap ? ygL - 0.023 : yW, yWR = ap ? ygR - 0.042 : yW;
-    const hg = ap ? 0.246 : 0.350, yT = 0.21, bt = 0.80;
+    const hg = ap ? i.gsA : i.gs, yT = i.ht, bt = i.bt;
     const pts = [[-B / 2, yTL], [0, H], [B / 2, yTR], [B / 2, yR], [xgR, ygR], [bw / 2, yWR], [bw / 2, yT + hg], [bt / 2, yT], [bt / 2, 0],
       [-bt / 2, 0], [-bt / 2, yT], [-bw / 2, yT + hg], [-bw / 2, yWL], [xgL, ygL], [-B / 2, yL]];
     poly(P, pts, 'hachP');
@@ -1815,7 +1817,7 @@
     // gauche
     dvv(-B / 2, yTL, -B / 2, 0, -1.15, frn(yTL));
     dvv(-B / 2, yTL, -B / 2, yL, -1.0);
-    dvv(-B / 2, yL, -B / 2, yT + hg, -1.0, ap && Math.abs(H - 2.30) < 1e-6 ? '1.71' : frn(yL - yT - hg));   // valeur du plan PRO2334
+    dvv(-B / 2, yL, -B / 2, yT + hg, -1.0, ap && Math.abs(H - 2.30) < 1e-6 && Math.abs(B - 1.5) < 1e-6 && Math.abs(hg - 0.246) < 1e-6 && Math.abs(i.etab - 0.12) < 1e-6 ? '1.71' : frn(yL - yT - hg));   // valeur du plan PRO2334
     dvv(-bt / 2, yT + hg, -bt / 2, yT, -1.0, f3(hg));
     dvv(-bt / 2, yT, -bt / 2, 0, -1.0);
     dvv(-B / 2, yL, -B / 2, ygL, -0.85);

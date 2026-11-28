@@ -215,6 +215,8 @@
     out.tablier.dab = out.tablier.dab > 0 ? clamp(num(out.tablier.dab, 0.6), 0.3, 2) : undefined;
     out.tablier.hp = out.tablier.hp > 0 ? clamp(num(out.tablier.hp, 0), 0.5, 5) : undefined;
     out.tablier.joint = clamp(num(out.tablier.joint, 0.02), 0.01, 2);
+    { const P0 = out.tablier.p && typeof out.tablier.p === 'object' ? out.tablier.p : {}, P1 = {};   // cotes de la poutre / hourdis / prédalles imposées par l'utilisateur (vide : valeur du modèle)
+      Object.keys(PKEYS).forEach((k) => { const v = num(P0[k], 0); if (v > 0) P1[k] = clamp(v, PKEYS[k][0], PKEYS[k][1]); }); out.tablier.p = P1; }
     out.tablier.pos = Array.isArray(out.tablier.pos) ? out.tablier.pos.map((v) => num(v, NaN)).filter(Number.isFinite).slice(0, 40).sort((a, b) => a - b) : null;
     if (out.tablier.pos && out.tablier.pos.length < 2) out.tablier.pos = null;
     let tr = (Array.isArray(out.travees) ? out.travees : String(out.travees).split(/[;\s]+/)).map((v) => num(v, NaN)).filter((v) => Number.isFinite(v));
@@ -503,13 +505,16 @@
       const K = vipp ? { eh: rail ? 0.25 : 0.24, rive: 0.75, ent: 3.0, b0: 0.23, bt: rail ? 0.90 : 0.80, ht: 0.21, gs: 0.35, tab: 1.50, etab: 0.12, gtab: 0.17 }
         : ppba ? { eh: 0.20, rive: 0.60, ent: 2.20, b0: 0.40, bt: 0.65, ht: 0.40, gs: 0.10, tab: 1.20, etab: 0.12, gtab: 0.05 }
           : { eh: rail ? 0.25 : 0.22, rive: 0.40, ent: 1.40, b0: 0.22, bt: 0.70, ht: 0.20, gs: 0.10, tab: 1.20, etab: 0.10, gtab: 0.06 };
+      const PO = S.tablier.p || {};
+      ['eh', 'rive', 'ent', 'b0', 'bt', 'ht', 'gs', 'tab', 'etab', 'gtab'].forEach((k) => { if (PO[k] > 0) K[k] = PO[k]; });
+      if (PO.gtab === 0) K.gtab = 0;
       const eh = K.eh, rive = K.rive, kle = vipp || ppba;
-      let posP = Array.isArray(S.tablier.pos) && S.tablier.pos.length >= 2 ? S.tablier.pos : null;   // axes des poutres imposés (plans)
+      let posP = Array.isArray(S.tablier.pos) && S.tablier.pos.length >= 2 && !(PO.n > 0 || PO.ent > 0 || PO.rive > 0) ? S.tablier.pos : null;   // axes des poutres imposés (plans)
       if (!posP && S.tablier.jumeaux && kle) {        // tabliers jumelés : poutres réparties dans chaque demi-tablier
-        const j = S.tablier.joint, Wh = (W - j) / 2, nh = Math.max(2, Math.round((Wh - 2 * rive) / K.ent) + 1), bh = (Wh - 2 * rive) / (nh - 1);
+        const j = S.tablier.joint, Wh = (W - j) / 2, nh = PO.n > 0 ? Math.round(PO.n) : Math.max(2, Math.round((Wh - 2 * rive) / K.ent) + 1), bh = (Wh - 2 * rive) / (nh - 1);
         posP = []; for (let i = 0; i < nh; i++) posP.push(-W / 2 + rive + i * bh); for (let i = nh - 1; i >= 0; i--) posP.push(W / 2 - rive - i * bh);
       }
-      const n = posP ? posP.length : kle ? Math.max(2, Math.round((W - 2 * rive) / K.ent) + 1) : Math.max(3, Math.ceil(W / 1.4));
+      const n = posP ? posP.length : PO.n > 0 ? Math.round(PO.n) : kle ? Math.max(2, Math.round((W - 2 * rive) / K.ent) + 1) : Math.max(3, Math.ceil(W / 1.4));
       const b = posP ? (posP[n - 1] - posP[0]) / (n - 1) : kle ? (W - 2 * rive) / (n - 1) : W / n, x0 = posP ? posP[0] : kle ? -W / 2 + rive : -W / 2 + b / 2, hb = h - eh;
       const xP = (i) => (posP ? posP[i] : x0 + b * i);
       const b0 = K.b0, bt = K.bt, ht = K.ht, gs = K.gs;
@@ -527,7 +532,9 @@
       }
       Abet = W * eh; Aprefa = Ab; coff = (W - n * btab) + 2 * eh; coffPrefa = cb;
       nbPoutres = n; entraxe = b;
-      Object.assign(info, { eh, hb, b0, bt, ht, gs, btab, etab, gtab, x0, rive, Bn: W - 2 * rive + bt });
+      Object.assign(info, { eh, hb, b0, bt, ht, gs, btab, etab, gtab, x0, rive, Bn: W - 2 * rive + bt, ent: (() => { const d = []; for (let q = 1; q < n; q++) d.push(xP(q) - xP(q - 1)); d.sort((u, v) => u - v); return d.length ? d[Math.floor(d.length / 2)] : b; })(), n,
+        bA: PO.bA || (vipp ? 0.40 : b0), gsA: PO.gsA || (vipp ? 0.246 : gs), TR: PO.TR != null ? PO.TR : (vipp ? 9.30 : 0), ea: PO.ea || 0.60, ee: PO.ee || 0.40,
+        jt: PO.jt || 0.10, pre: PO.pre || 0.06, prA: PO.prA || 1.00, prR: PO.prR || 0.06 });
     } else { // mixte
       const hs = rail ? 0.35 : 0.28, te = rail ? 0.30 : 0.25;
       const a = Math.max(2.5, Math.round(0.55 * W * 10) / 10);
@@ -818,6 +825,9 @@
   }
   /* about du tablier (axe des appareils → extrémité) et descente sous le tablier jusqu'à l'arase des appuis :
      route : bossage + appareil .20 sous la poutre de rive, abaissée par le dévers en toit 2,5 % (plans KLE) ; rail : .30 */
+  /* cotes personnalisables de la poutre (bornes) */
+  const PKEYS = { n: [2, 30], ent: [0.6, 6], rive: [0.2, 3], eh: [0.12, 0.6], tab: [0.4, 4], etab: [0.05, 0.4], gtab: [0, 0.6], b0: [0.1, 1], bA: [0.1, 1.5], bt: [0.2, 2],
+    ht: [0.05, 1], gs: [0, 1], gsA: [0, 1], TR: [0, 30], ea: [0.1, 3], ee: [0.1, 2], jt: [0.02, 1], pre: [0.03, 0.2], prA: [0.3, 3], prR: [0.02, 0.3] };
   function aboutD(S) { return S.tablier && S.tablier.dab > 0 ? S.tablier.dab : 0.6; }
   function seatDrop(S, W) { return S.usage === 'rail' ? 0.30 : 0.20 + 0.025 * Math.max(0, W / 2 - 0.75); }
   function culeeGeom(S, h, H, W, Lsup, iso, PT, cote) {
