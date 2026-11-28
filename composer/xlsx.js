@@ -178,10 +178,10 @@
     p.push([null, { v: 'TOTAL TTC ARRONDI', s: ST.tot }, { v: null, s: ST.tot }, { v: null, s: ST.tot }, { v: null, s: ST.tot }, { f: `ROUND(F${RH + 2},-3)`, v: B.ttc, s: ST.tot0 }]);
     p.push([]);
     const RS = p.length + 1;
-    p.push([null, { v: 'Largeur du tablier (m)', s: ST.txt }, 'm', { v: M.W, s: ST.n2 }]);
-    p.push([null, { v: 'Longueur du tablier entre abouts (m)', s: ST.txt }, 'm', { v: M.Ldeck, s: ST.n2 }]);
-    p.push([null, { v: 'Surface du tablier', s: ST.b }, 'm²', { f: `D${RS}*D${RS + 1}`, v: B.surf, s: ST.b2 }]);
-    p.push([null, { v: 'COÛT HT AU m² DE TABLIER', s: ST.tot }, { v: dv + '/m²', s: ST.tot }, { v: null, s: ST.tot }, { v: null, s: ST.tot }, { f: `F${RH}/D${RS + 2}`, v: B.parM2, s: ST.tot0 }]);
+    p.push([null, { v: meta.labW || 'Largeur du tablier (m)', s: ST.txt }, 'm', { v: M.W, s: ST.n2 }]);
+    p.push([null, { v: meta.labL || 'Longueur du tablier entre abouts (m)', s: ST.txt }, 'm', { v: M.Ldeck, s: ST.n2 }]);
+    p.push([null, { v: meta.labS || 'Surface du tablier', s: ST.b }, 'm²', { f: `D${RS}*D${RS + 1}`, v: B.surf, s: ST.b2 }]);
+    p.push([null, { v: meta.labC || 'COÛT HT AU m² DE TABLIER', s: ST.tot }, { v: dv + '/m²', s: ST.tot }, { v: null, s: ST.tot }, { v: null, s: ST.tot }, { f: `F${RH}/D${RS + 2}`, v: B.parM2, s: ST.tot0 }]);
     /* Paramètres */
     const P = (meta.params || []).map(([k, v, u]) => [k, typeof v === 'number' ? { v, s: ST.n3 } : v, u || '']);
     const par = [[{ v: 'DONNÉES DE L’OUVRAGE UTILISÉES PAR LE MÉTRÉ', s: ST.ti }], [{ v: titre, s: ST.sub }], [], ['Donnée', 'Valeur', 'Unité'].map((v) => ({ v, s: ST.hd }))].concat(P,

@@ -6,7 +6,7 @@
  * Rendu : scènes de draw.js en mètres → toSVG à l'échelle fixe K px/mm, imbriquées dans la feuille en mm. */
 (function (root, factory) {
   const isNode = typeof module === 'object' && module.exports;
-  const C = isNode ? Object.assign({}, require('./calc.js'), require('./draw.js')) : root.COMP;
+  const C = isNode ? Object.assign({}, require('./calc.js'), require('./draw.js'), require('./cadre.js')) : root.COMP;
   const api = factory(C);
   if (isNode) module.exports = api;
   else root.COMP = Object.assign(root.COMP || {}, api);
@@ -427,5 +427,34 @@
     return s + '</svg>';
   }
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, SHEET: { W: SW, H: SH, layout } };
+  /* ───────── CADRES, PORTIQUES, DALOTS : plan de coffrage d'ensemble (disposition du plan KLE PI RN1, PL2I Zenata) ─────────
+     vue en plan à gauche, coupe longitudinale A-A en haut à droite, coupe transversale B-B en bas à droite,
+     élévation du mur de tête, coupe type des murs et détail du corbeau dans la colonne du cartouche, NOTA, cartouche A4. */
+  function cadreSVG(M, opt) {
+    opt = opt || {};
+    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], V = C.cadreScenes(M);
+    const nota = S.nota || ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Béton : ' + (S.hyp.beton || 'C30/37') + ' ; aciers ' + (S.hyp.acier || 'HA FeE500') + '.',
+      'Toute paroi en contact avec le sol est à badigeonner.', 'Les arêtes vues seront chanfreinées à 2 cm × 2 cm.', 'Fonds de fouille à réceptionner par le laboratoire.'].concat(M.S.cadre.nL > 1 ? ['Joints de dilatation équipés de waterstop.'] : []).join('\n');
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
+      + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
+      + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
+    const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], 3), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
+    if (nb) s += `<clipPath id="nclipk"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipk)">${nb.draw(topN - nh)}</g>` + R(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
+    s += okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
+      + T(cart[0] + 105, cart[1] + 140, 'PLAN DE COFFRAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>';
+    const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
+    const SL = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500];
+    const from = (e0) => SL.filter((e) => e >= e0);
+    const go = (make, box, scales, id, tag) => { if (!make(scales[0])) return 0; const r = place((e) => make(e), box, scales, id, opt, tag); s += r.svg; return r.ech; };
+    const wl = 0.42 * AW;
+    go((e) => V.vp(M, { ech: e }), [X0, Y0, wl, AH], from(100), 'kv', 'vp');
+    go((e) => V.cl(M, { ech: e }), [X0 + wl + 2 * GAP, Y0, AW - wl - 2 * GAP, 0.44 * AH], from(100), 'kl', 'cl');
+    go((e) => V.ct(M, { ech: e }), [X0 + wl + 2 * GAP, Y0 + 0.46 * AH, AW - wl - 2 * GAP, 0.54 * AH], from(50), 'kt', 'ct');
+    const small = [[V.el, from(100), 'ke'], [V.cm, from(50), 'km'], [V.dt, from(20), 'kd']].filter(([f]) => f(M, { ech: 50 }));
+    if (small.length) { const y0 = Y0, hh = (topN - nh - GAP - y0) / small.length; small.forEach(([f, sc, id], k) => go((e) => f(M, { ech: e }), [cart[0], y0 + k * hh, 210, hh - GAP], sc, id, id)); }
+    return s + '</svg>';
+  }
+
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, SHEET: { W: SW, H: SH, layout } };
 });
