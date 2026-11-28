@@ -2322,6 +2322,7 @@
 background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transparent 60%),#0c0e14}
 #accueil .top{flex:none;width:100%;max-width:1500px;margin:0 auto 14px;display:flex;align-items:center;justify-content:space-between}
 #accueil .brand{font-family:'Cormorant Garamond',serif;font-size:22px;color:#fff;text-decoration:none}#accueil .brand span{color:#c9a84c}
+#accueil .slogan{margin:0 16px;flex:1;text-align:center;font-family:'Cormorant Garamond',serif;font-size:clamp(17px,1.7vw,24px);font-weight:400;color:#e8e4da;letter-spacing:.01em}#accueil .slogan em{font-style:italic;color:#e8c97a}@media (max-width:760px){#accueil .slogan{display:none}}
 #accueil .back{font-size:13px;color:#8892a4;text-decoration:none;border:1px solid rgba(255,255,255,.08);border-radius:99px;padding:6px 14px}#accueil .back:hover{color:#e8c97a;border-color:rgba(201,168,76,.35)}
 #accueil .grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:14px;width:100%;max-width:1500px;margin:0 auto}
 #accueil .grid button{--c:120,140,200;grid-column:span 3;min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:8px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:12px 14px 14px;border-radius:16px;
@@ -2336,7 +2337,7 @@ border:1px solid rgba(var(--c),.32);background:linear-gradient(160deg,rgba(var(-
 @media (max-width:560px){#accueil .grid{grid-template-columns:1fr}}`;
     const ov = document.createElement('div');
     ov.id = 'accueil'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choisir le type d’ouvrage');
-    ov.innerHTML = `<style>${css}</style><div class="top"><a class="brand" href="/">BridgeAI <span>Studios</span></a><a class="back" href="/">← Accueil du site</a></div>`
+    ov.innerHTML = `<style>${css}</style><div class="top"><a class="brand" href="/">BridgeAI <span>Studios</span></a><p class="slogan">Configurez votre ouvrage d’art, <em>Bridge Composer</em> se chargera du reste</p><a class="back" href="/">← Accueil du site</a></div>`
       + '<div class="grid">'
       + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><div class="ct">${CT[k] || ''}</div><span class="meta"><span class="nm">${FAMS[k].nom}</span><span class="ty">${FAMS[k].sous}</span></span></button>`).join('') + '</div>';
     ov.addEventListener('click', (ev) => { const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (!FAMS[k].page) ov.remove(); setFamille(k); });
