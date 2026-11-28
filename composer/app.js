@@ -2280,15 +2280,4 @@
   /* lien …?nouveau : assistant de création (la vitrine reste affichée à l'ouverture) */
   void firstVisit;
   if (/[?&]nouveau\b/.test(location.search)) setTimeout(() => run('new'), 150);
-  { const pv = vitShown ? loadPrev() : null;
-    if (pv) {
-      const d = document.createElement('div');
-      d.className = 'reprise';
-      d.innerHTML = `<span>Projet présenté : <b>${esc(VIT.projet.nom)}</b> (KLE Ingénierie).</span> <button type="button">Reprendre mon projet « ${esc(pv.projet.nom)} »</button><button type="button" aria-label="Fermer">×</button>`;
-      const [b1, b2] = d.querySelectorAll('button');
-      b1.onclick = () => { S = pv; d.remove(); recompute(true); };
-      b2.onclick = () => d.remove();
-      document.body.appendChild(d);
-      setTimeout(() => d.remove(), 20000);
-    } }
 })();
