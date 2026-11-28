@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf')
+      + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble A0 (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', '', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', '', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', '', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -1668,6 +1668,7 @@
       case 'pdf': buildPrint(); window.print(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, planche: k }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
+      case 'ifc': download('maquette-' + slug() + '.ifc', C.buildIFC(M, { file: slug() }), 'application/x-step'); return;
       case 'home': location.href = 'index.html'; return;
       case 'usage': setUsage(arg); break;
       case 'deck': setValue('tablier.type', arg); break;

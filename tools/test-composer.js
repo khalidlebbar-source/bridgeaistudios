@@ -204,6 +204,11 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
       && V3.build3DH(Mh).faces.every((f) => f.p.every((q) => q.every(Number.isFinite)));
     ok(okH, 'ouvrage hybride : 2 modules VIPP + 1 module PSI-DA (hauteurs, métrés et 3D par module)');
   }
+  { // maquette BIM IFC 4.3 : IfcBridge, parties d'ouvrage, éléments typés avec géométrie et volume
+    const IFC = require('../composer/ifc.js'), t = IFC.buildIFC(C.compute(C.normalize(require('../composer/vitrine.js').tensift())), { file: 't' });
+    const okI = /FILE_SCHEMA\(\('IFC4X3_ADD2'\)\)/.test(t) && /IFCBRIDGE\(/.test(t) && (t.match(/IFCBRIDGEPART\(/g) || []).length === 13 && /IFCPILE\(.*\.BORED\./.test(t) && /IFCBEAM\(.*\.GIRDER_SEGMENT\./.test(t) && !/NaN|undefined|Infinity/.test(t) && /END-ISO-10303-21;/.test(t);
+    ok(okI, 'maquette BIM IFC 4.3 : IfcBridge, 3 modules + 10 appuis en IfcBridgePart, pieux, poutres, quantités');
+  }
   { // famille cadres, portiques et dalots : modèles, blocs juxtaposés, planche, métré, 3D
     const K = require('../composer/cadre.js'), SH = require('../composer/sheet.js'), V3 = require('../composer/view3d.js');
     const okK = [null, 'cadre', 'pietons', 'dalot'].every((m) => {
