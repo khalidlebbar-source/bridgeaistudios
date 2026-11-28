@@ -52,13 +52,23 @@ table.bp td.pu input.own{background:#fff2cc;border-color:#d6a700}
 .bpk{display:flex;gap:12px;margin-top:12px}.bpk div{flex:1;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.bpk span{display:block;color:var(--mute)}.bpk b{font-size:16px}
 .hint{color:var(--mute);font-size:11.5px}
 @media (max-width:760px){header .fam a{padding:3px 5px;font-size:11px}.pc{position:static;width:100%;max-height:45vh}.main{position:static;height:55vh}.stage{display:flex;flex-direction:column;overflow:auto}header .sub{display:none}}
+.pc .pcstep{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;padding:8px 10px;border-bottom:1px solid var(--line);background:#f6f8fb}
+.pc .pcstep button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 2px;cursor:pointer;font:inherit;font-size:11px;font-weight:600;color:#1b2230;display:flex;flex-direction:column;align-items:center;gap:2px}
+.pc .pcstep button i{font-style:normal;width:18px;height:18px;border-radius:50%;background:#e6eaf0;color:#5d6676;font-size:10.5px;display:grid;place-items:center}
+.pc .pcstep button.on{border-color:var(--acc);background:#eaf1fd;color:var(--acc2)}.pc .pcstep button.on i{background:var(--acc);color:#fff}
+.pc .pctile{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;padding:8px 10px;border-bottom:1px solid var(--line);background:#fff}
+.pc .pctile button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 4px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:3px}
+.pc .pctile svg{width:72px;height:30px}.pc .pctile svg .b{fill:#e3e7ee;stroke:#1b2230;stroke-width:1.2;stroke-linejoin:round}.pc .pctile span{font-size:11px}
+.pc .pctile button:hover{border-color:var(--acc)}.pc .pctile button.on{border-color:var(--acc);background:#eaf1fd;box-shadow:inset 0 0 0 1px var(--acc)}
+a.btn{text-decoration:none;color:inherit}
+.bar .sep{width:1px;height:20px;background:var(--line);margin:0 6px}
 </style>
 </head>
 <body>
 <header>
   <a class="brand" href="/">BridgeAI <span>Studios</span></a>
   <span class="t">Bridge Composer</span><span class="sub">— Cadres, portiques et dalots</span>
-  <nav class="fam" aria-label="Familles d’ouvrages"><a href="composer.html?famille=poutres">Ponts à poutres</a><a href="composer.html?famille=dalle">Ponts-dalles</a><a class="on" href="cadres.html">Cadres et portiques</a><a href="composer.html?famille=mixte">Ponts mixtes</a><a href="composer.html?famille=hybride">Ponts hybrides</a></nav>
+  <nav class="fam" aria-label="Retour"><a href="composer.html">← Accueil du Composer</a></nav>
 </header>
 <div class="bar" id="bar"></div>
 <div class="stage">
@@ -72,6 +82,6 @@ table.bp td.pu input.own{background:#fff2cc;border-color:#d6a700}
 <script src="composer/dxf.js?v=16"></script>
 <script src="composer/xlsx.js?v=2"></script>
 <script src="composer/view3d.js?v=44"></script>
-<script src="composer/cadre-app.js?v=6"></script>
+<script src="composer/cadre-app.js?v=7"></script>
 </body>
 </html>

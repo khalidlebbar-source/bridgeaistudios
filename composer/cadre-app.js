@@ -22,32 +22,41 @@
   const chk = (label, path) => `<tr><td>${label}</td><td class="v" colspan="2"><input type="checkbox" data-k="${path}" data-chk="1"${getPath(S, path) ? ' checked' : ''}></td></tr>`;
   const txt = (label, path) => `<tr><td>${label}</td><td class="v" colspan="2"><input type="text" data-k="${path}" data-txt="1" value="${esc(getPath(S, path) || '')}"></td></tr>`;
   const sec = (t, body, open) => `<details class="pcs"${open === false ? '' : ' open'}><summary>${t}</summary><table class="pg"><tbody>${body}</tbody></table></details>`;
+  /* la carte : une étape à la fois, choix visuel puis cotes — sans rappel des autres familles */
+  let step = 'ouv';
+  const TETE_SK = {
+    aile: '<path d="M20 8h20v14H20z" class="b"/><path d="M20 8L6 2v6l14 14M40 8l14-6v6L40 22" class="b"/>',
+    U: '<path d="M20 8h20v14H20z" class="b"/><path d="M20 8L14 0h3l6 8M40 8l6-8h-3l-6 8" class="b"/><path d="M14 0h-5M46 0h5" class="b"/>',
+    soutenement: '<path d="M20 8h20v14H20z" class="b"/><path d="M4 6h52v3H4z" class="b"/>',
+    aucune: '<path d="M20 8h20v14H20z" class="b"/>',
+  };
+  const tsvg = (k) => `<svg viewBox="0 0 60 24" aria-hidden="true">${TETE_SK[k]}</svg>`;
   function renderPC() {
-    const c = S.cadre, P = c.type === 'portique', t = c.tete;
-    let h = `<div class="pch"><b>PANNEAU DE CONTRÔLE</b><small>${esc(M.T.nom)} — ${fx(c.O, 2)} × ${fx(c.H, 2)} m · ${c.blocs > 1 ? c.blocs + ' blocs · ' : ''}L ${fx(c.Lo, 2)} m</small></div>`;
-    h += `<details class="pcs" open><summary>Modèles</summary><div class="mods">`
-      + `<button type="button" data-mod="portique">Portique 12 m<small>PIPO simple</small></button>`
-      + `<button type="button" data-mod="cadre">Grand cadre routier<small>1 ouverture 8 m</small></button>`
-      + `<button type="button" data-mod="pietons">Passage piétons / bétail<small>cadre 4 × 3 m</small></button>`
-      + `<button type="button" data-mod="dalot">Dalot hydraulique<small>double 2 × 2,00, têtes en U évasé</small></button></div></details>`;
+    const c = S.cadre, P = c.type === 'portique', t = c.tete, D = c.type === 'dalot';
+    const STEPS = [['ouv', 'Ouvrage'], ['str', 'Structure'], ['tete', 'Têtes'], ['rem', 'Remblai'], ['mat', 'Matériaux']];
+    let h = `<div class="pch"><b>${esc(P ? 'PORTIQUE' : D ? 'DALOT HYDRAULIQUE' : 'CADRE')}</b><small>${c.n > 1 ? c.n + ' × ' : ''}${fx(c.O, 2)} × ${fx(c.H, 2)} m · ${c.blocs > 1 ? c.blocs + ' blocs · ' : ''}L ${fx(c.Lo, 2)} m</small></div>`;
+    h += '<div class="pcstep">' + STEPS.map(([k, l], i) => `<button type="button" data-step="${k}" class="${k === step ? 'on' : ''}"><i>${i + 1}</i>${l}</button>`).join('') + '</div>';
     h += M.warn.map((w) => `<div class="warn">${esc(w)}</div>`).join('');
-    h += sec('Ouvrage', txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage')
-      + sel('Type', 'cadre.type', [['portique', 'Portique ouvert (semelles)'], ['cadre', 'Cadre fermé (radier)'], ['dalot', 'Dalot hydraulique']])
-      + sel('Usage', 'usage', Object.entries(C.CADRE_USAGES))
+    const box = (body) => `<div class="pcs"><table class="pg"><tbody>${body}</tbody></table></div>`;
+    if (step === 'ouv') h += box(txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage') + (D ? '' : sel('Usage', 'usage', Object.entries(C.CADRE_USAGES).filter(([k]) => k !== 'hydraulique')))
       + `<tr><td>Nombre d’ouvertures</td><td class="v" colspan="2"><div class="seg">${(P ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((k) => `<button type="button" data-n="${k}" class="${c.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></td></tr>`
-      + (P ? '<tr class="note"><td colspan="3">Portique simple ou multiple (1 à 4 ouvertures).</td></tr>' : num('… ou saisir', 'cadre.n', '', 'Cadres et dalots : une ou plusieurs ouvertures (jusqu’à 20 par bloc).'))
-      + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Nombre de plots (joints)', 'cadre.nL', ''));
-    h += sec('Épaisseurs et goussets', num('Traverse', 'cadre.et', 'm') + (P ? '' : num('Radier', 'cadre.er', 'm')) + num('Piédroits de rive', 'cadre.ep', 'm') + (c.n > 1 ? num('Piédroits intermédiaires', 'cadre.ei', 'm') : '')
-      + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm')));
-    if (!P) h += sec('Blocs juxtaposés', num('Nombre de blocs', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + num('Joint entre blocs', 'cadre.jb', 'm'), c.blocs > 1 || c.type === 'dalot');
-    if (P) h += sec('Semelles', num('Largeur B', 'cadre.sem.B', 'm') + num('Épaisseur', 'cadre.sem.e', 'm') + num('Débord avant (rive)', 'cadre.sem.av', 'm') + num('Gros béton', 'cadre.sem.gb', 'm'));
-    h += sec('Têtes', sel('Type de tête', 'cadre.tete.type', [['aile', 'Murs en aile'], ['U', 'Murs en U (droits ou évasés)'], ['soutenement', 'Murs de soutènement (SETRA)'], ['aucune', 'Sans mur de tête']])
-      + (t.type === 'U' ? num('Évasement des murs', 'cadre.tete.ev', 'gr') + num('Retour en about (0 : sans)', 'cadre.tete.ret', 'm') + chk('Parafouille', 'cadre.tete.para') + (t.para ? num('Profondeur de parafouille', 'cadre.tete.hp', 'm') : '') : '')
-      + (t.type !== 'aucune' ? num('Longueur des murs', 'cadre.tete.La', 'm') + num('Épaisseur du voile', 'cadre.tete.e', 'm') + (t.type !== 'soutenement' ? num('Hauteur en about', 'cadre.tete.H2', 'm') : '')
-        + (t.type === 'aile' ? num('Angle avec l’axe', 'cadre.tete.ang', 'gr') : '') + (t.type !== 'U' ? num('Largeur de semelle', 'cadre.tete.B', 'm') + num('Épaisseur de semelle', 'cadre.tete.es', 'm') : '') : ''));
-    h += sec('Remblai et dalles de transition', num('Remblai sur traverse', 'cadre.hr', 'm') + num('Chaussée', 'cadre.hc', 'm') + chk('Dalles de transition', 'cadre.dt.on')
-      + (c.dt.on ? num('Longueur', 'cadre.dt.L', 'm', 'Toujours appuyée sur un corbeau sortant du piédroit.') + num('Épaisseur', 'cadre.dt.e', 'm') : ''));
-    h += sec('Matériaux', txt('Béton', 'hyp.beton') + txt('Aciers', 'hyp.acier'), false);
+      + (P ? '' : num('… ou saisir', 'cadre.n', ''))
+      + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Nombre de plots', 'cadre.nL', '')
+      + (P ? '' : num('Blocs juxtaposés', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + (c.blocs > 1 ? num('Joint entre blocs', 'cadre.jb', 'm') : '')));
+    if (step === 'str') h += box('<tr class="grp"><td colspan="3">Épaisseurs</td></tr>' + num('Traverse', 'cadre.et', 'm') + (P ? '' : num('Radier', 'cadre.er', 'm')) + num('Piédroits de rive', 'cadre.ep', 'm') + (c.n > 1 ? num('Piédroits intermédiaires', 'cadre.ei', 'm') : '')
+      + '<tr class="grp"><td colspan="3">Goussets</td></tr>' + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm'))
+      + (P ? '<tr class="grp"><td colspan="3">Semelles</td></tr>' + num('Largeur B', 'cadre.sem.B', 'm') + num('Épaisseur', 'cadre.sem.e', 'm') + num('Débord avant (rive)', 'cadre.sem.av', 'm') + num('Gros béton', 'cadre.sem.gb', 'm') : '')
+      + '<tr class="grp"><td colspan="3">Parapets en tête de traverse</td></tr>' + chk('Parapets', 'cadre.par.on') + (c.par && c.par.on ? num('Épaisseur', 'cadre.par.e', 'm') : ''));
+    if (step === 'tete') {
+      h += '<div class="pctile">' + [['aile', 'Murs en aile'], ['U', D ? 'U évasé' : 'Murs en U'], ['soutenement', 'Soutènement'], ['aucune', 'Sans tête']].map(([k, l]) => `<button type="button" data-tete="${k}" class="${t.type === k ? 'on' : ''}">${tsvg(k)}<span>${l}</span></button>`).join('') + '</div>';
+      if (t.type !== 'aucune') h += box(num('Longueur des murs', 'cadre.tete.La', 'm') + num('Épaisseur du voile', 'cadre.tete.e', 'm') + (t.type !== 'soutenement' ? num('Hauteur en about', 'cadre.tete.H2', 'm') : '')
+        + (t.type === 'aile' ? num('Angle avec l’axe', 'cadre.tete.ang', 'gr') : '')
+        + (t.type === 'U' ? num('Évasement', 'cadre.tete.ev', 'gr') + num('Retour en about (0 : sans)', 'cadre.tete.ret', 'm') + chk('Parafouille', 'cadre.tete.para') + (t.para ? num('Profondeur de parafouille', 'cadre.tete.hp', 'm') : '') : '')
+        + (t.type !== 'U' ? num('Largeur de semelle', 'cadre.tete.B', 'm', t.type === 'aile' ? 'Côté ouvrage ; la semelle se réduit vers l’about.' : '') + num('Épaisseur de semelle', 'cadre.tete.es', 'm') : ''));
+    }
+    if (step === 'rem') h += box(num('Remblai sur traverse', 'cadre.hr', 'm') + num('Chaussée', 'cadre.hc', 'm') + chk('Dalles de transition', 'cadre.dt.on')
+      + (c.dt.on ? num('Longueur', 'cadre.dt.L', 'm', 'Sur corbeau, arase à la naissance du gousset.') + num('Épaisseur', 'cadre.dt.e', 'm') : ''));
+    if (step === 'mat') h += box(txt('Béton', 'hyp.beton') + txt('Aciers', 'hyp.acier'));
     $('#pc').innerHTML = h;
   }
 
@@ -55,7 +64,7 @@
   function renderBar() {
     const T = [['plan', 'Plan de coffrage'], ['3d', 'Vue 3D'], ['metre', 'Métré & estimation']];
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
-      + '<span class="sp"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label>';
+      + '<span class="sp"></span><a class="btn" href="composer.html">Nouveau</a> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <button type="button" class="btn" data-cmd="jsonAs">Enregistrer sous</button> <span class="sep"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button>';
   }
   function metreHTML() {
     const B = C.cadreBPDE(M), dv = B.devise, ouv = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m');
@@ -96,6 +105,8 @@
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.view) { view = b.dataset.view; renderBar(); renderView(); return; }
+    if (b.dataset.step) { step = b.dataset.step; renderPC(); return; }
+    if (b.dataset.tete) { S.cadre.tete.type = b.dataset.tete; recompute(); return; }
     if (b.dataset.mod) { S = C.cadreNormalize(C.cadreDefaults(b.dataset.mod === 'portique' ? null : b.dataset.mod)); recompute(); return; }
     if (b.dataset.n) { S.cadre.n = +b.dataset.n; recompute(); return; }
     if (b.dataset.z != null) { const z = +b.dataset.z; zoom = z === 0 ? 1 : Math.max(0.5, Math.min(6, zoom * (z > 0 ? 1.4 : 1 / 1.4))); renderView(); return; }
@@ -104,6 +115,7 @@
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, {}) }]), 'application/dxf');
     else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, {}), 'image/svg+xml');
+    else if (cmd === 'jsonAs') { const n = prompt('Nom du fichier', 'cadre-' + slug()); if (n) download(n.replace(/\.json$/i, '') + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json'); }
     else if (cmd === 'json') download('cadre-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json');
     else if (cmd === 'pureset') { S.bpde = {}; recompute(); }
   });
