@@ -189,9 +189,9 @@
      cl : coupe longitudinale ; cf : coupe sur fûts ; som : chevêtre (« sommier ») en vue en plan. Échelle 1/50. */
   const f2c = (v) => frn(v), f3c = (v) => Math.abs(v).toFixed(3).replace(/^0\./, '.');
   function cofPile(M, id) {
-    const sp = M.supports.find((x) => x.id === id); if (!sp || sp.kind !== 'pile') return null;
+    const sp = M.supports.find((x) => x.id === id); if (!sp || sp.kind !== 'pile' || !sp.geo.fut || sp.geo.fut.kind !== 'colonnes' || !sp.geo.ch || sp.geo.ch.kind !== 'chevetre') return null;   // planche KLE : piles à fûts et chevêtre
     curEch = 50;
-    const g = sp.geo, f = sp.fo, ch = g.ch || { b: 2.6, h: 1.5, L: M.W }, fut = g.fut, sec = M.sec, S = M.S;
+    const g = sp.geo, f0 = sp.fo, pz = f0.mode === 'pieux', f = pz ? Object.assign({}, f0, { B: f0.Lx, L: f0.Ly, e: f0.e > 0 ? f0.e : 1.5, split: null }) : f0, ch = g.ch || { b: 2.6, h: 1.5, L: M.W }, fut = g.fut, sec = M.sec, S = M.S;
     const piles = M.supports.filter((q) => q.kind === 'pile'), oth = piles.filter((q) => Math.abs(q.H - sp.H) > 0.01);
     const hF = sp.H - ch.h, D = fut.b || fut.D, mm = (v) => v * 50 / 1000;
     const dh = (P, x1, x2, y, yl, s_) => dim(P, [x1, y], [x2, y], 'h', (yl - y) * 20, s_ == null ? f2c(x2 - x1) : s_);
@@ -206,6 +206,8 @@
       rect(P, -D / 2, yC, D / 2, yF, 'vuB');
       for (let y = yC - 1; y > yF + 0.05; y -= 1) { line(P, [-D / 2, y], [D / 2, y], 'rain'); line(P, [-D / 2, y - 0.05], [D / 2, y - 0.05], 'rain'); }
       rect(P, -f.B / 2, yF, f.B / 2, yB, 'hachP'); rect(P, -f.B / 2 - 0.1, yB, f.B / 2 + 0.1, yB - 0.1, 'vuB');
+      if (pz) { const xs_ = Array.from({ length: f0.nr || 1 }, (_, q) => (q - ((f0.nr || 1) - 1) / 2) * (f0.s || 3)); xs_.forEach((x) => { rect(P, x - f0.D / 2, yB, x + f0.D / 2, yB - 5, 'col'); P.push({ k: 'poly', pts: Array.from({ length: 9 }, (_, q) => [x - f0.D / 2 + q * f0.D / 8, yB - 5 + 0.1 * Math.sin(q * Math.PI / 4)]), lay: 'brkO', closed: false }); });
+        dim(P, [xs_[0] - f0.D / 2, yB - 3], [xs_[0] + f0.D / 2, yB - 3], 'h', 0, 'Ø' + f2c(f0.D)); dim(P, [-f.B / 2 - 1.2, yB], [-f.B / 2 - 1.2, yB - 5], 'v', 0, 'H_PIEUX=' + fr(f0.Lp, 0) + 'm'); }
       line(P, [0, yS + 0.6], [0, yB - 0.7], 'axeC');
       dh(P, -b / 2, -ea, yS + 0.3, yS + 1.55, '.45'); dh(P, -ea, ea, yS + 0.3, yS + 1.55); dh(P, ea, b / 2, yS + 0.3, yS + 1.55, '.45');
       dh(P, -ea, 0, yS + 0.3, yS + 0.95, f2c(ea)); dh(P, 0, ea, yS + 0.3, yS + 0.95, f2c(ea));
@@ -232,6 +234,7 @@
         line(P, [c, -Bf / 2], [c, Bf / 2], 'axeC');
         const cx = xs.filter((x) => Math.abs(x - c) < Lf / 2);
         cx.forEach((x) => rect(P, x - D / 2, -D / 2, x + D / 2, D / 2, 'hachP'));
+        if (pz) for (let r_ = 0; r_ < (f0.m || 1); r_++) for (let q = 0; q < (f0.nr || 1); q++) circ(P, c - Lf / 2 + (Lf - ((f0.m || 1) - 1) * (f0.sy || f0.s || 3)) / 2 + r_ * (f0.sy || f0.s || 3), (q - ((f0.nr || 1) - 1) / 2) * (f0.s || 3), f0.D / 2, 'zoneO', 24);
         if (cx.length) {
           const a0 = Math.min(...cx) - D / 2, a1 = Math.max(...cx) + D / 2, yt = Bf / 2 + 0.75;
           dh(P, c - Lf / 2, a0, Bf / 2, yt); dh(P, a0, a1, Bf / 2, yt); dh(P, a1, c + Lf / 2, Bf / 2, yt);
@@ -288,12 +291,12 @@
      cl : coupe longitudinale ; cp : coupe sur pieux / sur fûts ; som : sommier en vue en plan. Échelle 1/50. */
   function cofCulee(M, id) {
     const sp = M.supports.find((x) => x.id === id); if (!sp || sp.kind !== 'culee') return null;
-    const g = sp.geo, f = sp.fo, so = g.sommier; if (!so || !(g.tal > 0)) return null;
+    const g = sp.geo, f0 = sp.fo, pzM = f0.mode === 'pieux' && f0.e > 0, f = pzM ? Object.assign({}, f0, { B: f0.Lx, L: f0.Ly }) : f0, so = g.sommier; if (!so || !(g.tal > 0)) return null;
     curEch = 50;
     const S = M.S, sec = M.sec, W = M.W, j = sec.jumeaux ? sec.joint / 2 : 0, o = sp.j === 0 ? -1 : 1;   // C0 : tablier à droite ; dernière culée : à gauche
     const dh = (P, x1, x2, y, yl, s_) => dim(P, [Math.min(x1, x2), y], [Math.max(x1, x2), y], 'h', (yl - y) * 20, s_ == null ? f2c(Math.abs(x2 - x1)) : s_);
     const dv = (P, x, y1, y2, xl, s_) => dim(P, [x, y1], [x, y2], 'v', (xl - x) * 20, s_ == null ? f2c(Math.abs(y2 - y1)) : s_);
-    const pieux = f.mode === 'pieux' && !(f.e > 0), col = g.colonnes, b = so.b, hs = so.h, ea = 0.85, egg = g.egg, nez = g.nez || 0, tal = g.tal;
+    const pieux = f.mode === 'pieux' && !(f.e > 0), col = g.colonnes, b = so.b, hs = so.h, egg = g.egg, nez = g.nez || 0, tal = g.tal, ea = Math.max(0.3, b - (g.dab + 0.05 + nez) - egg - tal);
     const hgg = g.hgg, hE = S.usage === 'rail' ? hgg : hgg - 0.025 * W / 2, out = {};
     // repère longitudinal : u = 0 axe des appareils, u > 0 vers le remblai ; X(u) = −o·u pour mettre le tablier du côté de l'ouvrage
     const X = (u) => o * u, uF = -ea, uG = b - ea - tal - egg, uB = b - ea - tal, uT = b - ea;
@@ -314,6 +317,11 @@
         dh(P, -f.D / 2, f.D / 2, -hs - 3.0, -hs - 3.0, 'Ø' + f2c(f.D));
         if (!mr) dv(P, X(uF), -hs, yb, X(uF) - o * 3.4, 'H_PIEUX=' + fr(f.Lp, 0) + 'm');
         const c = [X(uF), -f.D / 2, 0, f.D / 2, X(uT)].sort((p_, q_) => p_ - q_); for (let k = 0; k < 4; k++) dh(P, c[k], c[k + 1], -hs, -hs - 0.3);
+      } else if (!col) {   // semelle directement sous le sommier
+        const e = f.e || 1.5, gb = g.gros || 0, yF = -hs; yb = yF - e - gb;
+        rect(P, -f.B / 2 + X(uT - b / 2) * 0, yF, f.B / 2, yF - e, 'hachP');
+        if (gb > 0) { rect(P, -f.B / 2 - 0.5, yF - e, f.B / 2 + 0.5, yF - e - gb, 'gros'); text(P, [0, yF - e - gb * 0.75], 'GROS BETON', { ht: 2.4, lay: 'note' }); }
+        dh(P, -f.B / 2, f.B / 2, yF - e, yF - e - 0.8); dv(P, -f.B / 2, yF, yF - e, -f.B / 2 - 1.0);
       } else if (col) {
         const bp = col.D, yF = -sp.H, e = f.e || 1.5, gb = g.gros || 0;
         rect(P, -bp / 2, -hs, bp / 2, yF, 'vuB');
@@ -323,6 +331,7 @@
         dh(P, -bp / 2, bp / 2, -hs - 3.0, -hs - 3.0);
         const c = [X(uF), -bp / 2, 0, bp / 2, X(uT)].sort((p_, q_) => p_ - q_); for (let k = 0; k < 4; k++) dh(P, c[k], c[k + 1], -hs, -hs - 0.3);
         yb = yF - e - gb;
+        if (pzM) { const xs_ = Array.from({ length: f0.nr || 1 }, (_, q) => (q - ((f0.nr || 1) - 1) / 2) * (f0.s || 3)); xs_.forEach((x) => { rect(P, x - f0.D / 2, yb, x + f0.D / 2, yb - 2.5, 'col'); P.push({ k: 'poly', pts: Array.from({ length: 9 }, (_, q) => [x - f0.D / 2 + q * f0.D / 8, yb - 2.5 + 0.1 * Math.sin(q * Math.PI / 4)]), lay: 'brkO', closed: false }); }); dh(P, xs_[0] - f0.D / 2, xs_[0] + f0.D / 2, yb - 1.5, yb - 1.5, 'Ø' + f2c(f0.D)); yb -= 2.5; }
         const xl = -o * (f.B / 2 + 0.5 + 1.6); dv(P, xl + o * 0.5, -hs, yF, xl); dv(P, xl + o * 0.5, yF, yF - e, xl); if (gb > 0) dv(P, xl + o * 0.5, yF - e, yF - e - gb, xl);
       }
       dh(P, X(uF), X(uT), -hs, -hs - 1.6, f2c(b));
@@ -367,7 +376,7 @@
         if (j) dh(P, -j, j, -Bf / 2 + 0.8, -Bf / 2 + 0.8, f2c(2 * j));
         title(P, [0, Bf / 2 + 1.9], 'COUPE SUR FUTS', 50);
       }
-      out.cp = { P, ech: 50, titre: pieux ? 'COUPE SUR PIEUX' : 'COUPE SUR FUTS' };
+      out.cp = P.length ? { P, ech: 50, titre: pieux ? 'COUPE SUR PIEUX' : 'COUPE SUR FUTS' } : null;
     }
     // ── SOMMIER : VUE EN PLAN ── (avant du sommier en haut, remblai et dalles de transition en bas)
     {

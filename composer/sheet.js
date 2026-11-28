@@ -327,7 +327,7 @@
       sous = isC ? 'Culée ' + id : (piles.length > 1 ? 'Piles ' + piles.map((p) => p.id).join(', ') : 'Pile ' + id);
       const KP = !isC && C.cofPile ? C.cofPile(M, id) : null, KC = isC && C.cofCulee ? C.cofCulee(M, id) : null;
       if (KC) { kle = true;   // planche des culées : disposition et vues des plans KLE 0004 pl1 / pl2
-        Lc = [['ct', (e) => C.secScene(M, { ech: e, part: 'culee', id, titre: 'COUPE TRANSVERSALE' }), id], ['cp', () => KC.cp, id], ['cs', () => KC.som, id]];
+        Lc = [['ct', (e) => C.secScene(M, { ech: e, part: 'culee', id, titre: 'COUPE TRANSVERSALE' }), id]].concat(KC.cp ? [['cp', () => KC.cp, id]] : [], [['cs', () => KC.som, id]]);
         Rc = [['cl', () => KC.cl, id]].concat(KC.mre ? [['cm', () => KC.mre, id]] : []).concat(D.mrt ? [['cn', () => D.mrt, id]] : []);
       } else if (KP) {   // planche des piles : disposition et vues du plan KLE 0003
         Lc = [['ct', (e) => C.secScene(M, { ech: e, part: 'pile', id, titre: 'COUPE TRANSVERSALE' }), id], ['cp', () => KP.cf, id], ['cs', () => KP.som, id]];

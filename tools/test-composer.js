@@ -139,6 +139,13 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
   });
   { const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), nP = C.sheetCount(Mv); let okP = nP >= 1; for (let k = 1; k <= nP; k++) { const sh = C.sheetSVG(Mv, { planche: k }); if (bad(sh) || !/PLAN D’ENSEMBLE/.test(sh) || (nP > 1 && !new RegExp('PLANCHE ' + k + ' / ' + nP).test(sh))) okP = false; } ok(okP, 'plan d’ensemble en ' + nP + ' planche(s), cartouche A4 numéroté'); }
   { const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), L = C.coffrageList(Mv); ok(L.length === 5 && L.every(([k]) => { const v = C.coffrageSVG(Mv, k.slice(4)), w = v.replace(/VUE EN PLAN \(1\/2 Tablier\)[\s\S]{0,600}?Ech:1\/100/, ''); return v.length > 1000 && !bad(v) && !/Ech:1\/(75|100)/.test(w); }) && /TRAVÉES CENTRALES/.test(C.coffrageSVG(Mv, 'tablier2')), 'plans de coffrage tablier (rive, centrales — vue en plan 1/100 comme KLE), piles, culées C0 et C4 (≥ 1/50)'); }
+  { // panneau de contrôle : chaque forme d'appui et de fondation produit des planches valides
+    const V = [(S) => { S.piles.type = 'voile'; }, (S) => { S.piles.type = 'marteau'; }, (S) => { S.piles.type = 'vy'; }, (S) => { S.culees.type = 'remblayee'; }, (S) => { S.culees.par[0].fond = 'superficielle'; },
+      (S) => { S.culees.par[1].fond = 'pieux'; }, (S) => { S.fond.piles = 'pieux'; }, (S) => { S.tablier.p = { n: 6, b0: 0.25, eh: 0.25, prA: 1.2 }; }];
+    const okV = V.every((fn) => { const S = JSON.parse(JSON.stringify(C.normalize(require('../composer/vitrine.js').vitrine))); fn(S); const Mx = C.compute(C.normalize(S));
+      return C.coffrageList(Mx).every(([k]) => { const v = C.coffrageSVG(Mx, k.slice(4)); return v.length > 3000 && !bad(v); }) && !bad(C.sheetSVG(Mx, { planche: 1 })); });
+    ok(okV, 'formes d’appuis, fondations et cotes de poutre personnalisées : planches valides');
+  }
   ok(okG, 'gabarit KLE : 5 ponts à poutres VIPP / PPBA générés (plan d’ensemble, 3D) sans valeur invalide');
 }
 console.log(fails ? fails + ' échec(s)' : 'Tous les contrôles passent.');

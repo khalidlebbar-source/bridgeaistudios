@@ -652,17 +652,71 @@
         + G('Hourdis et prédalles') + pp('Épaisseur du hourdis', 'eh', I.eh) + pp('Épaisseur des prédalles', 'pre', I.pre) + pp('Largeur courante des prédalles', 'prA', I.prA) + pp('Appui des prédalles sur la table', 'prR', I.prR)
         + pNote('Cases vides : valeur du modèle PRO2334 (en grisé). Toute cote saisie remplace le modèle sur toutes les planches et la 3D.')));
     }
-    const sup = (kind, t, opts) => {
-      const L = M.supports.filter((x) => x.kind === kind); if (!L.length) return '';
-      return sec(kind, t, L.length + (kind === 'pile' ? ' pile' : ' culée') + (L.length > 1 ? 's' : ''), tab(opts) + '<ul class="pcl">' + L.map((x) => {
+    // ── appuis : forme et toutes les cotes, valeurs du modèle en grisé (vocabulaire du module « Plans coffrage & ferraillage ») ──
+    const selV = (label, path, val, opts) => `<tr><td>${label}</td><td class="v"><select data-k="${path}" data-sel="1" aria-label="${esc(label)}">${opts.map(([v_, t_]) => `<option value="${esc(v_)}"${String(v_) === String(val) ? ' selected' : ''}>${esc(t_)}</option>`).join('')}</select></td></tr>`;
+    const chkV = (label, path, val) => `<tr><td>${label}</td><td class="v"><input type="checkbox" data-k="${path}" data-chk="1"${val ? ' checked' : ''} aria-label="${esc(label)}"></td></tr>`;
+    const nv = (label, path, cur, auto, unit, d) => pNum(label, path, unit == null ? 'm' : unit, { val: cur > 0 ? cur : '', ph: auto == null || !isFinite(auto) ? 'auto' : fr(auto, d == null ? 2 : d) });
+    const FND = [['superficielle', 'Semelle superficielle'], ['pieux', 'Pieux forés']];
+    const fondRows = (base, fdim, f) => (f.mode === 'pieux'
+      ? nv('Nombre de files de pieux', base + 'nr', fdim.nr, f.nr, '', 0) + nv('Pieux par file', base + 'm', fdim.m, f.m, '', 0) + nv('Entraxe des pieux', base + 's', fdim.s, f.s)
+        + pNum('Diamètre des pieux', 'fond.diam', 'm') + pNum('Longueur des pieux', 'fond.long', 'm') + nv('Massif : longueur Lx', base + 'Lx', fdim.Lx, f.Lx) + nv('Massif : largeur Ly', base + 'Ly', fdim.Ly, f.Ly) + nv('Massif : épaisseur', base + 'e', fdim.e, f.e)
+      : nv('Semelle : longueur B (sens du pont)', base + 'B', fdim.B, f.B) + nv('Semelle : largeur L', base + 'L', fdim.L, f.L) + nv('Semelle : épaisseur', base + 'e', fdim.e, f.e));
+    // piles : une forme et des cotes communes à toutes les piles, hauteur propre à chaque pile
+    const piles = M.supports.filter((x) => x.kind === 'pile');
+    if (piles.length) {
+      const g0 = piles[0].geo, fu = g0.fut || {}, ch = g0.ch || {}, dm = S.piles.dim || {}, fd = S.piles.fdim || {}, ty = S.piles.type, P_ = 'piles.dim.';
+      let t = selV('Forme de pile', 'piles.type', ty, [['colonnes', 'Pile semelle + fûts (colonnes)'], ['voile', 'Pile voile'], ['marteau', 'Pile marteau'], ['vy', 'Pile en V / Y']]);
+      if (ty === 'colonnes') {
+        t += selV('Section des fûts', 'piles.col', S.piles.col, [['circ', 'Circulaire'], ['carre', 'Carrée'], ['rect', 'Rectangulaire'], ['octo', 'Octogonale'], ['ellip', 'Elliptique']]) + chkV('Fûts groupés par paires', 'piles.paires', S.piles.paires)
+          + G('Fûts') + nv(S.piles.col === 'circ' ? 'Diamètre des fûts' : 'Épaisseur des fûts (sens du pont)', P_ + 'D', dm.D, fu.D) + (['rect', 'ellip'].includes(S.piles.col) ? nv('Largeur des fûts (transversale)', P_ + 'bc', dm.bc, fu.b) : '')
+          + nv('Nombre de fûts', P_ + 'n', dm.n, fu.n, '', 0) + (S.piles.paires ? nv('Entraxe des fûts d’une paire', P_ + 'sp', dm.sp, fu.s) + nv('Entraxe des paires', P_ + 'cp', dm.cp, fu.pos && fu.pos.length > 2 ? fu.pos[2] - fu.pos[0] : null) : '')
+          + nv('Rainures des fûts : pas', P_ + 'rain', dm.rain, g0.rain || null);
+      } else if (ty === 'voile') {
+        t += selV('Profil de l’épaisseur', 'piles.grp', S.piles.grp, [[1, '1 — constante'], [2, '2 — plus épaisse en tête'], [3, '3 — plus épaisse en pied']])
+          + selV('Contour de face', 'piles.face', S.piles.face, [['A', 'A — faces verticales'], ['B', 'B — fruit négatif'], ['C', 'C — fruit positif']])
+          + selV('Section courante', 'piles.sect', S.piles.sect, [['plane', 'Plane'], ['arete', 'À arête'], ['creuse', 'Creuse']]) + selV('Extrémités', 'piles.bout', S.piles.bout, [['droit', 'Droites'], ['arrondi', 'Arrondies'], ['pointu', 'Pointues']])
+          + G('Voile') + nv('Nombre de lames', P_ + 'nl', dm.nl, fu.n, '', 0) + nv('Épaisseur en pied', P_ + 'e', dm.e, fu.e) + (S.piles.grp !== 1 ? nv('Épaisseur en tête', P_ + 'e1', dm.e1, fu.e1) : '')
+          + nv('Longueur du voile', P_ + 'Lv', dm.Lv, fu.L) + (S.piles.face !== 'A' ? nv('Fruit des faces', P_ + 'fruit', dm.fruit, fu.fruit * 100, '%', 1) : '');
+      } else if (ty === 'marteau') {
+        t += G('Fût') + nv('Épaisseur du fût', P_ + 'a', dm.a, fu.a) + nv('Largeur du fût en tête', P_ + 'bf', dm.bf, fu.b) + nv('Fruit des faces', P_ + 'fruit', dm.fruit, (fu.fruit || 0) * 100, '%', 1)
+          + nv('Hauteur du chevêtre en bout de console', P_ + 'h2', dm.h2, ch.h2);
+      } else {
+        t += selV('Forme', 'piles.vform', S.piles.vform, [['V', 'En V'], ['Y', 'En Y']]) + G('Voile') + nv('Épaisseur', P_ + 'e', dm.e, fu.e) + nv('Largeur en tête', P_ + 'Lv', dm.Lv, fu.Lt) + nv('Largeur d’un bras', P_ + 'bf', dm.bf, fu.bw) + nv('Largeur en pied', P_ + 'a', dm.a, fu.Lb);
+      }
+      t += G(ty === 'vy' ? 'Tête' : 'Chevêtre') + nv('Longueur', P_ + 'Lch', dm.Lch, ch.L) + nv('Largeur (sens du pont)', P_ + 'bch', dm.bch, ch.b) + nv('Hauteur', P_ + 'hch', dm.hch, ch.h)
+        + (ty === 'colonnes' ? nv('Redans en sous-face : hauteur', P_ + 'rh', dm.rh, g0.redan ? g0.redan.h : null) + nv('Redans : retrait', P_ + 'rl', dm.rl, g0.redan ? g0.redan.l : null) : '');
+      t += G('Fondation des piles') + selV('Type', 'fond.piles', S.fond.piles, FND) + fondRows('piles.fdim.', fd, piles[0].fo);
+      h += sec('pile', 'Piles', piles.length + ' pile' + (piles.length > 1 ? 's' : ''), tab(t) + '<ul class="pcl">' + piles.map((x) => {
         const o = pcOpen.has(x.id);
         return `<li class="${selId === x.id ? 'sel' : ''}"><div class="pcr" data-pcs="${x.id}"><span class="tw ${o ? 'o' : 'c'}"></span><b>${x.id}</b><span>H ${fr(x.H, 2)} m · ${x.fo.mode === 'pieux' ? x.fo.n + ' pieux Ø' + fr(x.fo.D, 2) : 'semelle ' + fr(x.fo.B, 2) + ' × ' + fr(x.fo.L, 2)}</span></div>`
-          + (o ? `<div class="pcd">${sketchHTML(x)}${tab(supDims(x))}</div>` : '') + '</li>';
+          + (o ? `<div class="pcd">${sketchHTML(x)}</div>` : '') + '</li>';
       }).join('') + '</ul>');
-    };
-    h += sup('pile', 'Piles', pSel('Type', 'piles.type', Object.keys(C.PILES).map((k) => [k, C.PILES[k].nom])) + pSel('Fondation', 'fond.piles', [['superficielle', 'Semelles'], ['pieux', 'Pieux forés']]));
-    h += sup('culee', 'Culées', pSel('Type', 'culees.type', Object.keys(C.CULEES).map((k) => [k, C.CULEES[k].nom])) + pSel('Fondation', 'fond.culees', [['superficielle', 'Semelles'], ['pieux', 'Pieux forés']])
-      + (rail ? '' : pChk('Dalles de transition', 'culees.dalleTransition')));
+    }
+    // culées : chaque culée a sa forme et ses cotes (C0 et dernière culée), comme sur les plans
+    const cul = M.supports.filter((x) => x.kind === 'culee');
+    if (cul.length) {
+      let t = selV('Forme de culée', 'culees.type', S.culees.type, [['enterree', 'Culée enterrée à colonnes'], ['remblayee', 'Culée voile (remblayée, mur de front)']])
+        + (rail ? '' : chkV('Dalles de transition', 'culees.dalleTransition', S.culees.dalleTransition));
+      h += sec('culee', 'Culées', cul.length + ' culées', tab(t) + '<ul class="pcl">' + cul.map((x) => {
+        const o = pcOpen.has(x.id), k = x.j === 0 ? 0 : 1, par = (S.culees.par || [])[k] || {}, pd = Object.assign({}, S.culees.dim, par.dim || {}), pf = Object.assign({}, S.culees.fdim, par.fdim || {});
+        const g = x.geo, so = g.sommier || {}, co = g.colonnes, rt = g.retours || {}, B_ = 'culees.par.' + k + '.', D_ = B_ + 'dim.', ent = S.culees.type === 'enterree';
+        let r = selV('Fondation', B_ + 'fond', x.fo.mode, FND);
+        if (ent) r += selV('Section des colonnes', B_ + 'section', par.section || S.culees.section || 'circ', [['circ', 'Circulaires'], ['carre', 'Carrées'], ['rect', 'Rectangulaires']])
+          + selV('Murs en retour', B_ + 'retours', par.retours || S.culees.retours || 'AR', [['suspendus', 'Suspendus'], ['AR', 'Petits murs arrière (AR)'], ['AV', 'Murettes latérales (AV)'], ['aucun', 'Aucun']]);
+        else r += selV('Murs en retour', B_ + 'retours', par.retours || S.culees.retours || 'U', [['U', 'En U sur semelle'], ['suspendus', 'Suspendus']]);
+        r += G(ent ? 'Sommier et garde-grève' : 'Mur de front, sommier et garde-grève');
+        if (ent) r += nv('Largeur du sommier', D_ + 'bs', pd.bs, so.b) + nv('Hauteur du sommier', D_ + 'hs', pd.hs, so.h);
+        else r += nv('Épaisseur du mur de front', D_ + 'ef', pd.ef, g.mur ? g.mur.e : null) + nv('Axe des appareils → parement avant', D_ + 'a1', pd.a1, so.a1) + nv('Hauteur du sommier', D_ + 'hs', pd.hs, so.h) + nv('Patin avant de la semelle', D_ + 'pat', pd.pat, g.pat || null);
+        r += nv('Épaisseur du garde-grève', D_ + 'egg', pd.egg, g.egg) + nv('Nez du garde-grève', D_ + 'nez', pd.nez, g.nez || null) + (ent ? nv('Talon derrière le garde-grève (appui DT)', D_ + 'tal', pd.tal, g.tal || null) : '');
+        if (ent && co) r += G('Colonnes') + nv(co.section === 'circ' ? 'Diamètre' : 'Épaisseur (sens du pont)', D_ + 'D', pd.D, co.D) + (co.section === 'rect' ? nv('Largeur (transversale)', D_ + 'bc', pd.bc, co.b) : '') + nv('Nombre', D_ + 'n', pd.n, co.n, '', 0)
+          + chkV('Nervure sur semelle', B_ + 'nervure', par.nervure != null ? par.nervure : S.culees.nervure !== false);
+        if (rt.mode && rt.mode !== 'aucun') r += G('Murs en retour') + nv('Longueur', D_ + 'Lmr', pd.Lmr, rt.L) + nv('Épaisseur', D_ + 'em', pd.em, rt.e) + (rt.mode === 'suspendus' ? nv('Hauteur en about', D_ + 'h2r', pd.h2r, rt.h2) : '');
+        if (g.dt) r += G('Dalle de transition') + nv('Longueur', D_ + 'Ldt', pd.Ldt, g.dt.L);
+        r += G('Fondation') + nv('Gros béton sous fondation', D_ + 'gb', pd.gb, g.gros || null) + fondRows(B_ + 'fdim.', pf, x.fo);
+        return `<li class="${selId === x.id ? 'sel' : ''}"><div class="pcr" data-pcs="${x.id}"><span class="tw ${o ? 'o' : 'c'}"></span><b>${x.id}</b><span>H ${fr(x.H, 2)} m · ${x.fo.mode === 'pieux' ? x.fo.n + ' pieux Ø' + fr(x.fo.D, 2) : 'semelle ' + fr(x.fo.B, 2) + ' × ' + fr(x.fo.L, 2)}</span></div>`
+          + (o ? `<div class="pcd">${tab(nv('Hauteur H', 'culees.hauteurs.' + k, S.culees.hauteurs && S.culees.hauteurs[k], x.H) + r)}</div>` : '') + '</li>';
+      }).join('') + '</ul>');
+    }
     const sc = el.scrollTop; el.innerHTML = h; el.scrollTop = sc;
   }
 
