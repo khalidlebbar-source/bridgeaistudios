@@ -63,6 +63,7 @@
     if (c.type === 'portique') { c.gi = 0; c.blocs = 1; }
     const t = c.tete; t.type = ['aile', 'U', 'soutenement', 'aucune'].includes(t.type) ? t.type : 'aile';
     t.La = clamp(num(+t.La, 4), 0.5, 40); t.ev = clamp(num(+t.ev, 0), 0, 50); t.hp = clamp(num(+t.hp, 0.8), 0.3, 3); t.e = clamp(num(+t.e, 0.3), 0.15, 1.5); t.H2 = clamp(num(+t.H2, 0.6), 0.2, 10); t.ang = clamp(num(+t.ang, 15), 0, 60); t.B = clamp(num(+t.B, 2.5), 0.5, 10); t.es = clamp(num(+t.es, 0.6), 0.2, 2);
+    c.par = Object.assign({ on: true, e: 0.30 }, c.par); c.par.on = c.par.on !== false; c.par.e = clamp(num(+c.par.e, 0.30), 0.15, 0.8);
     c.dt.on = !!c.dt.on; c.dt.L = clamp(num(+c.dt.L, 4), 1, 8); c.dt.e = clamp(num(+c.dt.e, 0.3), 0.2, 0.5);
     ['B', 'e', 'av', 'gb'].forEach((k) => { c.sem[k] = clamp(num(+c.sem[k], D.cadre.sem[k]), 0, 15); });
     return S;
@@ -70,6 +71,10 @@
 
   /* ───────── Calcul : géométrie, métrés, BPDE ───────── */
   const rnd3 = (v) => Math.round(v * 1000) / 1000;
+  /* semelle des murs en aile : largeur B côté ouvrage (partie haute), réduite en about en proportion de la hauteur du mur (≥ voile + 0,60) */
+  const alaBout = (t, H1) => Math.max(t.e + 0.6, Math.min(t.B, r05c(t.B * Math.max(t.H2, 0.3) / Math.max(H1, 0.5))));
+  const r05c = (v) => Math.ceil(v * 20 - 1e-9) / 20;
+  const g0B = (c, n) => 2 * c.ep + n * c.O + (n - 1) * c.ei;
   function cadreCompute(S0) {
     const S = cadreNormalize(S0), c = S.cadre, P = c.type === 'portique', n = c.n;
     const B = 2 * c.ep + n * c.O + (n - 1) * c.ei;                // largeur d'un bloc
@@ -99,11 +104,13 @@
     if (cDT) bet.push({ p: 'Corbeaux', t: 'Corbeaux d’appui des dalles de transition 0,30 × 0,30', f: [2, cor.b * cor.h, Lo], o: '2 × section × longueur' });
     // têtes
     const nT = tete.type === 'aucune' ? 0 : 2;     // têtes amont et aval
+    if (c.par.on && c.hr >= 0.2) bet.push({ p: 'Parapets', t: 'Parapets en tête de traverse (amont et aval) ép. ' + frn(c.par.e) + ', hauteur ' + frn(c.hr), f: [2 * c.blocs, g0B(c, n), c.hr, c.par.e], o: 'Nbre × longueur × hauteur × épaisseur' });
     const hm = (H1 + tete.H2) / 2;
     const rT = [];
     if (tete.type === 'aile') {
       rT.push({ p: 'Têtes', t: 'Murs en aile (4) — voile ép. ' + frn(tete.e) + ', hauteur ' + frn(H1) + ' à ' + frn(tete.H2), f: [2 * nT, tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
-      rT.push({ p: 'Têtes', t: 'Semelles des murs en aile ' + frn(tete.B) + ' × ' + frn(tete.es), f: [2 * nT, tete.La, tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
+      const Bb = alaBout(tete, H1);
+      rT.push({ p: 'Têtes', t: 'Semelles des murs en aile, largeur ' + frn(tete.B) + ' côté ouvrage à ' + frn(Bb) + ' en about, ép. ' + frn(tete.es), f: [2 * nT, tete.La, rnd3((tete.B + Bb) / 2), tete.es], o: 'Nbre × longueur × largeur moyenne × épaisseur' });
     } else if (tete.type === 'U') {
       const tev = Math.tan((tete.ev || 0) * Math.PI / 200), Lw = tete.La * Math.sqrt(1 + tev * tev), Wm = Wt + tete.La * tev, We = Wt + 2 * tete.La * tev;
       rT.push({ p: 'Têtes', t: 'Murs en U' + (tete.ev > 0 ? ' évasés (' + frn(tete.ev) + ' gr)' : '') + ' (4) — ép. ' + frn(tete.e), f: [2 * nT, rnd3(Lw), hm, tete.e], o: 'Nbre × longueur développée × hauteur moyenne × épaisseur' });
@@ -268,6 +275,7 @@
     rect(P, 0, g.zT, Lo, z1, 'beton');
     if (!Pt) rect(P, 0, 0, Lo, g.zR, 'beton'); else rect(P, 0, -c.sem.e, Lo, 0, 'vuT');
     rect(P, 0, g.zR, Lo, g.zT, 'vuT');   // piédroit vu au fond
+    if (c.par.on && c.hr >= 0.2) { rect(P, 0, z1, c.par.e, z1 + c.hr, 'beton'); rect(P, Lo - c.par.e, z1, Lo, z1 + c.hr, 'beton'); }   // parapets en tête
     for (let k = 1; k < c.nL; k++) { const y = Lo * k / c.nL; line(P, [y, Pt ? -c.sem.e : 0], [y, z1], 'ble'); text(P, [y + 0.3, (g.zR + g.zT) / 2], 'WATERSTOP', { ht: 2.0, anchor: 'start', lay: 'note', rot: 90 }); }
     // têtes
     const hm = t.H2;
@@ -310,7 +318,8 @@
       const dx = sx * t.La * Math.sin(a), dy = sy * t.La * Math.cos(a), nx = -sx * t.e * Math.cos(a), ny = sy * t.e * Math.sin(a);
       poly(P, [[x, y], [x + dx, y + dy], [x + dx + nx * 0, y + dy], [x + dx - sx * t.e, y + dy], [x - sx * t.e, y]], 'beton');
       void nx; void ny;
-      poly(P, [[x + sx * 0.4, y], [x + dx + sx * (t.B - t.e - 0.4) * 0.6, y + dy], [x + dx - sx * (t.e + 0.6), y + dy], [x - sx * (t.e + 0.6), y]], 'vu');
+      { const toe = 0.30, hA = Math.max(0, t.B - t.e - toe), hBo = Math.max(0, alaBout(t, g.H1) - t.e - toe);   // semelle : talon côté terre, large en haut, réduit en about
+        poly(P, [[x - sx * (t.e + toe), y], [x + dx - sx * (t.e + toe), y + dy], [x + dx + sx * hBo, y + dy], [x + sx * hA, y]], 'vu'); }
       D.dh(P, x, x + dx, y + dy, y + dy + sy * D.m(10));
     });
     else if (t.type === 'U') [[0, -1], [Lo, 1]].forEach(([y, sy]) => {
@@ -409,6 +418,7 @@
       else { mat = 'fond'; ph = 'semelles'; box(x0, x0 + g.B, y0, y1, 0, g.zR); }
       mat = 'beton'; ph = 'futs'; g.leg.forEach(([x, e]) => box(x0 + x, x0 + x + e, y0, y1, g.zR, g.zT));
       mat = 'hourdis'; ph = 'hourdis'; box(x0, x0 + g.B, y0, y1, g.zT, g.Ht);
+      if (c.par.on && c.hr >= 0.2) { mat = 'beton'; ph = 'gg'; if (y0 < 0.02) box(x0, x0 + g.B, 0, c.par.e, g.Ht, g.Ht + c.hr); if (y1 > Lo - 0.02) box(x0, x0 + g.B, Lo - c.par.e, Lo, g.Ht, g.Ht + c.hr); }
       if (c.gs > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zT - c.gs], [xa + c.gs, g.zT], [xa, g.zT]], y0, y1); prism([[xb, g.zT - c.gs], [xb, g.zT], [xb - c.gs, g.zT]], y0, y1); });
       if (!g.P && c.gi > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zR], [xa + c.gi, g.zR], [xa, g.zR + c.gi]], y0, y1); prism([[xb, g.zR], [xb, g.zR + c.gi], [xb - c.gi, g.zR]], y0, y1); });   // goussets inférieurs (cadres, dalots)
     }));
@@ -437,7 +447,7 @@
     });
     else if (t.type === 'aile') [[0, 0, -1, -1], [g.Wt, 0, 1, -1], [0, Lo, -1, 1], [g.Wt, Lo, 1, 1]].forEach(([x, y, sx, sy]) => {
       /* mur en aile : voile à arase inclinée (H1 contre l'ouvrage → H2 en about), biais de l'angle d'ouverture */
-      const dx = sx * t.La * Math.sin(a), dy = sy * t.La * Math.cos(a), ex = sx * t.e;
+      const dx = sx * t.La * Math.sin(a), dy = sy * t.La * Math.cos(a), ex = -sx * t.e;   // voile dans le prolongement du piédroit (parement extérieur au nu de l'ouvrage)
       const A = [x, y], B = [x + dx, y + dy], B2 = [B[0] + ex, B[1]], A2 = [A[0] + ex, A[1]], hA = g.H1, hB = t.H2;
       const bot = [A, B, B2, A2].map((q) => [q[0], q[1], 0]), top = [[A[0], A[1], hA], [B[0], B[1], hB], [B2[0], B2[1], hB], [A2[0], A2[1], hA]];
       const cen = [0, 1, 2].map((k) => (bot.concat(top)).reduce((m, q) => m + q[k], 0) / 8);
@@ -447,7 +457,8 @@
       /* semelle du mur en aile (largeur B, épaisseur es), centrée sous le voile */
       if (t.B > 0 && t.es > 0) {
         mat = 'fond'; ph = 'semelles';
-        const cB = sx * Math.max(0, (t.B - t.e) / 2), F0 = [[A[0] - cB, A[1]], [B[0] - cB, B[1]], [B2[0] + cB, B2[1]], [A2[0] + cB, A2[1]]];
+        const toe = 0.30, hA = Math.max(0, t.B - t.e - toe), hBo = Math.max(0, alaBout(t, g.H1) - t.e - toe);   // talon côté terre, large en haut, réduit en about
+        const F0 = [[A[0] + sx * hA, A[1]], [B[0] + sx * hBo, B[1]], [B2[0] - sx * toe, B2[1]], [A2[0] - sx * toe, A2[1]]];
         const sb = F0.map((q) => [q[0], q[1], -t.es]), st = F0.map((q) => [q[0], q[1], 0]);
         const cs = [0, 1, 2].map((k) => sb.concat(st).reduce((m, q) => m + q[k], 0) / 8);
         const fs = (P) => { const c0 = [0, 1, 2].map((k) => P.reduce((m, q) => m + q[k], 0) / P.length); face(P, [cs[0] - c0[0], cs[1] - c0[1], cs[2] - c0[2]]); };
