@@ -833,7 +833,7 @@
   function metreHTML() {
     const B = C.bpde(M), dv = B.devise, ouv = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m');
     let h = `<div class="bpde"><div class="bph"><div><b>BORDEREAU DES PRIX — DÉTAIL ESTIMATIF</b><small>${ouv}</small></div>`
-      + `<div class="bpb"><button type="button" class="mini" data-cmd="bpdeXls">Exporter vers Excel</button><button type="button" class="mini" data-cmd="bpdeReset">Prix du modèle</button></div></div>`
+      + `<div class="bpb"><button type="button" class="mini" data-cmd="bpdeXls">Excel : détail des calculs + BPDE</button><button type="button" class="mini" data-cmd="bpdeReset">Prix du modèle</button></div></div>`
       + `<table class="t bp"><thead><tr><th>N° PRIX</th><th class="l">DÉSIGNATION</th><th>UNITÉ</th><th>QTÉ</th><th>PU HT (${esc(dv)})</th><th>MONTANT (${esc(dv)})</th><th>%</th></tr></thead><tbody>`;
     B.rub.forEach((r) => {
       h += `<tr class="lot"><td>${r.n}</td><td class="l">${esc(r.t)}</td><td></td><td></td><td></td><td>${f0(r.mt)}</td><td>${fx(100 * r.pct, 1)}</td></tr>`;
@@ -850,15 +850,25 @@
       + '<p class="hint">Quantités calculées sur l’ouvrage configuré (elles suivent le panneau de contrôle). Prix unitaires du modèle KLE (BPDE PK145, déc. 2025) en grisé : saisissez un prix pour le remplacer, videz la case pour revenir au modèle.</p></div>';
     return h;
   }
-  function bpdeXls() {
-    const B = C.bpde(M), e = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'), n = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
-    let x = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"></head><body><table border="1">'
-      + `<tr><td colspan="6"><b>${e(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — BORDEREAU DES PRIX — DÉTAIL ESTIMATIF</b></td></tr><tr><th>N° PRIX</th><th>DESIGNATION</th><th>UNITE</th><th>QTE</th><th>PU HT</th><th>MONTANT</th></tr>`;
-    B.rub.forEach((r) => { x += `<tr><td><b>${r.n}</b></td><td><b>${e(r.t)}</b></td><td></td><td></td><td></td><td><b>${n(r.mt)}</b></td></tr>`; r.lignes.forEach((l) => { x += `<tr><td>${l.n}</td><td>${e(l.des)}</td><td>${e(l.u)}</td><td>${n(l.q)}</td><td>${n(l.pu)}</td><td>${n(l.mt)}</td></tr>`; }); });
-    x += `<tr><td></td><td><b>TOTAL HT</b></td><td></td><td></td><td></td><td><b>${n(B.ht)}</b></td></tr><tr><td></td><td>Prix HT/m² de tablier</td><td></td><td></td><td></td><td>${n(B.parM2)}</td></tr>`
-      + `<tr><td></td><td>TVA 20%</td><td></td><td></td><td></td><td>${n(B.tva)}</td></tr><tr><td></td><td><b>TOTAL TTC ARRONDI</b></td><td></td><td></td><td></td><td><b>${n(B.ttc)}</b></td></tr></table></body></html>`;
-    download('BPDE-' + slug() + '.xls', '﻿' + x, 'application/vnd.ms-excel');
+  function metreParams() {
+    const i = M.sec.info || {}, T = M.T, u = S.usage === 'rail' ? 'rail' : 'route', P = [];
+    P.push(['Type de tablier', T.nom + (T.titre ? ' — ' + T.titre : '')], ['Travées', M.S.travees.map((x) => fr(x, 2)).join(' + '), 'm'], ['Nombre de travées', M.S.travees.length]);
+    P.push(['Largeur du tablier', M.W, 'm'], ['Longueur du tablier entre abouts', M.Ldeck, 'm'], ['Largeur roulable', M.S.profil.roulable, 'm']);
+    if (T.famille === 'poutres') P.push(['Nombre de poutres par travée', M.sec.nbPoutres], ['Entraxe des poutres', M.sec.entraxe, 'm'], ['Section des poutres préfabriquées (toutes)', M.sec.Aprefa, 'm²'], ['Périmètre coffré des poutres (tous moules)', M.sec.coffPrefa, 'm²/m']);
+    P.push(['Section de béton coulé en place (hourdis / dalle)', M.sec.Abet, 'm²'], ['Développé coffré du tablier', M.sec.coff, 'm²/m']);
+    if (T.ratio) P.push(['Ratio d’aciers passifs (poutres / dalle)', T.ratio[u], 'kg/m³']);
+    if (T.ratioH) P.push(['Ratio d’aciers passifs (hourdis)', T.ratioH[u], 'kg/m³']);
+    if (T.prec && T.prec[u] > 0) P.push(['Ratio de précontrainte', T.prec[u], 'kg/m³']);
+    P.push(['Béton des appuis', S.hyp.betonApp || 'C30/37'], ['Béton du tablier', S.hyp.betonTab || 'C35/45']);
+    if (M.supports.some((x) => x.fo.mode === 'pieux')) P.push(['Diamètre des pieux', S.fond.diam, 'm'], ['Longueur des pieux', S.fond.long, 'm']);
+    M.supports.forEach((x) => P.push(['Appui ' + x.id + ' — hauteur', x.H, 'm']));
+    return P;
   }
+  function bpdeXls() {
+    const B = C.bpde(M), ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m';
+    download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, B, { ouvrage: ouv, date: today(), params: metreParams() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  }
+
 
   /* ───────── Fenêtre principale : onglets (vues graphiques et tableaux), rendu, sélection, navigation ───────── */
   const cv = $('#cv');

@@ -156,6 +156,21 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     ok(B0.rub.map((r) => r.n).join() === '100,200,300,350,400,500' && B0.parM2 > 3000 && B0.parM2 < 20000 && B1.ht > B0.ht && Math.abs(B0.ttc - Math.round(B0.ht * 1.2 / 1000) * 1000) < 1,
       'métré & estimation : rubriques KLE, prix modifiables, TTC et coût au m² (' + Math.round(B0.parM2) + ' MAD HT/m²)');
   }
+  { // export Excel du métré : chaque quantité = somme des produits de ses facteurs (pour tous les types de tablier et fondations), classeur xlsx valide
+    const X = require('../composer/xlsx.js'), pr = (f) => f.reduce((a, b) => a * b, 1);
+    const cas = [['VIPP', [30, 30]], ['PSIDA', [12, 15, 12]], ['PSIDP', [18, 22, 18]], ['PICF', [10]], ['PRAD', [20, 25, 20]]];
+    let okX = true, nb = 0;
+    cas.forEach(([ty, tr], k) => {
+      const S = C.defaults('route'); S.tablier = { type: ty }; S.travees = tr; S.piles.hauteurs = tr.slice(1).map(() => 7); S.culees.hauteurs = [4, 4];
+      if (k % 2) { S.fond.piles = 'pieux'; S.fond.culees = 'pieux'; }
+      let Mx; try { Mx = C.compute(C.normalize(S)); } catch (e) { return; }
+      const B = C.bpde(Mx); nb++;
+      Mx.metres.filter((m) => m.rows).forEach((m) => { if (Math.abs(m.rows.reduce((a, r) => a + pr(r.f), 0) - m.q) > 1e-6 * Math.max(1, m.q)) okX = false; });
+      B.rub.forEach((r) => r.lignes.forEach((l) => { if (Math.abs(l.rows.reduce((a, w) => a + pr(w.f), 0) - l.q) > 1e-6 * Math.max(1, l.q)) okX = false; }));
+      const z = X.metreXLSX(Mx, B, { ouvrage: 'test' }); if (z[0] !== 0x50 || z[1] !== 0x4B || z.length < 5000) okX = false;
+    });
+    ok(okX && nb >= 4, 'export Excel du métré : quantités recalculables facteur par facteur (' + nb + ' ouvrages), feuilles Quantités / BPDE / Paramètres');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));

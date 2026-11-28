@@ -776,7 +776,7 @@
       const per = sec === 'circ' ? Math.PI * D : sec === 'ellip' ? Math.PI * (D + bD) / 2 : sec === 'octo' ? 3.3137 * D : 2 * (D + bD);
       fut = { kind: 'colonnes', D, b: bD, sec, n: nc, s, pos, paires, H: Hf };
       const nomS = sec === 'circ' ? 'colonnes Ø ' + fr(D, 2) : sec === 'carre' ? 'poteaux ' + fr(D, 2) + ' × ' + fr(D, 2) : sec === 'rect' ? 'fûts ' + fr(D, 2) + ' × ' + fr(bD, 2) : sec === 'octo' ? 'fûts octogonaux ' + fr(D, 2) : 'fûts elliptiques ' + fr(D, 2) + ' × ' + fr(bD, 2);
-      parts.push({ des: nc + ' ' + nomS + ' m' + (paires ? ' (par paires)' : ''), V: nc * A * Hf, coff: nc * per * Hf, ratio: 160 });
+      parts.push({ des: nc + ' ' + nomS + ' m' + (paires ? ' (par paires)' : ''), V: nc * A * Hf, coff: nc * per * Hf, ratio: 160, d: [nc, A, Hf], dn: 'Nbre × section × hauteur' });
       lx = D; ly = Lc;
     } else if (t === 'vy') {
       /* appuis non courants du PP73 (1.2.2 § 2) : voile en V (deux bras depuis le pied) ou en Y (fût puis deux bras) */
@@ -798,7 +798,7 @@
       const Hf = Math.max(0.5, H - h1);
       const bb = Math.max(0.6, bf - 2 * fru * Hf);
       fut = { kind: 'marteau', a, b: bf, bb, H: Hf, fruit: fru };
-      parts.push({ des: 'Fût ' + fr(a, 2) + ' × ' + fr(bf, 2) + ' m' + (fru ? ' (pied ' + fr(bb, 2) + ' m)' : ''), V: a * (bf + bb) / 2 * Hf, coff: (2 * a + bf + bb) * Hf, ratio: 120 });
+      parts.push({ des: 'Fût ' + fr(a, 2) + ' × ' + fr(bf, 2) + ' m' + (fru ? ' (pied ' + fr(bb, 2) + ' m)' : ''), V: a * (bf + bb) / 2 * Hf, coff: (2 * a + bf + bb) * Hf, ratio: 120, d: [1, a, (bf + bb) / 2, Hf] });
       lx = a; ly = bf;
     }
     if (ch) {
@@ -809,7 +809,7 @@
         V = ch.b * Aside;
         coff = 2 * Aside + ch.b * (ch.bf + 2 * Math.hypot(lc, ch.h - ch.h2)) + 2 * ch.b * ch.h2;
       } else { V = ch.b * ch.h * ch.L; coff = (2 * ch.h + ch.b) * ch.L + 2 * ch.b * ch.h - (fut.kind === 'colonnes' ? fut.n * fut.D * fut.b * 0.8 : fut.kind === 'vy' ? 2 * fut.e * fut.bw : fut.e * fut.L); }
-      parts.push({ des: (ch.kind === 'tete' ? 'Tête élargie ' : 'Chevêtre ') + fr(ch.b, 2) + ' × ' + fr(ch.h, 2) + ' m', V, coff, ratio: 150 });
+      parts.push({ des: (ch.kind === 'tete' ? 'Tête élargie ' : 'Chevêtre ') + fr(ch.b, 2) + ' × ' + fr(ch.h, 2) + ' m', V, coff, ratio: 150, d: ch.kind === 'marteau' ? null : [1, ch.b, ch.h, ch.L] });
     }
     // chevêtre à redans en sous-face (plans KLE PRO2334 : 1.00 + .50, retraits de 1.50) et rainures de fûts tous les 1,00 m
     const redan = ch && ch.kind === 'chevetre' && dm.rh > 0 ? { h: Math.min(dm.rh, ch.h * 0.6), l: ov('rl', 1.5) } : null;
@@ -844,7 +844,7 @@
     const egg = avecGG ? ov('egg', rail ? 0.40 : 0.30) : 0, hgg = h + seatDrop(S, W);
     const bt = (iso ? 2.6 : 1.6) + (rail ? 0.2 : 0);
     const dab = aboutD(S);
-    if (avecGG) parts.push({ des: 'Mur garde-grève ' + fr(egg, 2) + ' × ' + fr(hgg, 2) + ' m', V: egg * hgg * W, coff: 2 * hgg * W + 2 * egg * hgg, ratio: 120 });
+    if (avecGG) parts.push({ des: 'Mur garde-grève ' + fr(egg, 2) + ' × ' + fr(hgg, 2) + ' m', V: egg * hgg * W, coff: 2 * hgg * W + 2 * egg * hgg, ratio: 120, d: [1, egg, hgg, W] });
     const Ht = H + hgg;
     let lx, ly = W, sommier = null, mur = null, colonnes = null, retours, Bmin = 0, gros = 0, nervure = null;
     if (t === 'enterree') {
@@ -860,31 +860,31 @@
         colonnes = { D, b: bc, n: nc, H: Hc, s: s_, section, pos: posC || Array.from({ length: nc }, (_, i) => -(nc - 1) * s_ / 2 + i * s_) };
         if (S.culees.chev === 'C') Lc = r05((nc - 1) * s_ + D + 0.20);     // chevêtre court : Lc ≥ (n − 1) e + Φ + 0,20 (PP73, exemple 1)
         const A = section === 'circ' ? Math.PI * D * D / 4 : D * bc, per = section === 'circ' ? Math.PI * D : 2 * (D + bc);
-        parts.push({ des: nc + (section === 'carre' ? ' poteaux ' + fr(D, 2) + ' × ' + fr(D, 2) : section === 'rect' ? ' poteaux ' + fr(bc, 2) + ' × ' + fr(D, 2) : ' colonnes Ø ' + fr(D, 2)) + ' m (enterrés)', V: nc * A * Hc, coff: nc * per * Hc, ratio: 160 });
+        parts.push({ des: nc + (section === 'carre' ? ' poteaux ' + fr(D, 2) + ' × ' + fr(D, 2) : section === 'rect' ? ' poteaux ' + fr(bc, 2) + ' × ' + fr(D, 2) : ' colonnes Ø ' + fr(D, 2)) + ' m (enterrés)', V: nc * A * Hc, coff: nc * per * Hc, ratio: 160, d: [nc, A, Hc], dn: 'Nbre × section × hauteur' });
         lx = D; ly = W;
       } else lx = bs;
       sommier = { b: bs, h: hs, L: Lc, court: Lc < W - 1e-6 };
-      parts.push({ des: (Lc < W - 1e-6 ? 'Chevêtre court ' : 'Chevêtre long ') + fr(bs, 2) + ' × ' + fr(hs, 2) + ' × ' + fr(Lc, 2) + ' m', V: bs * hs * Lc, coff: (2 * hs + bs) * Lc + 2 * bs * hs, ratio: 120 });
-      if (!avecGG && avecDT) parts.push({ des: 'Corbeau d’appui de la dalle de transition', V: 0.30 * (hgg - 0.70) * Lc, coff: 2 * (hgg - 0.70) * Lc, ratio: 120 });
+      parts.push({ des: (Lc < W - 1e-6 ? 'Chevêtre court ' : 'Chevêtre long ') + fr(bs, 2) + ' × ' + fr(hs, 2) + ' × ' + fr(Lc, 2) + ' m', V: bs * hs * Lc, coff: (2 * hs + bs) * Lc + 2 * bs * hs, ratio: 120, d: [1, bs, hs, Lc] });
+      if (!avecGG && avecDT) parts.push({ des: 'Corbeau d’appui de la dalle de transition', V: 0.30 * (hgg - 0.70) * Lc, coff: 2 * (hgg - 0.70) * Lc, ratio: 120, d: [1, 0.30, hgg - 0.70, Lc] });
       const mr = ['AR', 'AV', 'suspendus', 'aucun'].includes(S.culees.retours) ? S.culees.retours : 'AR';
       if (mr === 'AR') {          // petits murs en retour ≤ 1,50 m, ép. 0,20 (PP73 modèles 1AR / 2AR, disposition conseillée)
         const Lmr = ov('Lmr', 1.50), em = ov('em', 0.20);
         retours = { mode: 'AR', L: Math.min(Lmr, 1.5), h: hgg + hs, e: em, h2: 0.6 };
-        parts.push({ des: 'Petits murs en retour 2 × ' + fr(retours.L, 2) + ' m, ép. ' + fr(em, 2), V: 2 * retours.L * (hgg + 0.6) / 2 * em, coff: 2 * retours.L * (hgg + 0.6), ratio: 100 });
+        parts.push({ des: 'Petits murs en retour 2 × ' + fr(retours.L, 2) + ' m, ép. ' + fr(em, 2), V: 2 * retours.L * (hgg + 0.6) / 2 * em, coff: 2 * retours.L * (hgg + 0.6), ratio: 100, d: [2, retours.L, (hgg + 0.6) / 2, em] });
       } else if (mr === 'AV') {   // murettes latérales sur les extrémités du chevêtre (PP73 1AV / 2AV)
         const em = ov('em', 0.20);
         retours = { mode: 'AV', L: bs, h: hgg, e: em };
-        parts.push({ des: 'Murettes latérales 2 × ' + fr(bs, 2) + ' m, ép. ' + fr(em, 2), V: 2 * bs * hgg * em, coff: 4 * bs * hgg, ratio: 80 });
+        parts.push({ des: 'Murettes latérales 2 × ' + fr(bs, 2) + ' m, ép. ' + fr(em, 2), V: 2 * bs * hgg * em, coff: 4 * bs * hgg, ratio: 80, d: [2, bs, hgg, em] });
       } else if (mr === 'suspendus') {
         const Lmr = ov('Lmr', clamp(r05(0.55 * (hgg + hs + 4)), 3, 6.5)), hmr = hgg + hs, em = ov('em', rail ? 0.60 : 0.50);
         retours = { mode: 'suspendus', L: Lmr, h: hmr, e: em, h2: ov('h2r', 0.9) };
-        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * (hmr + 0.9) / 2 * em, coff: 2 * Lmr * (hmr + 0.9), ratio: 90 });
+        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * (hmr + 0.9) / 2 * em, coff: 2 * Lmr * (hmr + 0.9), ratio: 90, d: [2, Lmr, (hmr + 0.9) / 2, em] });
       } else retours = { mode: 'aucun', L: 0, h: 0, e: 0 };
       if (colonnes && S.fond.culees !== 'pieux' && S.culees.nervure !== false) {   // nervure sur semelle filante (PP73 1.2.3 § 1.1)
         const bn = r05(colonnes.D + 0.10), hn = Math.max(0.60, r05(0.3 * colonnes.s - 0.60));
         nervure = { b: bn, h: Math.min(hn, Hc - 0.5), L: r10((nc_ => (nc_ - 1) * colonnes.s + colonnes.D + 0.6)(colonnes.n)) };
         colonnes.H = Hc - nervure.h;
-        parts.push({ des: 'Nervure ' + fr(bn, 2) + ' × ' + fr(nervure.h, 2) + ' × ' + fr(nervure.L, 2) + ' m', V: bn * nervure.h * nervure.L, coff: 2 * nervure.h * nervure.L, ratio: 100 });
+        parts.push({ des: 'Nervure ' + fr(bn, 2) + ' × ' + fr(nervure.h, 2) + ' × ' + fr(nervure.L, 2) + ' m', V: bn * nervure.h * nervure.L, coff: 2 * nervure.h * nervure.L, ratio: 100, d: [1, bn, nervure.h, nervure.L] });
       }
       gros = ov('gb', 0);
       if (gros > 0) parts.push({ des: 'Gros béton sous semelle, ép. ' + fr(gros, 2) + ' m', V: 0, coff: 0, ratio: 0 });
@@ -898,15 +898,15 @@
       mur = { e: ef, H: H - hs, L: W };
       const gw = Math.max(0, bs - ef);
       parts.push({ des: 'Sommier (tête du mur de front) ' + fr(bs, 2) + ' × ' + fr(hs, 2) + ' m', V: bs * hs * W + gw * gw / 2 * W, coff: (2 * hs + bs + gw * 1.42) * W + 2 * bs * hs, ratio: 120 });
-      parts.push({ des: 'Mur de front ' + fr(ef, 2) + ' × ' + fr(H - hs, 2) + ' m', V: ef * (H - hs) * W, coff: 2 * (H - hs) * W + 2 * ef * (H - hs), ratio: 90 });
+      parts.push({ des: 'Mur de front ' + fr(ef, 2) + ' × ' + fr(H - hs, 2) + ' m', V: ef * (H - hs) * W, coff: 2 * (H - hs) * W + 2 * ef * (H - hs), ratio: 90, d: [1, ef, H - hs, W] });
       if (S.culees.retours === 'suspendus') {
         const Lmr = ov('Lmr', 3.50), em = ov('em', 0.35), hm = hgg + hs + 0.5;
         retours = { mode: 'suspendus', L: Lmr, h: hm, e: em, h2: 0.9 };
-        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * (hm + 0.9) / 2 * em, coff: 2 * Lmr * (hm + 0.9), ratio: 90 });
+        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * (hm + 0.9) / 2 * em, coff: 2 * Lmr * (hm + 0.9), ratio: 90, d: [2, Lmr, (hm + 0.9) / 2, em] });
       } else {
         const Lmr = ov('Lmr', r05(Math.max(3, 0.55 * Ht + 1.0))), em = ov('em', clamp(r05(0.25 + Ht / 40), 0.30, 0.45));
         retours = { mode: 'U', L: Lmr, h: Ht, e: em };
-        parts.push({ des: 'Murs en retour en U sur semelle 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * 0.7 * Ht * em, coff: 4 * Lmr * 0.7 * Ht, ratio: 90 });
+        parts.push({ des: 'Murs en retour en U sur semelle 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * 0.7 * Ht * em, coff: 4 * Lmr * 0.7 * Ht, ratio: 90, d: [2, Lmr, 0.7 * Ht, em] });
       }
       const gb = ov('gb', 0);
       if (gb > 0) parts.push({ des: 'Gros béton sous semelle, ép. ' + fr(gb, 2) + ' m', V: 0, coff: 0, ratio: 0 });
@@ -918,13 +918,13 @@
     if (avecDT) {
       const Ldt = ov('Ldt', Ht > 9 ? 5.0 : 4.0), Bdt = PT.roulable || W;
       dt = { L: Ldt, e: 0.30, B: Bdt };
-      parts.push({ des: 'Dalle de transition ' + fr(Ldt, 2) + ' m × 0,30', V: Ldt * 0.30 * Bdt, coff: 2 * 0.30 * Ldt + 0.30 * Bdt, ratio: 100 });
-      parts.push({ des: 'Corbeau d’appui de dalle', V: 0.30 * 0.30 * W, coff: 0.6 * W, ratio: 120 });
+      parts.push({ des: 'Dalle de transition ' + fr(Ldt, 2) + ' m × 0,30', V: Ldt * 0.30 * Bdt, coff: 2 * 0.30 * Ldt + 0.30 * Bdt, ratio: 100, d: [1, Ldt, 0.30, Bdt] });
+      parts.push({ des: 'Corbeau d’appui de dalle', V: 0.30 * 0.30 * W, coff: 0.6 * W, ratio: 120, d: [1, 0.30, 0.30, W] });
     }
     const Vrem = W * Ht * Math.max(3, 0.6 * Ht) * (t === 'enterree' ? 0.5 : 1);
     // talon du sommier derrière le garde-grève (appui de la dalle de transition) et nez du garde-grève — plans KLE (PRO2334 C0)
     const tal = t === 'enterree' && sommier ? (dm.tal > 0 ? dm.tal : 0) : 0, nez = egg > 0 && dm.nez > 0 ? dm.nez : 0;
-    return { type: t, H, Ht, hgg, egg, dab, sommier, mur, colonnes, retours, dt, parts, lx, ly, V: sum(parts.map((p) => p.V)), Vrem, cote, Bmin, gros, pat: dm.pat > 0 ? dm.pat : 0, dispo, nervure, tal, nez };
+    return { type: t, H, Ht, hgg, egg, dab, sommier, mur, colonnes, retours, dt, parts, lx, ly, V: sum(parts.map((p) => p.V)), Vrem, remD: [t === 'enterree' ? 0.5 : 1, W, Ht, Math.max(3, 0.6 * Ht)], cote, Bmin, gros, pat: dm.pat > 0 ? dm.pat : 0, dispo, nervure, tal, nez };
   }
 
 
@@ -1055,8 +1055,9 @@
       Ly = Math.max(Ly, ys[m - 1] - ys[0] + D + 0.6); sy = m > 1 ? (ys[m - 1] - ys[0]) / (m - 1) : 0;
     }
     const Vp = n * Math.PI * D * D / 4 * F.long;
+    Lx = r10(Lx); Ly = r10(Ly);
     return {
-      mode, D, n, nr, m, s, sy, ys, Lp: F.long, Lx: r10(Lx), Ly: r10(Ly), e, V: opt.sansMassif ? 0 : Lx * Ly * e,
+      mode, D, n, nr, m, s, sy, ys, Lp: F.long, Lx, Ly, e, V: opt.sansMassif ? 0 : Lx * Ly * e,
       coff: opt.sansMassif ? 0 : 2 * (Lx + Ly) * e, ratio: 100, prop: opt.sansMassif ? 0 : Lx * Ly * 0.10,
       fouilles: opt.sansMassif ? 0 : (Lx + 1) * (Ly + 1) * (e + 0.6), Vp, mlPieux: n * F.long, Npieu: (N + Wm) / n, Q,
     };
@@ -1185,7 +1186,7 @@
         if (fo.Lx > geo.sommier.b + 1e-6) { // sommier élargi pour deux rangées de pieux
           const sp = geo.parts.find((p) => /^(Sommier|Chevêtre)/.test(p.des)), b0 = geo.sommier.b;
           geo.sommier.b = fo.Lx;
-          if (sp) { sp.V *= fo.Lx / b0; sp.des = 'Sommier ' + fr(fo.Lx, 2) + ' × ' + fr(geo.sommier.h, 2) + ' m (2 rangées de pieux)'; }
+          if (sp) { sp.V *= fo.Lx / b0; if (sp.d) sp.d = [sp.d[0], fo.Lx].concat(sp.d.slice(2)); sp.des = 'Sommier ' + fr(fo.Lx, 2) + ' × ' + fr(geo.sommier.h, 2) + ' m (2 rangées de pieux)'; }
           geo.V = sum(geo.parts.map((p) => p.V));
         }
       } else if (!isC && geo.fut && geo.fut.paires && S.piles.massifs !== false && (() => {
@@ -1236,67 +1237,83 @@
 
     // ───────── Métrés ─────────
     const M = [], P = S.prix;
-    const add = (lot, code, des, uu, q, key, coef) => {
+    /* rows : détail du calcul de la quantité — { p: partie, t: désignation, f: facteurs (quantité = produit), o: mode de calcul } */
+    const add = (lot, code, des, uu, q, key, coef, rows) => {
       if (!(q > 1e-9)) return;
       const pu = key ? P[key] * (coef || 1) : 0;
-      M.push({ lot, code, des, u: uu, q, key, pu, mt: q * pu });
+      M.push({ lot, code, des, u: uu, q, key, pu, mt: q * pu, rows: rows || [{ t: des, f: [q] }] });
     };
+    const nbF = (f) => (f.split ? f.split.n : 1), aP = (f) => Math.PI * f.D * f.D / 4;
     // 1. tablier
     const LT = '1. Tablier';
     if (T.famille === 'poutres') {
       const Lp = sum(tr.map((L) => L + 0.8)), Vp = sec.Aprefa * Lp;
       const Vh = sec.Abet * Ldeck;
       const Ve = (sec.nbPoutres - 1) * (sec.entraxe - sec.info.b0) * (sec.info.hb - 0.2) * 0.25 * 2 * n;
-      add(LT, '1.1', 'Béton des poutres préfabriquées (' + sec.nbPoutres + ' × ' + n + ' poutres)', 'm³', Vp, 'betonPref');
-      add(LT, '1.2', 'Béton d’hourdis et entretoises d’about', 'm³', Vh + Ve, 'betonTab');
-      add(LT, '1.3', 'Coffrage des poutres (moules)', 'm²', sec.coffPrefa * Lp, 'coffSoigne');
-      add(LT, '1.4', 'Coffrage d’hourdis, entretoises et abouts', 'm²', sec.coff * Ldeck + 2 * Ve / 0.25, 'coffOrd');
-      add(LT, '1.5', 'Aciers passifs', 'kg', Vp * T.ratio[u] + (Vh + Ve) * T.ratioH[u], 'acierHA');
-      add(LT, '1.6', 'Précontrainte', 'kg', Vp * T.prec[u], 'prec');
+      const nP = sec.nbPoutres, fE = [nP - 1, sec.entraxe - sec.info.b0, sec.info.hb - 0.2, 0.25, 2, n];
+      const oE = '(Nbre poutres − 1) × (entraxe − b0) × (hauteur − 0,20) × ép. 0,25 × 2 abouts × Nbre travées';
+      const rT = (k, t) => tr.map((L, i) => ({ p: 'Travée ' + (i + 1), t, f: [k, L + 0.8], o: t.split(' : ')[1] || '' }));
+      add(LT, '1.1', 'Béton des poutres préfabriquées (' + nP + ' × ' + n + ' poutres)', 'm³', Vp, 'betonPref', 0,
+        rT(sec.Aprefa, 'Poutres préfabriquées : section des ' + nP + ' poutres (m²) × longueur (L + 0,80)'));
+      add(LT, '1.2', 'Béton d’hourdis et entretoises d’about', 'm³', Vh + Ve, 'betonTab', 0, [{ p: 'Tablier', t: 'Hourdis et superstructure béton', f: [sec.Abet, Ldeck], o: 'section (m²) × longueur du tablier' }]
+        .concat(Ve > 0 ? [{ p: 'Abouts', t: 'Entretoises d’about', f: fE, o: oE }] : []));
+      add(LT, '1.3', 'Coffrage des poutres (moules)', 'm²', sec.coffPrefa * Lp, 'coffSoigne', 0, rT(sec.coffPrefa, 'Moules : périmètre coffré des ' + nP + ' poutres (m²/m) × longueur (L + 0,80)'));
+      add(LT, '1.4', 'Coffrage d’hourdis, entretoises et abouts', 'm²', sec.coff * Ldeck + 2 * Ve / 0.25, 'coffOrd', 0, [{ p: 'Tablier', t: 'Hourdis, rives et prédalles', f: [sec.coff, Ldeck], o: 'développé coffré (m²/m) × longueur du tablier' }]
+        .concat(Ve > 0 ? [{ p: 'Abouts', t: 'Entretoises d’about, 2 faces', f: [2].concat(fE.filter((x, i) => i !== 3)), o: '2 faces × (Nbre − 1) × (entraxe − b0) × (h − 0,20) × 2 × Nbre travées' }] : []));
+      add(LT, '1.5', 'Aciers passifs', 'kg', Vp * T.ratio[u] + (Vh + Ve) * T.ratioH[u], 'acierHA', 0, [{ p: 'Poutres', t: 'Béton des poutres × ratio', f: [Vp, T.ratio[u]], o: 'm³ × kg/m³' }, { p: 'Hourdis', t: 'Béton d’hourdis et entretoises × ratio', f: [Vh + Ve, T.ratioH[u]], o: 'm³ × kg/m³' }]);
+      add(LT, '1.6', 'Précontrainte', 'kg', Vp * T.prec[u], 'prec', 0, [{ p: 'Poutres', t: 'Béton des poutres × ratio de précontrainte', f: [Vp, T.prec[u]], o: 'm³ × kg/m³' }]);
     } else {
       const V = sec.Abet * Ldeck;
-      add(LT, '1.1', 'Béton de ' + (T.famille === 'mixte' ? 'hourdis' : 'dalle'), 'm³', V, 'betonTab');
-      add(LT, '1.2', 'Coffrage ' + (T.famille === 'prp' ? '(intrados en coffrage perdu, rives)' : 'd’intrados et de rives'), 'm²', sec.coff * Ldeck + 2 * sec.Abet, T.famille === 'prp' ? 'coffOrd' : 'coffSoigne');
-      add(LT, '1.3', 'Aciers passifs', 'kg', V * T.ratio[u], 'acierHA');
-      if (T.prec[u] > 0) add(LT, '1.4', 'Précontrainte longitudinale', 'kg', V * T.prec[u], 'prec');
-      if (sec.kgProf > 0) add(LT, '1.5', 'Poutrelles ' + sec.info.profil + ' (' + sec.info.nbProfils + ' u, e = ' + fr(sec.info.espacement, 2) + ' m)', 'kg', sec.kgProf * (Ltot + 2 * 0.4), 'profiles');
-      if (sec.kgCharp > 0) add(LT, '1.5', 'Charpente métallique (' + sec.info.kgm2 + ' kg/m², ratio statistique)', 'kg', sec.kgCharp * (Ltot + 2 * 0.4), 'charpente');
+      const nD = T.famille === 'mixte' ? 'Hourdis' : 'Dalle';
+      add(LT, '1.1', 'Béton de ' + (T.famille === 'mixte' ? 'hourdis' : 'dalle'), 'm³', V, 'betonTab', 0, [{ p: 'Tablier', t: nD + ' : section transversale × longueur', f: [sec.Abet, Ldeck], o: 'section (m²) × longueur du tablier' }]);
+      add(LT, '1.2', 'Coffrage ' + (T.famille === 'prp' ? '(intrados en coffrage perdu, rives)' : 'd’intrados et de rives'), 'm²', sec.coff * Ldeck + 2 * sec.Abet, T.famille === 'prp' ? 'coffOrd' : 'coffSoigne', 0,
+        [{ p: 'Tablier', t: 'Intrados et rives', f: [sec.coff, Ldeck], o: 'développé coffré (m²/m) × longueur' }, { p: 'Abouts', t: 'Faces d’about', f: [2, sec.Abet], o: '2 × section' }]);
+      add(LT, '1.3', 'Aciers passifs', 'kg', V * T.ratio[u], 'acierHA', 0, [{ p: 'Tablier', t: 'Béton × ratio', f: [V, T.ratio[u]], o: 'm³ × kg/m³' }]);
+      if (T.prec[u] > 0) add(LT, '1.4', 'Précontrainte longitudinale', 'kg', V * T.prec[u], 'prec', 0, [{ p: 'Tablier', t: 'Béton × ratio de précontrainte', f: [V, T.prec[u]], o: 'm³ × kg/m³' }]);
+      if (sec.kgProf > 0) add(LT, '1.5', 'Poutrelles ' + sec.info.profil + ' (' + sec.info.nbProfils + ' u, e = ' + fr(sec.info.espacement, 2) + ' m)', 'kg', sec.kgProf * (Ltot + 2 * 0.4), 'profiles', 0, [{ p: 'Tablier', t: 'Poutrelles ' + sec.info.profil, f: [sec.kgProf, Ltot + 0.8], o: 'kg/m × (longueur + 0,80)' }]);
+      if (sec.kgCharp > 0) add(LT, '1.5', 'Charpente métallique (' + sec.info.kgm2 + ' kg/m², ratio statistique)', 'kg', sec.kgCharp * (Ltot + 2 * 0.4), 'charpente', 0, [{ p: 'Tablier', t: 'Charpente', f: [sec.kgCharp, Ltot + 0.8], o: 'kg/m × (longueur + 0,80)' }]);
     }
     // 2. piles, 3. culées
-    const lotPart = (lot, code, sp, parts) => {
-      const V = sum(parts.map((p) => p.V)), C = sum(parts.map((p) => p.coff)), A = sum(parts.map((p) => p.V * p.ratio));
-      add(lot, code + '.1', 'Béton ' + sp, 'm³', V, 'betonApp');
-      add(lot, code + '.2', 'Coffrage ' + sp, 'm²', C, 'coffSoigne');
-      add(lot, code + '.3', 'Aciers ' + sp, 'kg', A, 'acierHA');
+    const lotPart = (lot, code, sp, sups) => {
+      const pp = [].concat.apply([], sups.map((s) => s.geo.parts.filter((p) => p.V > 1e-9 || p.coff > 1e-9).map((p) => ({ s: s.id, p }))));
+      const V = sum(pp.map((x) => x.p.V)), C = sum(pp.map((x) => x.p.coff)), A = sum(pp.map((x) => x.p.V * x.p.ratio));
+      add(lot, code + '.1', 'Béton ' + sp, 'm³', V, 'betonApp', 0, pp.filter((x) => x.p.V > 1e-9).map((x) => ({ p: x.s, t: x.p.des, f: x.p.d || [x.p.V], o: x.p.d ? x.p.dn || 'Nbre × longueur × largeur × hauteur' : 'volume de la pièce (forme non prismatique)' })));
+      add(lot, code + '.2', 'Coffrage ' + sp, 'm²', C, 'coffSoigne', 0, pp.filter((x) => x.p.coff > 1e-9).map((x) => ({ p: x.s, t: x.p.des, f: [x.p.coff], o: 'développé des faces coffrées' })));
+      add(lot, code + '.3', 'Aciers ' + sp, 'kg', A, 'acierHA', 0, pp.filter((x) => x.p.V > 1e-9).map((x) => ({ p: x.s, t: x.p.des, f: [x.p.V, x.p.ratio], o: 'm³ × ratio kg/m³' })));
     };
     const piles = supports.filter((s) => s.kind === 'pile'), culees = supports.filter((s) => s.kind === 'culee');
-    if (piles.length) lotPart('2. Piles', '2', 'des piles (' + piles.length + ')', [].concat.apply([], piles.map((p) => p.geo.parts)));
-    lotPart('3. Culées', '3', 'des culées', [].concat.apply([], culees.map((c) => c.geo.parts)));
-    if (!rail) add('3. Culées', '3.4', 'Remblai technique contigu', 'm³', sum(culees.map((c) => c.geo.Vrem)), 'remblaiT');
+    if (piles.length) lotPart('2. Piles', '2', 'des piles (' + piles.length + ')', piles);
+    lotPart('3. Culées', '3', 'des culées', culees);
+    if (!rail) add('3. Culées', '3.4', 'Remblai technique contigu', 'm³', sum(culees.map((c) => c.geo.Vrem)), 'remblaiT', 0,
+      culees.map((c) => ({ p: c.id, t: 'Remblai technique derrière la culée', f: c.geo.remD, o: 'coef. (0,5 culée enterrée) × largeur × hauteur × longueur max(3 ; 0,6 H)' })));
     // 4. fondations
     const FO = '4. Fondations', fos = supports.map((s) => s.fo);
-    add(FO, '4.1', 'Fouilles', 'm³', sum(fos.map((f) => f.fouilles)), 'fouilles');
-    add(FO, '4.2', 'Béton de propreté', 'm³', sum(fos.map((f) => f.prop)), 'betonProp');
-    add(FO, '4.3', 'Béton de semelles et massifs', 'm³', sum(fos.map((f) => f.V)), 'betonFond');
-    add(FO, '4.4', 'Coffrage de semelles et massifs', 'm²', sum(fos.map((f) => f.coff)), 'coffOrd');
-    add(FO, '4.5', 'Aciers de semelles et massifs', 'kg', sum(fos.map((f) => f.V * f.ratio)), 'acierHA');
+    const sF = supports.filter((s) => s.fo.V > 1e-9), dBL = (f) => (f.mode === 'pieux' ? [f.Lx, f.Ly] : [f.B, f.L]);
+    const nSem = (s) => (s.fo.mode === 'pieux' ? 'Massif sur pieux ' : 'Semelle ') + dBL(s.fo).map((v) => fr(v, 2)).join(' × ') + ' × ' + fr(s.fo.e, 2) + ' m' + (s.fo.split ? ' (' + s.fo.split.n + ' massifs)' : '');
+    add(FO, '4.1', 'Fouilles', 'm³', sum(fos.map((f) => f.fouilles)), 'fouilles', 0, sF.map((s) => { const [a, b] = dBL(s.fo); return { p: s.id, t: 'Fouille de ' + nSem(s).toLowerCase(), f: [nbF(s.fo), a + 1, b + 1, s.fo.e + 0.6], o: 'Nbre × (B + 1,00) × (L + 1,00) × (e + 0,60)' }; }));
+    add(FO, '4.2', 'Béton de propreté', 'm³', sum(fos.map((f) => f.prop)), 'betonProp', 0, sF.map((s) => ({ p: s.id, t: 'Propreté sous ' + nSem(s).toLowerCase(), f: [nbF(s.fo)].concat(dBL(s.fo), [0.10]), o: 'Nbre × B × L × ép. 0,10' })));
+    add(FO, '4.3', 'Béton de semelles et massifs', 'm³', sum(fos.map((f) => f.V)), 'betonFond', 0, sF.map((s) => ({ p: s.id, t: nSem(s), f: [nbF(s.fo)].concat(dBL(s.fo), [s.fo.e]), o: 'Nbre × B × L × e' })));
+    add(FO, '4.4', 'Coffrage de semelles et massifs', 'm²', sum(fos.map((f) => f.coff)), 'coffOrd', 0, sF.map((s) => ({ p: s.id, t: nSem(s), f: [nbF(s.fo), 2 * sum(dBL(s.fo)), s.fo.e], o: 'Nbre × périmètre 2 (B + L) × e' })));
+    add(FO, '4.5', 'Aciers de semelles et massifs', 'kg', sum(fos.map((f) => f.V * f.ratio)), 'acierHA', 0, sF.map((s) => ({ p: s.id, t: nSem(s), f: [s.fo.V, s.fo.ratio], o: 'm³ × ratio kg/m³' })));
     const pFo = fos.filter((f) => f.mode === 'pieux');
     if (pFo.length) {
       const D = S.fond.diam, ml = sum(pFo.map((f) => f.mlPieux));
-      add(FO, '4.6', 'Pieux forés Ø ' + fr(D, 2) + ' m (' + sum(pFo.map((f) => f.n)) + ' u × ' + frn(S.fond.long) + ' m)', 'ml', ml, 'pieu', (D / 1.0) ** 1.4);
-      add(FO, '4.7', 'Aciers de pieux (80 kg/m³)', 'kg', sum(pFo.map((f) => f.Vp)) * 80, 'acierHA');
+      const sP = supports.filter((s) => s.fo.mode === 'pieux');
+      add(FO, '4.6', 'Pieux forés Ø ' + fr(D, 2) + ' m (' + sum(pFo.map((f) => f.n)) + ' u × ' + frn(S.fond.long) + ' m)', 'ml', ml, 'pieu', (D / 1.0) ** 1.4, sP.map((s) => ({ p: s.id, t: s.fo.n + ' pieux Ø ' + fr(s.fo.D, 2) + ' m', f: [s.fo.n, s.fo.Lp], o: 'Nbre × longueur' })));
+      add(FO, '4.7', 'Aciers de pieux (80 kg/m³)', 'kg', sum(pFo.map((f) => f.Vp)) * 80, 'acierHA', 0, sP.map((s) => ({ p: s.id, t: s.fo.n + ' pieux Ø ' + fr(s.fo.D, 2) + ' m', f: [s.fo.n, aP(s.fo), s.fo.Lp, 80], o: 'Nbre × π D²/4 × longueur × 80 kg/m³' })));
     }
     // 5. équipements
     const EQ = '5. Équipements';
     const nApp = sum(lines.map((l) => l.nb)), dm3 = sum(lines.map((l) => l.nb * l.app.dm3));
-    add(EQ, '5.1', 'Appareils d’appui en élastomère fretté (' + nApp + ' u)', 'dm³', dm3, 'elasto');
-    joints.forEach((jj, i) => add(EQ, '5.2.' + (i + 1), (rail ? jj.des : jj.des + ' — souffle ' + jj.W + ' mm') + ' (' + jj.lab + ')', 'ml', W, 'joint', jj.pu));
-    if (S.equip.etancheite) add(EQ, '5.3', 'Étanchéité', 'm²', W * Ldeck, 'etanch');
-    if (!rail && S.equip.revetement > 0) add(EQ, '5.4', 'Enrobés ép. ' + fr((S.equip.revetement * 100), 0) + ' cm', 'm²', PT.roulable * Ldeck, 'enrobe');
-    if (!rail && S.equip.retenue !== 'GC') add(EQ, '5.5', S.equip.retenue === 'BN4' ? 'Barrières BN4' : 'Glissières en béton adhérent (GBA)', 'ml', 2 * Ldeck, 'retenue', S.equip.retenue === 'GBA' ? 1.2 : 1);
-    if (rail || S.equip.retenue === 'GC') add(EQ, '5.5', 'Garde-corps', 'ml', 2 * Ldeck, 'gardeCorps');
-    if (S.equip.corniches) add(EQ, '5.6', 'Corniches', 'ml', 2 * Ldeck, 'corniche');
-    if (!rail && S.equip.gargouilles) add(EQ, '5.7', 'Gargouilles', 'u', 2 * Math.ceil(Ldeck / 12), 'gargouille');
+    const r2 = (t) => [{ p: 'Tablier', t, f: [2, Ldeck], o: '2 rives × longueur du tablier' }];
+    add(EQ, '5.1', 'Appareils d’appui en élastomère fretté (' + nApp + ' u)', 'dm³', dm3, 'elasto', 0, lines.map((l) => ({ p: (l.j === 0 || l.j === n ? 'C' : 'P') + l.j + (l.side === 'C' ? '' : ' ' + l.side), t: 'Appareils ' + (l.app.des || ''), f: [l.nb, l.app.dm3], o: 'Nbre × volume unitaire (dm³)' })));
+    joints.forEach((jj, i) => add(EQ, '5.2.' + (i + 1), (rail ? jj.des : jj.des + ' — souffle ' + jj.W + ' mm') + ' (' + jj.lab + ')', 'ml', W, 'joint', jj.pu, [{ p: jj.lab, t: 'Joint sur la largeur du tablier', f: [W], o: 'largeur du tablier' }]));
+    if (S.equip.etancheite) add(EQ, '5.3', 'Étanchéité', 'm²', W * Ldeck, 'etanch', 0, [{ p: 'Tablier', t: 'Surface du tablier', f: [W, Ldeck], o: 'largeur × longueur' }]);
+    if (!rail && S.equip.revetement > 0) add(EQ, '5.4', 'Enrobés ép. ' + fr((S.equip.revetement * 100), 0) + ' cm', 'm²', PT.roulable * Ldeck, 'enrobe', 0, [{ p: 'Tablier', t: 'Chaussée', f: [PT.roulable, Ldeck], o: 'largeur roulable × longueur' }]);
+    if (!rail && S.equip.retenue !== 'GC') add(EQ, '5.5', S.equip.retenue === 'BN4' ? 'Barrières BN4' : 'Glissières en béton adhérent (GBA)', 'ml', 2 * Ldeck, 'retenue', S.equip.retenue === 'GBA' ? 1.2 : 1, r2('Dispositif de retenue'));
+    if (rail || S.equip.retenue === 'GC') add(EQ, '5.5', 'Garde-corps', 'ml', 2 * Ldeck, 'gardeCorps', 0, r2('Garde-corps'));
+    if (S.equip.corniches) add(EQ, '5.6', 'Corniches', 'ml', 2 * Ldeck, 'corniche', 0, r2('Corniches'));
+    if (!rail && S.equip.gargouilles) add(EQ, '5.7', 'Gargouilles', 'u', 2 * Math.ceil(Ldeck / 12), 'gargouille', 0, [{ p: 'Tablier', t: 'Une gargouille tous les 12 m par rive', f: [2, Math.ceil(Ldeck / 12)], o: '2 rives × arrondi sup. (longueur / 12)' }]);
     if (rail) {
       add(EQ, '5.8', 'Ballast (ép. 0,60 m)', 'm³', Math.max(0, W - 2.4) * 0.60 * Ldeck, 'ballast');
       add(EQ, '5.9', 'Caniveaux à câbles', 'ml', 2 * Ldeck, 'caniveau');
@@ -1342,49 +1359,67 @@
     501: 750, 502: 5000, 503: 4000, 504: 120, 505: 150, 506: 150, 507: 120, 508: 800, 509: 1000, 510: 1800, 511: 600, 512: 150 };
   function bpde(M) {
     const S = M.S, ov = S.bpde || {}, mt = M.metres, rail = S.usage === 'rail';
-    const q = (re, lot, u) => sum(mt.filter((m) => (!lot || m.lot.startsWith(lot)) && (!u || m.u === u) && re.test(m.des)).map((m) => m.q));
-    const R = [], add = (n, des, u, qte) => { if (!(qte > 0)) return; const pu = ov[n] > 0 ? ov[n] : BPDE_PU[n]; R.push({ n, des, u, q: qte, pu, def: BPDE_PU[n], mt: qte * pu }); };
-    const sups = M.supports, fos = sups.map((s) => s.fo), Ld = M.Ldeck, W = M.W;
-    const vFouille = q(/^Fouilles/, '4.', 'm³'), vSem = q(/^Béton de semelles/, '4.', 'm³'), vProp = q(/propreté/, '4.', 'm³');
-    const gros = sum(sups.map((s) => (s.geo.gros > 0 && s.fo.mode !== 'pieux' ? (s.fo.B + 1.0) * (s.fo.L + 1.0) * s.geo.gros : 0)));
-    const bApp = q(/^Béton des (piles|culées)/, '', 'm³') + vSem, cOrd = q(/^Coffrage de semelles/, '4.', 'm²'), cSoi = q(/^Coffrage des (piles|culées)/, '', 'm²');
-    const aApp = q(/^Aciers (des piles|des culées|de semelles)/, '', 'kg');
+    /* chaque prix porte le détail de sa quantité (rows : facteurs dont le produit donne la quantité partielle) — repris dans l'export Excel */
+    const pr = (f) => f.reduce((a, b) => a * b, 1);
+    const rq = (re, lot, u) => [].concat.apply([], mt.filter((m) => (!lot || m.lot.startsWith(lot)) && (!u || m.u === u) && re.test(m.des)).map((m) => (m.rows || [{ t: m.des, f: [m.q] }]).map((r) => Object.assign({ src: m.code }, r))));
+    const sq = (rows) => sum(rows.map((r) => pr(r.f)));
+    const R = [], add = (n, des, u, rows) => {
+      rows = (Array.isArray(rows) ? rows : [{ t: des, f: [rows] }]).filter((r) => r.f.every((x) => isFinite(x)) && Math.abs(pr(r.f)) > 1e-9);
+      const qte = sq(rows); if (!(qte > 1e-9)) return;
+      const pu = ov[n] > 0 ? ov[n] : BPDE_PU[n]; R.push({ n, des, u, q: qte, pu, def: BPDE_PU[n], mt: qte * pu, rows });
+    };
+    const sups = M.supports, Ld = M.Ldeck, W = M.W, nbF = (f) => (f.split ? f.split.n : 1);
+    const rF = rq(/^Fouilles/, '4.', 'm³'), rSem = rq(/^Béton de semelles/, '4.', 'm³'), rProp = rq(/propreté/, '4.', 'm³');
+    const rGros = sups.filter((s) => s.geo.gros > 0 && s.fo.mode !== 'pieux').map((s) => ({ p: s.id, t: 'Gros béton sous semelle, ép. ' + fr(s.geo.gros, 2) + ' m', f: [nbF(s.fo), s.fo.B + 1.0, s.fo.L + 1.0, s.geo.gros], o: 'Nbre × (B + 1,00) × (L + 1,00) × épaisseur' }));
+    const neg = (rows, t) => rows.map((r) => Object.assign({}, r, { t: 'À déduire : ' + (t || r.t), f: [-1].concat(r.f), o: '− ' + (r.o || '') }));
+    const rOrd = rq(/^Coffrage de semelles/, '4.', 'm²'), rCul = rq(/^Coffrage des culées/, '', 'm²');
     // 100
-    const R1 = []; R1.push(['TRAVAUX GENERAUX', 100]);
-    add(101, 'Installation et repli du chantier', 'F', 1); add(102, 'Signalisation temporaire et définitive', 'F', 1);
+    add(101, 'Installation et repli du chantier', 'F', [{ t: 'Forfait', f: [1] }]); add(102, 'Signalisation temporaire et définitive', 'F', [{ t: 'Forfait', f: [1] }]);
     // 200
-    add(201, 'Déblai des fouilles yc blindage', 'm³', vFouille); add(202, 'Remblai des fouilles', 'm³', Math.max(0, vFouille - vSem - vProp - gros));
-    add(203, 'Remblai contigu', 'm³', q(/Remblai technique/, '', 'm³'));
+    add(201, 'Déblai des fouilles yc blindage', 'm³', rF);
+    if (sq(rF) - sq(rSem) - sq(rProp) - sq(rGros) > 0) add(202, 'Remblai des fouilles', 'm³', rF.map((r) => Object.assign({}, r, { t: 'Déblai : ' + r.t })).concat(neg(rSem), neg(rProp), neg(rGros)));
+    add(203, 'Remblai contigu', 'm³', rq(/Remblai technique/, '', 'm³'));
     // 300
-    add(301, 'Béton de propreté', 'm³', vProp); add(302, 'Gros béton', 'm³', gros); add(303, 'Béton ' + (S.hyp.betonApp || 'C30/37'), 'm³', bApp);
-    add(304, 'Coffrage ordinaire', 'm²', cOrd); add(305, 'Coffrage soigné', 'm²', cSoi); add(306, 'Aciers HA', 'Kg', aApp);
-    add(307, 'Badigeonnage', 'm²', cOrd + 0.35 * q(/^Coffrage des culées/, '', 'm²'));
+    add(301, 'Béton de propreté', 'm³', rProp); add(302, 'Gros béton', 'm³', rGros);
+    add(303, 'Béton ' + (S.hyp.betonApp || 'C30/37'), 'm³', rq(/^Béton des (piles|culées)/, '', 'm³').concat(rSem));
+    add(304, 'Coffrage ordinaire', 'm²', rOrd); add(305, 'Coffrage soigné', 'm²', rq(/^Coffrage des (piles|culées)/, '', 'm²'));
+    add(306, 'Aciers HA', 'Kg', rq(/^Aciers (des piles|des culées|de semelles)/, '', 'kg'));
+    add(307, 'Badigeonnage', 'm²', rOrd.map((r) => Object.assign({}, r, { t: 'Parements enterrés : ' + r.t }))
+      .concat(rCul.map((r) => Object.assign({}, r, { t: 'Parements enterrés des culées (35 %) : ' + r.t, f: [0.35].concat(r.f), o: '0,35 × ' + (r.o || '') }))));
     // 350 fondations profondes
-    const pz = fos.filter((f) => f.mode === 'pieux');
-    if (pz.length) {
-      const ml = sum(pz.map((f) => f.mlPieux)), nb = sum(pz.map((f) => f.n));
-      add(351, 'Forage et bétonnage des pieux Ø' + fr(S.fond.diam, 2) + ' m', 'm', ml); add(352, 'Béton des pieux', 'm³', sum(pz.map((f) => f.Vp)));
-      add(353, 'Aciers des pieux', 'Kg', q(/^Aciers de pieux/, '4.', 'kg')); add(354, 'Recépage des pieux', 'U', nb); add(355, 'Auscultation sonique des pieux', 'm', 3 * ml);
+    const sP = sups.filter((s) => s.fo.mode === 'pieux');
+    if (sP.length) {
+      const rML = rq(/^Pieux forés/, '4.', 'ml');
+      add(351, 'Forage et bétonnage des pieux Ø' + fr(S.fond.diam, 2) + ' m', 'm', rML);
+      add(352, 'Béton des pieux', 'm³', sP.map((s) => ({ p: s.id, t: s.fo.n + ' pieux Ø ' + fr(s.fo.D, 2) + ' m', f: [s.fo.n, Math.PI * s.fo.D * s.fo.D / 4, s.fo.Lp], o: 'Nbre × π D²/4 × longueur' })));
+      add(353, 'Aciers des pieux', 'Kg', rq(/^Aciers de pieux/, '4.', 'kg'));
+      add(354, 'Recépage des pieux', 'U', sP.map((s) => ({ p: s.id, t: 'Pieux', f: [s.fo.n], o: 'Nbre' })));
+      add(355, 'Auscultation sonique des pieux', 'm', rML.map((r) => Object.assign({}, r, { t: '3 tubes par pieu : ' + r.t, f: [3].concat(r.f), o: '3 tubes × ' + (r.o || '') })));
     }
     // 400 tablier
-    add(401, 'Béton ' + (S.hyp.betonTab || 'C35/45'), 'm³', q(/^Béton/, '1.', 'm³'));
-    add(402, 'Coffrage soigné', 'm²', q(/^Coffrage/, '1.', 'm²')); add(403, 'Aciers HA', 'Kg', q(/^Aciers/, '1.', 'kg'));
-    add(404, 'Précontrainte', 'Kg', q(/^Précontrainte/, '1.', 'kg')); add(405, 'Charpente métallique / poutrelles', 'Kg', q(/(Charpente|Poutrelles|profilés)/i, '1.', 'kg'));
+    add(401, 'Béton ' + (S.hyp.betonTab || 'C35/45'), 'm³', rq(/^Béton/, '1.', 'm³'));
+    add(402, 'Coffrage soigné', 'm²', rq(/^Coffrage/, '1.', 'm²')); add(403, 'Aciers HA', 'Kg', rq(/^Aciers/, '1.', 'kg'));
+    add(404, 'Précontrainte', 'Kg', rq(/^Précontrainte/, '1.', 'kg')); add(405, 'Charpente métallique / poutrelles', 'Kg', rq(/(Charpente|Poutrelles|profilés)/i, '1.', 'kg'));
     if (M.T.famille === 'poutres') {
-      const nP = M.sec.bear.length * Math.max(1, M.cont ? 1 : M.S.travees.length) * (M.cont ? M.S.travees.length : 1);
-      add(406, 'Atelier de préfabrication des poutres', 'F', 1); add(407, 'Mise en place des poutres préfabriquées', 'U', nP);
-      const i = M.sec.info || {}; add(408, 'Préfabrication et mise en place des prédalles', 'm²', Math.max(0, W - (i.btab || 0) * M.sec.bear.length) * Ld);
+      const nb = M.sec.bear.length, nt = M.S.travees.length;
+      add(406, 'Atelier de préfabrication des poutres', 'F', [{ t: 'Forfait', f: [1] }]);
+      add(407, 'Mise en place des poutres préfabriquées', 'U', [{ p: 'Tablier', t: nb + ' poutres par travée × ' + nt + ' travées', f: [nb, nt], o: 'Nbre de poutres × Nbre de travées' }]);
+      const i = M.sec.info || {};
+      add(408, 'Préfabrication et mise en place des prédalles', 'm²', [{ p: 'Tablier', t: 'Largeur hors tables de poutres × longueur', f: [Math.max(0, W - (i.btab || 0) * nb), Ld], o: '(largeur − Nbre × largeur de table) × longueur' }]);
     }
     // 500 équipements
-    add(501, 'Appareils d’appui en élastomère fretté (yc bossage)', 'dm³', q(/^Appareils d/, '5.', 'dm³'));
-    M.joints.forEach((jj) => add(502, 'Joints de chaussée souffle ' + jj.W + ' (' + jj.lab + ')', 'm', W));
-    if (!rail) add(503, 'Joints de trottoir', 'm', M.joints.length * ((S.profil.trottoirG || 0) + (S.profil.trottoirD || 0)));
-    add(504, 'Etanchéité sur ouvrage', 'm²', q(/^Étanchéité/, '5.', 'm²')); add(505, 'Revêtement sur ouvrage', 'm²', q(/^Enrobés/, '5.', 'm²'));
-    if (!rail) { add(506, 'Corps de trottoir', 'm²', Ld * ((S.profil.trottoirG || 0) + (S.profil.trottoirD || 0))); add(507, 'Bordures de trottoir', 'm', 2 * Ld); }
-    add(508, 'Corniches préfabriquées yc contre corniche', 'm', q(/^Corniches/, '5.', 'ml'));
-    add(509, 'Garde-corps S7', 'm', rail || S.equip.retenue !== 'GC' ? 2 * Ld : q(/^Garde-corps/, '5.', 'ml'));
-    add(510, S.equip.retenue === 'GBA' ? 'Glissières en béton adhérent (GBA)' : 'Barrières BN4', 'm', !rail && S.equip.retenue !== 'GC' ? 2 * Ld : 0);
-    add(511, 'Gargouilles', 'U', q(/^Gargouilles/, '5.', 'u')); add(512, 'Drainage derrière les culées tout compris', 'm²', sum(sups.filter((s) => s.kind === 'culee').map((s) => W * Math.max(1, s.H))));
+    add(501, 'Appareils d’appui en élastomère fretté (yc bossage)', 'dm³', rq(/^Appareils d/, '5.', 'dm³'));
+    M.joints.forEach((jj) => add(502, 'Joints de chaussée souffle ' + jj.W + ' (' + jj.lab + ')', 'm', [{ p: jj.lab, t: 'Largeur du tablier', f: [W], o: 'largeur' }]));
+    const tG = S.profil.trottoirG || 0, tD = S.profil.trottoirD || 0;
+    if (!rail) add(503, 'Joints de trottoir', 'm', [{ p: 'Tablier', t: M.joints.length + ' joints × largeur des trottoirs', f: [M.joints.length, tG + tD], o: 'Nbre de joints × (trottoir G + trottoir D)' }]);
+    add(504, 'Etanchéité sur ouvrage', 'm²', rq(/^Étanchéité/, '5.', 'm²')); add(505, 'Revêtement sur ouvrage', 'm²', rq(/^Enrobés/, '5.', 'm²'));
+    const r2 = (t) => [{ p: 'Tablier', t, f: [2, Ld], o: '2 rives × longueur du tablier' }];
+    if (!rail) { add(506, 'Corps de trottoir', 'm²', [{ p: 'Tablier', t: 'Trottoirs G + D × longueur', f: [tG + tD, Ld], o: '(trottoir G + trottoir D) × longueur' }]); add(507, 'Bordures de trottoir', 'm', r2('Bordures')); }
+    add(508, 'Corniches préfabriquées yc contre corniche', 'm', rq(/^Corniches/, '5.', 'ml'));
+    add(509, 'Garde-corps S7', 'm', rail || S.equip.retenue !== 'GC' ? r2('Garde-corps') : rq(/^Garde-corps/, '5.', 'ml'));
+    if (!rail && S.equip.retenue !== 'GC') add(510, S.equip.retenue === 'GBA' ? 'Glissières en béton adhérent (GBA)' : 'Barrières BN4', 'm', r2('Dispositif de retenue'));
+    add(511, 'Gargouilles', 'U', rq(/^Gargouilles/, '5.', 'u'));
+    add(512, 'Drainage derrière les culées tout compris', 'm²', sups.filter((s) => s.kind === 'culee').map((s) => ({ p: s.id, t: 'Largeur × hauteur de la culée', f: [W, Math.max(1, s.H)], o: 'largeur × max(1 ; H)' })));
     // regroupement par rubrique, totaux, prix au m² de tablier
     const RUB = [[100, 'TRAVAUX GENERAUX'], [200, 'TERRASSEMENTS'], [300, 'APPUIS'], [350, 'FONDATIONS PROFONDES'], [400, 'TABLIER'], [500, 'EQUIPEMENTS']];
     const rub = RUB.map(([n, t]) => { const L = R.filter((r) => r.n >= n && r.n < (n === 300 ? 350 : n === 350 ? 400 : n + 100)); return { n, t, lignes: L, mt: sum(L.map((r) => r.mt)) }; }).filter((r) => r.lignes.length);
