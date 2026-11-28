@@ -46,7 +46,7 @@
     };
     if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 2, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
     if (kind === 'pietons') { S.usage = 'pietons'; Object.assign(S.cadre, { type: 'cadre', n: 1, O: 4.0, H: 3.0, et: 0.35, er: 0.35, ep: 0.30, ei: 0.30, gs: 0.20, gi: 0.15, Lo: 18.0, nL: 2, hr: 1.5, tete: Object.assign({}, S.cadre.tete, { type: 'aile', La: 4.5, e: 0.30, H2: 0.6, B: 2.2, es: 0.40, ang: 30 }), dt: { on: false, L: 3.0, e: 0.30 } }); }
-    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, ret: 1.0, La: 3.0, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
+    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, ret: 1.0, La: 3.0, e: 0.25, H2: 1.2 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
     return S;
   }
   function cadreNormalize(S0) {
