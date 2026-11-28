@@ -465,8 +465,9 @@
     const add = (pts, mat, role) => polys.push({ pts, mat, role });
     let Abet = 0, Aprefa = 0, coff = 0, coffPrefa = 0, kgCharp = 0, kgProf = 0, bear = [], nbPoutres = 0, entraxe = 0;
     if (T.famille === 'dalle') {
-      const lc = h >= 0.5 ? clamp(r05(0.15 * W), 0.5, Math.min(2.5, W * 0.25)) : 0;
-      const et = rail ? 0.25 : 0.20, er = clamp(r05(0.45 * h + 0.02), et + 0.10, h);
+      const PO = S.tablier.p || {};   // cotes saisies (encorbellements, appareils) — vides : modèle
+      const lc = PO.lc > 0 ? Math.min(PO.lc, W * 0.4) : h >= 0.5 ? clamp(r05(0.15 * W), 0.5, Math.min(2.5, W * 0.25)) : 0;
+      const et = PO.et > 0 ? PO.et : rail ? 0.25 : 0.20, er = PO.er > 0 ? Math.min(PO.er, h) : clamp(r05(0.45 * h + 0.02), et + 0.10, h);
       const Bn = W - 2 * lc;
       const pts = lc > 0
         ? [[-W / 2, 0], [W / 2, 0], [W / 2, -et], [Bn / 2, -er], [Bn / 2, -h], [-Bn / 2, -h], [-Bn / 2, -er], [-W / 2, -et]]
@@ -474,8 +475,9 @@
       add(pts, 'beton', 'dalle');
       Abet = area(pts); coff = coffLen(pts, 0);
       Object.assign(info, { lc, et, er, Bn });
-      const nb = Math.max(2, Math.ceil((Bn - 1.0) / 3.0) + 1), sp = (Bn - 1.0) / (nb - 1);
-      for (let i = 0; i < nb; i++) bear.push(-(Bn - 1.0) / 2 + i * sp);
+      const nb = PO.nap > 0 ? Math.max(1, Math.round(PO.nap)) : Math.max(2, Math.ceil((Bn - 1.0) / 3.0) + 1), sp = PO.eap > 0 ? PO.eap : nb > 1 ? (Bn - 1.0) / (nb - 1) : 0;
+      for (let i = 0; i < nb; i++) bear.push(-(nb - 1) * sp / 2 + i * sp);
+      Object.assign(info, { nap: nb, eap: sp });
     } else if (T.famille === 'prp') {
       const s = rail ? 0.60 : 0.70;
       const target = h - 0.15;
@@ -827,7 +829,8 @@
      route : bossage + appareil .20 sous la poutre de rive, abaissée par le dévers en toit 2,5 % (plans KLE) ; rail : .30 */
   /* cotes personnalisables de la poutre (bornes) */
   const PKEYS = { n: [2, 30], ent: [0.6, 6], rive: [0.2, 3], eh: [0.12, 0.6], tab: [0.4, 4], etab: [0.05, 0.4], gtab: [0, 0.6], b0: [0.1, 1], bA: [0.1, 1.5], bt: [0.2, 2],
-    ht: [0.05, 1], gs: [0, 1], gsA: [0, 1], TR: [0, 30], ea: [0.1, 3], ee: [0.1, 2], jt: [0.02, 1], pre: [0.03, 0.2], prA: [0.3, 3], prR: [0.02, 0.3] };
+    ht: [0.05, 1], gs: [0, 1], gsA: [0, 1], TR: [0, 30], ea: [0.1, 3], ee: [0.1, 2], jt: [0.02, 1], pre: [0.03, 0.2], prA: [0.3, 3], prR: [0.02, 0.3],
+    lc: [0.2, 5], et: [0.1, 1], er: [0.15, 2], nap: [1, 20], eap: [0.5, 10], dbt: [0.2, 2] };
   function aboutD(S) { return S.tablier && S.tablier.dab > 0 ? S.tablier.dab : 0.6; }
   function seatDrop(S, W) { return S.usage === 'rail' ? 0.30 : 0.20 + 0.025 * Math.max(0, W / 2 - 0.75); }
   function culeeGeom(S, h, H, W, Lsup, iso, PT, cote) {

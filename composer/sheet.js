@@ -257,6 +257,32 @@
     if (centr) out += `<g>${R(RX + 4, topN - 22, RW - 8, 16, 'fill:#fff;stroke:#1e1e1e;stroke-width:.4')}${T(RX + 7, topN - 16, 'DETAIL DE LEVAGE :', { fs: 3 })}${T(RX + 7, topN - 10, 'Identique aux poutres de rive', { fs: 3 })}</g>`;
     return out;
   }
+  /* planche « tablier — coffrage » des ponts-dalles, comme le plan KLE OA26 (PSI-DA) :
+     vue en plan et coupe longitudinale ; coupe transversale et contre-flèche ; détails (trottoirs, avaloir, goutte d'eau) */
+  function dalleKLE(M, KD, G) {
+    const { X0, X1, Y0, Y1, put, size } = G, AW = X1 - X0, AH = Y1 - Y0;
+    const sc = (v) => () => v;
+    const fit = (mk, id, box, scales) => { for (const e of scales) { const [w, h] = size(mk, id, e); if (w <= box[0] && h <= box[1]) return [w, h, e]; } const e = scales[scales.length - 1]; const [w, h] = size(mk, id, e); return [w, h, e]; };
+    const ren = (v) => (e) => Object.assign({}, v, { P: v.P.map((q) => (q.k === 'title' && q.sub ? Object.assign({}, q, { sub: q.sub.replace(/1\/\d+/, '1/' + e) }) : q)) });
+    const ct = (e) => C.secScene(M, { ech: e, part: 'tablier', titre: 'TABLIER : COUPE TRANSVERSALE' });
+    const long_ = size(ren(KD.vp), 'kdp', 100)[0] > 0.55 * AW;   // ouvrage long : vue en plan et coupe longitudinale l'une sous l'autre
+    const rows = (long_ ? [[[ren(KD.vp), 'kdp', [100, 200, 250, 500], 1]], [[ren(KD.cl), 'kdl', [100, 200, 250, 500], 1]]] : [
+      [[ren(KD.vp), 'kdp', [100, 200], 0.55], [ren(KD.cl), 'kdl', [100, 200], 0.45]]]).concat([
+      [[ct, 'kdt', [50, 75, 100], 0.6], [ren(KD.cf), 'kdf', [100, 200], 0.4]],
+      [[ren(KD.tr), 'kdr', [20, 25], 0.34], [ren(KD.ac), 'kda', [10, 20], 0.24], [ren(KD.ap), 'kdv', [10, 20], 0.2], [ren(KD.gd), 'kdg', [1, 2], 0.22]],
+    ]);
+    const hs = (long_ ? [0.27, 0.15, 0.30, 0.28] : [0.36, 0.34, 0.30]).map((f) => f * AH);
+    let y = Y0, out = '';
+    rows.forEach((row, r) => {
+      const sz = row.map(([mk, id, sc_, f]) => fit(mk, id, [AW * f - 12, hs[r] - 10], sc_));
+      const tw = sz.reduce((a, q) => a + q[0], 0), g = Math.max(6, (AW - tw) / (row.length + 1)), rh = Math.max(...sz.map((q) => q[1]));
+      let x = X0 + g;
+      row.forEach(([mk, id], k) => { put(mk, id, 'section', sz[k][2], x, y + (hs[r] - rh) / 2 + (rh - sz[k][1]) / 2, sz[k][0], sz[k][1]); x += sz[k][0] + g; });
+      y += hs[r];
+    });
+    void sc;
+    return out;
+  }
   /* nomenclature générale des aciers (trous de levage), comme le tableau KLE */
   function nomenclature(x, y, w) {
     const k = w / 270, X = [0, 16, 32, 48, 72, 96, 120, 145, 168, 220, 237, 262, 270].map((v) => x + v * k);
@@ -350,6 +376,8 @@
     const size = (mk, id, e) => { const sc = mk(e); if (!sc) return [0, 0]; const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false }); const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number); return [vb[2] / K, vb[3] / K]; };
     const put = (mk, id, tag, e, x, y, w, h) => { s += place(mk, [x, y, w, h], [e], id, opt, tag).svg; };
     const KT = (which === 'tablier' || which === 'tablier2') && C.cofTablier ? C.cofTablier(M, which === 'tablier2' ? 'centr' : 'rive') : null;
+    const KD = which === 'tablier' && C.cofDalle ? C.cofDalle(M) : null;
+    if (KD) { const ex = dalleKLE(M, KD, { X0, X1, Y0, Y1, put, size }); return s + ex + '</svg>'; }
     if (KT) { const ex = tablierKLE(M, KT, which === 'tablier2', { X0, X1, Y0, Y1, cart, topN: topN - nh, opt, put, size }); return s + ex + '</svg>'; }
     let yTop = Y0;
     if (top) {   // vue en plan du tablier sur toute la largeur

@@ -612,6 +612,119 @@
     return out;
   }
 
+  /* ───────── Plan de coffrage du tablier des ponts-dalles KLE (PSI-DA OA26 « Oued Beni Ounjil », PSI-DP) ─────────
+     vues : vue en plan, coupe longitudinale, contre-flèche, détail des trottoirs, avaloir (coupe et vue en plan), goutte d'eau */
+  function cofDalle(M) {
+    if (M.T.famille !== 'dalle' || !M.sec.info || M.sec.info.Bn == null) return null;
+    const S = M.S, i = M.sec.info, W = M.W, h = M.h, lc = i.lc, Bn = i.Bn, et = i.et, er = i.er, out = {};
+    const PO = S.tablier.p || {}, dbt = PO.dbt > 0 ? PO.dbt : 0.50, sups = M.supports.slice().sort((a, b) => a.x - b.x), bx = M.sec.bear.slice().sort((a, b) => a - b);
+    const f2r = (v) => (Math.round(Math.abs(v) * 100 + 1e-6) / 100).toFixed(2).replace(/^0\./, '.'), f3r = (v) => Math.abs(v).toFixed(3).replace(/^0\./, '.');
+    const dh = (P, x1, x2, y, yl, s_) => dim(P, [Math.min(x1, x2), y], [Math.max(x1, x2), y], 'h', (yl - y) * 1000 / curEch, s_ == null ? f2r(x2 - x1) : s_);
+    const dv = (P, x, y1, y2, xl, s_) => dim(P, [x, Math.min(y1, y2)], [x, Math.max(y1, y2)], 'v', (xl - x) * 1000 / curEch, s_ == null ? f2r(y2 - y1) : s_);
+    const x0 = sups[0].x - dbt, x1 = sups[sups.length - 1].x + dbt, cont = M.cont;
+    const lines = []; sups.forEach((sp, k) => { if (sp.kind === 'culee' || cont) lines.push(sp.x); else lines.push(sp.x - 0.55, sp.x + 0.55); });
+    const tg = S.usage === 'rail' ? 0.8 : (S.profil.trottoirG || 1.0), td = S.usage === 'rail' ? 0.8 : (S.profil.trottoirD || 1.0), cor = 0.30;
+    const lab = (P, x, y, t) => { circ(P, x, y, 0.75 * curEch / 100, 'rep', 20); text(P, [x, y], t, { ht: 2.6, dy: -0.95, fill: '#c00000', bold: true }); };
+    // ── VUE EN PLAN ──
+    {
+      curEch = 100; const P = [], yb = (y) => -y;
+      rect(P, x0, yb(-W / 2), x1, yb(W / 2), 'epais');
+      [W / 2 - cor, -(W / 2 - cor)].forEach((y) => line(P, [x0, yb(y)], [x1, yb(y)], 'orL'));
+      [W / 2 - tg, -(W / 2 - td)].forEach((y) => line(P, [x0, yb(y)], [x1, yb(y)], 'orL'));
+      [Bn / 2, -Bn / 2].forEach((y) => line(P, [x0, yb(y)], [x1, yb(y)], 'vuT'));
+      line(P, [x0 - 0.6, 0], [x1 + 0.6, 0], 'axeC');
+      sups.forEach((sp) => { line(P, [sp.x, yb(-W / 2) + 1.2], [sp.x, yb(W / 2) - 0.6], 'axeC'); lab(P, sp.x, yb(-W / 2) + 2.6, sp.id); });
+      lines.forEach((x) => bx.forEach((y) => { rect(P, x - 0.30, yb(y) - 0.30, x + 0.30, yb(y) + 0.30, 'grisF'); rect(P, x - 0.18, yb(y) - 0.18, x + 0.18, yb(y) + 0.18, 'app2'); }));
+      for (let k = 0; k < sups.length - 1; k++) {
+        const a = sups[k].x, b = sups[k + 1].x, L = b - a; if (L < 7) continue;
+        [[a + 3.0, -1], [b - 3.0, 1]].forEach(([x, sg]) => [W / 2 - 1.125, -(W / 2 - 1.125)].forEach((y) => { circ(P, x, yb(y), 0.08, 'rep', 12); text(P, [x + sg * 0.5, yb(y) + (y > 0 ? -1.4 : 1.4)], 'GARGOUILLE', { ht: 1.8, lay: 'note', rot: -90 });
+          dv(P, x, yb(y), yb(y) + (y > 0 ? -0 : 0), x, ''); }));
+        if (k === 0) { const y = W / 2 - 1.125; dh(P, a, a + 3.0, yb(y), yb(y) - 1.2, '3.00'); dv(P, a + 3.0, yb(W / 2), yb(y), a + 3.0 - 0.4, f3r(1.125)); dh(P, b - 3.0, b, yb(y), yb(y) - 1.2, '3.00'); }
+      }
+      { const x = lines[0], yt = yb(-W / 2) + 0.8; for (let q = 0; q < bx.length - 1; q++) dh(P, x, x, 0, 0, ''); for (let q = 0; q < bx.length - 1; q++) dv(P, x - 0.9, yb(bx[q]), yb(bx[q + 1]), x - 0.9, f3r(bx[q + 1] - bx[q])); void yt; }
+      { const ch = [x0].concat(sups.map((sp) => sp.x), [x1]); const xr = 0; for (let q = 0; q < ch.length - 1; q++) dh(P, ch[q], ch[q + 1], yb(W / 2), yb(W / 2) - 1.0); dh(P, x0, x1, yb(W / 2), yb(W / 2) - 1.9); void xr; }
+      { const ch = [-W / 2, -W / 2 + cor, -Bn / 2, Bn / 2, W / 2 - cor, W / 2]; for (let q = 0; q < ch.length - 1; q++) dv(P, x1, yb(ch[q]), yb(ch[q + 1]), x1 + 1.0); dv(P, x1, yb(-W / 2), yb(W / 2), x1 + 2.0); }
+      title(P, [(x0 + x1) / 2, yb(-W / 2) + 4.4], 'VUE EN PLAN', 100);
+      out.vp = { P, ech: 100, titre: 'VUE EN PLAN' };
+    }
+    // ── COUPE LONGITUDINALE ──
+    {
+      curEch = 100; const P = [], pente = 0.002;
+      poly(P, [[x0, 0], [x1, -pente * (x1 - x0)], [x1, -pente * (x1 - x0) - h], [x0, -h]], 'hachD');
+      line(P, [x0, -et], [x1, -et - pente * (x1 - x0)], 'vuT');
+      sups.forEach((sp) => { const y = -h - pente * (sp.x - x0); line(P, [sp.x, y + h + 1.0], [sp.x, y - 0.9], 'axeC'); lab(P, sp.x, y + h + 1.8, sp.id); });
+      lines.forEach((x) => { const y = -h - pente * (x - x0); rect(P, x - 0.30, y, x + 0.30, y - 0.12, 'grisF'); });
+      leader(P, [(x0 + x1) / 2, -pente * (x1 - x0) / 2 + 0.05], [(x0 + x1) / 2 + 1.5, 0.9], (pente * 100).toFixed(2) + '%');
+      { const ch = [x0].concat(sups.map((sp) => sp.x), [x1]); for (let q = 0; q < ch.length - 1; q++) dh(P, ch[q], ch[q + 1], -h - pente * (x1 - x0), -h - pente * (x1 - x0) - 1.2); dh(P, x0, x1, -h - pente * (x1 - x0), -h - pente * (x1 - x0) - 2.1); }
+      dv(P, x0, 0, -h, x0 - 0.8); dh(P, x0, x0 + 0.8, 0, 0.7, '.80'); P.pop();
+      title(P, [(x0 + x1) / 2, 2.9], 'TABLIER : COUPE LONGITUDINALE', 100);
+      out.cl = { P, ech: 100, titre: 'TABLIER : COUPE LONGITUDINALE' };
+    }
+    // ── CONTRE-FLÈCHE (par portée type) ──
+    {
+      curEch = 100; const P = [], spans = [], sk = []; for (let k = 0; k < sups.length - 1; k++) { const L = sups[k + 1].x - sups[k].x; if (!spans.some((q) => Math.abs(q - L) < 0.01)) { spans.push(L); sk.push(k); } }
+      const fl = M.an && M.an.contreFleche ? M.an.contreFleche : null;
+      let y = 0;
+      spans.forEach((L, q_) => {
+        const fmax = fl ? fl : L * 1000 / 382, n = 10, ex = 0.06;     // flèche max (mm) : note de calcul, à défaut L / 380 ; amplification graphique
+        line(P, [0, y], [L, y], 'note');
+        const pts = []; for (let q = 0; q <= 40; q++) { const x = L * q / 40; pts.push([x, y - ex * 4 * fmax * x * (L - x) / L / L]); } P.push({ k: 'poly', pts, lay: 'orL', closed: false });
+        for (let q = 0; q <= n; q++) { const x = L * q / n, f = 4 * fmax * x * (L - x) / L / L; line(P, [x, y], [x, y - ex * f - 0.05], 'vuT');
+          text(P, [x, y + 0.35], f2r(x), { ht: 1.8, fill: '#c00000', rot: -90, anchor: 'start' }); if (q > 0 && q < n) text(P, [x, y - ex * f - 0.35], f.toFixed(1) + 'mm', { ht: 1.8, fill: '#1f5fd1', rot: -90, anchor: 'end' }); }
+        lab(P, 0, y + 2.2, sups[sk[q_]].id); lab(P, L, y + 2.2, sups[sk[q_] + 1].id);
+        y -= 5.5;
+      });
+      title(P, [spans[0] / 2, 3.6], 'CONTRE-FLECHE', 100);
+      out.cf = { P, ech: 100, titre: 'CONTRE-FLECHE' };
+    }
+    // ── DÉTAIL DES TROTTOIRS 1/20 ──
+    {
+      curEch = 20; const P = [], wT = Math.max(0.8, Math.min(tg, 2.0)), xE = 0, xB = wT;      // bord extérieur en x = 0, bordure à x = wT
+      poly(P, [[xE + 0.10, -0.24], [xB + 0.6, -0.24 - 0.025 * (xB + 0.5)], [xB + 0.6, -0.24 - 0.025 * (xB + 0.5) - 0.35], [xE + 0.10, -0.24 - 0.12]], 'hachD');   // encorbellement
+      poly(P, [[xE, 0.26], [xE + 0.31, 0.26], [xE + 0.31, -0.24], [xE + 0.12, -0.24], [xE + 0.12, -0.44], [xE + 0.02, -0.44], [xE + 0.02, -0.46], [xE, -0.46]], 'hachP');   // corniche préfabriquée
+      poly(P, [[xE + 0.31, 0.15], [xB, 0.15], [xB, -0.24 - 0.025 * (xB - 0.31)], [xE + 0.31, -0.24]], 'vuB');   // béton de remplissage
+      [0.42, 0.72].filter((u) => u < wT - 0.2).forEach((u) => circ(P, xE + u + 0.1, -0.05, 0.075, 'note', 20));
+      rect(P, xB - 0.15, 0.27, xB, -0.15, 'hachP');   // bordure T1
+      line(P, [xE + 0.31, 0.15], [xB - 0.15, 0.15], 'epais'); line(P, [xB, 0.12], [xB + 0.6, 0.12 - 0.015], 'epais');
+      line(P, [xE + 0.18, 0.26], [xE + 0.18, 1.26], 'ble'); line(P, [xE + 0.10, 1.15], [xE + 0.26, 1.15], 'ble');
+      leader(P, [xE + 0.16, 0.10], [xE - 0.6, 0.6], 'CORNICHE PREFABRIQUEE', 'end'); leader(P, [xE + 0.5, 0.05], [xE + 0.5, 1.0], 'BETON DE REMPLISSAGE');
+      leader(P, [xE + 0.52, -0.05], [xE + 1.2, 0.85], 'TUBE PVC Ø150mm'); leader(P, [xB - 0.07, 0.20], [xB + 0.3, 0.75], 'BORDURE TYPE T1'); leader(P, [xB + 0.3, 0.115], [xB + 0.7, 0.55], 'REVETEMENT EP=60mm');
+      leader(P, [xE + 0.07, -0.45], [xE - 0.5, -0.75], "GOUTTE D'EAU", 'end');
+      dv(P, xE + 0.31, 0.26, -0.24, xE - 0.3, '.50'); dh(P, xE, xE + 0.31, 0.26, 0.45, '.31'); dh(P, xE + 0.31, xB, 0.15, 0.40, f2r(xB - 0.31)); dh(P, xB - 0.15, xB, 0.27, 0.62, '.15');
+      dv(P, xE + 0.12, -0.24, -0.44, xE + 0.25, '.20'); dh(P, xE, xE + 0.12, -0.46, -0.62, '.12'); dv(P, xB + 0.6, -0.24 - 0.025 * (xB + 0.5), -0.24 - 0.025 * (xB + 0.5) - 0.35, xB + 0.8, f2r(0.35));
+      title(P, [wT / 2, 1.6], 'DETAILS DES TROTTOIRS', 20);
+      out.tr = { P, ech: 20, titre: 'DETAILS DES TROTTOIRS' };
+    }
+    // ── AVALOIR : COUPE DANS L'AXE et VUE EN PLAN 1/10 ──
+    {
+      curEch = 10; const P = [];
+      poly(P, [[0, 0], [0.75, 0], [0.75, -0.35], [0.20, -0.35], [0.20, -0.85], [0, -0.85]], 'hachD');
+      rect(P, 0.075, 0.0, 0.125, -1.10, 'vuB'); rect(P, 0.05, 0.0, 0.15, -0.02, 'grisF');
+      line(P, [0.1, -1.10], [0.1, -1.25], 'vuT'); line(P, [0.30, 0.06], [0.75, 0.06 - 0.011], 'epais');
+      leader(P, [0.10, -0.01], [-0.35, 0.25], 'PLATINE SOUDEE SUR LE TUYAU', 'end'); leader(P, [0.12, -0.6], [-0.35, -0.6], 'TUYAU Ø100 mm', 'end'); leader(P, [0.5, 0.05], [0.9, 0.35], 'REVETEMENT EP=60mm');
+      dh(P, 0.075, 0.125, -0.85, -0.95, 'Ø100'); dv(P, 0.75, 0, -0.35, 0.85, '.35'); dh(P, 0, 0.20, -0.85, -1.05, '.20');
+      title(P, [0.35, 0.65], "COUPE DANS L'AXE D'UN AVALOIR", 10);
+      out.ac = { P, ech: 10, titre: "COUPE DANS L'AXE D'UN AVALOIR" };
+      const Q = [];
+      rect(Q, 0, 0, 0.50, 0.35, 'vuB'); circ(Q, 0.25, 0.125, 0.075, 'note', 24); circ(Q, 0.25, 0.125, 0.05, 'note', 24);
+      for (let q = 0; q < 9; q++) { const a = Math.PI * (0.15 + 0.7 * q / 8); line(Q, [0.25 + 0.09 * Math.cos(a), 0.125 + 0.09 * Math.sin(a)], [0.25 + 0.22 * Math.cos(a), 0.125 + 0.22 * Math.sin(a)], 'vuT'); }
+      dh(Q, 0, 0.50, 0.35, 0.45, '500'); dv(Q, 0, 0, 0.35, -0.10, '350'); dv(Q, 0, 0.05, 0.20, -0.04, 'Ø150'); dv(Q, 0.5, 0, 0.125, 0.56, '125');
+      line(Q, [-0.05, 0], [0.55, 0], 'epais'); text(Q, [0.25, -0.06], 'BORDURE', { ht: 2.2, lay: 'note' });
+      title(Q, [0.25, 0.62], "VUE EN PLAN D'UN AVALOIR", 10);
+      out.ap = { P: Q, ech: 10, titre: "VUE EN PLAN D'UN AVALOIR" };
+    }
+    // ── GOUTTE D'EAU 1/1 ──
+    {
+      curEch = 1; const P = [], r = 0.015, pts = [];
+      for (let q = 0; q <= 20; q++) { const a = Math.PI * q / 20; pts.push([-r * Math.cos(a), -r * Math.sin(a)]); }
+      poly(P, [[-0.06, 0], [-r, 0]].concat(pts.map((q) => q), [[r, 0], [0.06, 0], [0.06, 0.05], [-0.06, 0.05]]), 'hachD');
+      dh(P, -r, r, 0, 0.012, '3'); dim(P, [0, 0], [r * 0.7, -r * 0.7], 'h', 0, 'R1.5');
+      title(P, [0, 0.075], "DETAIL DE LA GOUTTE D'EAU", 1);
+      out.gd = { P, ech: 1, titre: "DETAIL DE LA GOUTTE D'EAU" };
+    }
+    return out;
+  }
+
   /* nature de sol d'après la description du log : une hachure par nature */
   const SOL_LAB = { remblai: 'Remblai', argile: 'Argile, limon', sable: 'Sable, grave', calc: 'Calcaire, tuf', schisteA: 'Schiste altéré / argileux', schiste: 'Schiste, schiste fracturé', quartz: 'Quartzite, blocs de quartzite', roche: 'Rocher' };
   function solType(desc) {
@@ -1870,5 +1983,5 @@
     return { P, ech, titre: 'COUPE TYPE DES POUTRES PPBA — ' + (ap ? 'sur appuis' : 'en travée') };
   }
 
-  return { elevScene, secScene, planScene, supScenes, poutreScene, cofPile, cofCulee, cofTablier, toSVG };
+  return { elevScene, secScene, planScene, supScenes, poutreScene, cofPile, cofCulee, cofTablier, cofDalle, toSVG };
 });

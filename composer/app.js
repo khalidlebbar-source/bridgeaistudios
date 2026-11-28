@@ -667,6 +667,15 @@
         + G('Hourdis et prédalles') + pp('Épaisseur du hourdis', 'eh', I.eh) + pp('Épaisseur des prédalles', 'pre', I.pre) + pp('Largeur courante des prédalles', 'prA', I.prA) + pp('Appui des prédalles sur la table', 'prR', I.prR)
         + pNote('Cases vides : valeur du modèle PRO2334 (en grisé). Toute cote saisie remplace le modèle sur toutes les planches et la 3D.')));
     }
+    if (M.T.famille === 'dalle' && M.sec.info && M.sec.info.Bn != null) {   // pont-dalle : nervure, encorbellements, appareils, abouts
+      const I = M.sec.info, pp = (l, k, d, u) => pNum(l, 'tablier.p.' + k, u == null ? 'm' : u, { val: S.tablier.p && S.tablier.p[k] > 0 ? S.tablier.p[k] : '', ph: fr(d, k === 'nap' ? 0 : 3) });
+      h += sec('tab', 'Tablier', M.T.nom + ' · h ' + fr(M.h, 2) + ' m', tab(
+        G('Dalle') + pNum('Épaisseur de la dalle', 'tablier.h', 'm', { val: S.tablier.h || '', ph: fr(M.pd.h, 2) + ' (auto)' })
+        + pp('Encorbellement (bord → nervure)', 'lc', I.lc) + pp('Épaisseur en bout d’encorbellement', 'et', I.et) + pp('Épaisseur à l’encastrement', 'er', I.er)
+        + pRO('Largeur de la nervure', fr(I.Bn, 2) + ' m')
+        + G('Appuis et abouts') + pp('Appareils par ligne d’appui', 'nap', I.nap, '') + pp('Entraxe des appareils', 'eap', I.eap) + pp('Débord de la dalle au-delà de l’axe d’appui', 'dbt', (S.tablier.p && S.tablier.p.dbt) || 0.5)
+        + pNote('Cases vides : valeur du modèle (en grisé). Plan de coffrage du tablier sur le modèle KLE OA26.')));
+    }
     // ── appuis : forme et toutes les cotes, valeurs du modèle en grisé (vocabulaire du module « Plans coffrage & ferraillage ») ──
     const selV = (label, path, val, opts) => `<tr><td>${label}</td><td class="v"><select data-k="${path}" data-sel="1" aria-label="${esc(label)}">${opts.map(([v_, t_]) => `<option value="${esc(v_)}"${String(v_) === String(val) ? ' selected' : ''}>${esc(t_)}</option>`).join('')}</select></td></tr>`;
     const chkV = (label, path, val) => `<tr><td>${label}</td><td class="v"><input type="checkbox" data-k="${path}" data-chk="1"${val ? ' checked' : ''} aria-label="${esc(label)}"></td></tr>`;

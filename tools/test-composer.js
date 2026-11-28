@@ -146,6 +146,11 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
       return C.coffrageList(Mx).every(([k]) => { const v = C.coffrageSVG(Mx, k.slice(4)); return v.length > 3000 && !bad(v); }) && !bad(C.sheetSVG(Mx, { planche: 1 })); });
     ok(okV, 'formes d’appuis, fondations et cotes de poutre personnalisées : planches valides');
   }
+  { // ponts-dalles : planche de coffrage du tablier sur le modèle KLE OA26 (PSI-DA) — vue en plan, coupes, contre-flèche, détails
+    const okP = [['PSIDA', [15]], ['PSIDP', [18, 22, 18]]].every(([ty, tr]) => { const S = C.normalize(require('../composer/vitrine.js').gabaritKLE({ type: 'VIPP', travees: tr })); S.tablier.type = ty; S.tablier.h = 0;
+      const Mx = C.compute(C.normalize(S)), v = C.coffrageSVG(Mx, 'tablier'); return !bad(v) && /CONTRE-FLECHE/.test(v) && /DETAILS DES TROTTOIRS/.test(v) && /VUE EN PLAN/.test(v); });
+    ok(okP, 'ponts-dalles PSI-DA / PSI-DP : plan de coffrage du tablier comme le modèle KLE (OA26)');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));
