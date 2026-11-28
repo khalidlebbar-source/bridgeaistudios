@@ -633,12 +633,12 @@
   const FAMS = {
     poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PPBA', types: ['VIPP', 'PPBA'] },
     dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
-    prp: { nom: 'Poutrelles enrobées', sous: 'PRP · poutrelles métalliques enrobées', types: ['PRP'] },
+    prp: { nom: 'Poutrelles enrobées', sous: 'poutrelles métalliques enrobées', types: ['PRP'] },
     mixte: { nom: 'Bipoutres mixtes', sous: 'bipoutres acier-béton', types: ['MIXTE'] },
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
     cadre: { nom: 'Cadres', sous: 'PICF · une ou plusieurs ouvertures', types: [], page: 'cadre' },
-    portique: { nom: 'Portiques', sous: 'PIPO · portique simple', types: [], page: 'portique' },
-    dalot: { nom: 'Dalots hydrauliques', sous: 'dalots · têtes en U évasé · parafouilles', types: [], page: 'dalot' },
+    portique: { nom: 'Portiques', sous: 'PIPO · portique simple ou multiple', types: [], page: 'portique' },
+    dalot: { nom: 'Dalots hydrauliques', sous: 'dalots simples ou multiples', types: [], page: 'dalot' },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
   const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : f === 'prp' ? 'prp' : 'mixte'; };

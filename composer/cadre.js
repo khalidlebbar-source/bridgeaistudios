@@ -1,7 +1,7 @@
 /* BridgeAI Studios — Bridge Composer : troisième famille — CADRES, PORTIQUES ET DALOTS.
  *
  *   - cadre fermé (radier) à une ou plusieurs ouvertures : grands cadres routiers (5 à 20 m), petits cadres pour piétons et bétail ;
- *   - portique ouvert sur semelles, portique simple à une ouverture (d'après le modèle KLE du passage inférieur sur la RN1, PL2I Zenata) ;
+ *   - portique ouvert sur semelles, portique simple ou multiple (d'après le modèle KLE du passage inférieur sur la RN1, PL2I Zenata) ;
  *   - dalot hydraulique, une ou plusieurs ouvertures, en blocs juxtaposés (ex. Tanger : 75 ouvertures = 15 blocs de 5) ;
  *   - têtes : murs en aile (avec semelle), murs en U (prolongement des piédroits sur le radier, avec ou sans parafouille),
  *     murs de soutènement classiques (guide SETRA) ou sans tête ;
@@ -56,7 +56,7 @@
     const c = S.cadre = Object.assign({}, D.cadre, S.cadre);
     c.sem = Object.assign({}, D.cadre.sem, c.sem); c.tete = Object.assign({}, D.cadre.tete, c.tete); c.dt = Object.assign({}, D.cadre.dt, c.dt);
     c.type = TYPES[c.type] ? c.type : 'cadre';
-    c.n = Math.round(clamp(num(c.n, 1), 1, c.type === 'portique' ? 1 : 20));       // portique : simple (une ouverture)
+    c.n = Math.round(clamp(num(c.n, 1), 1, c.type === 'portique' ? 4 : 20));       // portique : simple ou multiple (jusqu'à 4 ouvertures)
     c.blocs = Math.round(clamp(num(c.blocs, 1), 1, 60)); c.nL = Math.round(clamp(num(c.nL, 1), 1, 20));
     [['O', 0.5, 30], ['H', 0.5, 15], ['et', 0.15, 2], ['er', 0.15, 2], ['ep', 0.15, 2], ['ei', 0.15, 2], ['gs', 0, 1.5], ['gi', 0, 1], ['Lo', 1, 200], ['jb', 0, 0.2], ['hr', 0, 20], ['hc', 0, 0.5], ['biais', 40, 100]]
       .forEach(([k, a, b]) => { c[k] = clamp(num(+c[k], D.cadre[k]), a, b); });
