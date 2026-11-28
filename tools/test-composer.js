@@ -179,6 +179,16 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     ok(/AC1009/.test(d) && /EOF\r\n$/.test(d) && !/NaN|undefined|Infinity/.test(d) && ['KLE-Ligne section', 'KLE-Cotation', 'KLE-Hachure', 'KLE-Ligne-axe', 'KLE-Titre', 'CARTOUCHE'].every((l) => L.has(l)) && (d.match(/\r\nTEXT\r\n/g) || []).length > 1000,
       'DXF de toutes les planches (' + sh.length + ') : calques KLE, hachures, cotes, textes');
   }
+  { // ponts-dalles jumelés : deux ouvrages, dalle, piles et culées propres à chaque pont, plans complets
+    const okJ = ['PSIDA', 'PSIDP'].every((ty) => {
+      const S = C.normalize(require('../composer/vitrine.js').gabaritKLE({ type: 'VIPP', travees: [12, 15, 12] })); S.tablier.type = ty; S.tablier.h = 0; S.tablier.jumeaux = true; S.tablier.deux = true;
+      S.gauche = { tablier: { p: { et: 0.25 } } }; S.droit = { tablier: { p: { et: 0.40 } }, piles: { dim: { D: 1.0 } } };
+      const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));
+      return D.sec.Abet > G.sec.Abet && G.supports[1].geo.parts[0].des !== D.supports[1].geo.parts[0].des
+        && [G, D].every((Mx) => C.coffrageList(Mx).every(([k]) => !bad(C.coffrageSVG(Mx, k.slice(4)))) && !bad(C.sheetSVG(Mx, { planche: 1 })));
+    });
+    ok(okJ, 'ponts-dalles jumelés (PSI-DA, PSI-DP) : pont gauche et pont droit distincts, plans sans valeur invalide');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));

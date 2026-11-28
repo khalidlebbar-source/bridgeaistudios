@@ -266,7 +266,8 @@
         [-1, 1].forEach((d) => { if (nb(x, d)) rect(P, x + d * eh - 0.13, y - 0.13, x + d * eh + 0.13, y + 0.13, 'verin'); });
         line(P, [x, y - 0.3], [x, y + 0.3], 'axeC');
       }));
-      buts.forEach((xb, q) => {
+      (M.T.famille === 'poutres' ? buts : []).filter((xb) => isFinite(xb)).forEach((xb, q, B_) => {
+        q = q === B_.length - 1 ? buts.length - 1 : -1;
         rect(P, xb - 0.67, -1.10, xb + 0.67, 1.10, 'vuB');
         const k = bx.findIndex((v, n) => n < bx.length - 1 && v < xb && bx[n + 1] > xb), x1 = bx[k] - eh - 0.13, x2 = bx[k + 1] + eh + 0.13;
         poly(P, [[x1, -ea], [x1, ea], [xb - 0.67, ea], [xb - 0.67, -ea]], 'zoneO', true); poly(P, [[xb + 0.67, -ea], [xb + 0.67, ea], [x2, ea], [x2, -ea]], 'zoneO', true);
@@ -275,7 +276,7 @@
         if (q === buts.length - 1) { leader(P, [xb + 0.67, 1.1], [xb + 1.6, b / 2 + 1.0], 'Butée de sécurité'); text(P, [xb + 1.75, b / 2 + 1.0], '(et non blocage)', { ht: 2.4, anchor: 'start', dy: -3.6, lay: 'note' }); }
       });
       const x0 = bx[0]; leader(P, [x0 + eh, ea + 0.13], [x0 - 0.6, b / 2 + 1.0], 'BOSSAGE DE VERINAGE', 'end');
-      { const xq = bx[bx.length - 3]; leader(P, [xq, -ea - 0.3], [xq - 1.0, -b / 2 - 0.9], 'Bossages :'); ['Voir dimensions', 'sur plan des', 'equipements'].forEach((t_, n) => text(P, [xq - 1.0, -b / 2 - 0.9], t_, { ht: 2.2, anchor: 'start', dy: -3.4 * (n + 1), lay: 'note' })); }
+      { const xq = bx[Math.max(0, bx.length - 3)]; leader(P, [xq, -ea - 0.3], [xq - 1.0, -b / 2 - 0.9], 'Bossages :'); ['Voir dimensions', 'sur plan des', 'equipements'].forEach((t_, n) => text(P, [xq - 1.0, -b / 2 - 0.9], t_, { ht: 2.2, anchor: 'start', dy: -3.4 * (n + 1), lay: 'note' })); }
       dv(P, -L / 2, b / 2, -b / 2, -L / 2 - 0.6);
       const xr = L / 2 + 0.6; dv(P, L / 2, b / 2, ea, xr, '.45'); dv(P, L / 2, ea, 0, xr); dv(P, L / 2, 0, -ea, xr); dv(P, L / 2, -ea, -b / 2, xr, '.45');
       const yb = -b / 2 - 2.2, ch_ = [-L / 2].concat(bx, j ? [-j, j] : [], [L / 2]).sort((a, c) => a - c);
@@ -388,10 +389,10 @@
       const supY = pieux ? (f.ys || []) : col ? (col.pos || []) : [];
       supY.forEach((y) => { if (pieux) circ(P, y, yA, f.D / 2, 'zoneO', 28); else rect(P, y - (col.section === 'rect' ? col.b : col.D) / 2, yA - col.D / 2 + 0.0, y + (col.section === 'rect' ? col.b : col.D) / 2, yA + col.D / 2 - 0.0, 'zoneO'); });
       bx.forEach((x) => { rect(P, x - 0.30, yA - 0.30, x + 0.30, yA + 0.30, 'vuB'); rect(P, x - 0.18, yA - 0.18, x + 0.18, yA + 0.18, 'app2'); [-1, 1].forEach((d) => { if (nb(x, d)) rect(P, x + d * eh - 0.13, yA - 0.13, x + d * eh + 0.13, yA + 0.13, 'verin'); }); line(P, [x, yA - 0.6], [x, yA + 0.6], 'axeC'); });
-      buts.forEach((xb, q) => { rect(P, xb - 0.67, yA + 0.75, xb + 0.67, yA - 0.75, 'vuB'); dh(P, xb - 0.67, xb + 0.67, yA + 0.2, yA + 0.2, '1.34'); dv(P, xb + 0.3, yA + 0.75, yA - 0.75, xb + 0.3, '1.50'); dv(P, xb - 0.3, yT, yA + 0.75, xb - 0.3, '.20'); dv(P, xb - 0.3, yA - 0.75, yG, xb - 0.3, '.20');
+      buts.filter((xb) => isFinite(xb) && M.T.famille === 'poutres').forEach((xb, q, B_) => { q = q === B_.length - 1 ? buts.length - 1 : q; rect(P, xb - 0.67, yA + 0.75, xb + 0.67, yA - 0.75, 'vuB'); dh(P, xb - 0.67, xb + 0.67, yA + 0.2, yA + 0.2, '1.34'); dv(P, xb + 0.3, yA + 0.75, yA - 0.75, xb + 0.3, '1.50'); dv(P, xb - 0.3, yT, yA + 0.75, xb - 0.3, '.20'); dv(P, xb - 0.3, yA - 0.75, yG, xb - 0.3, '.20');
         if (q === buts.length - 1) { leader(P, [xb + 0.67, yA + 0.75], [xb + 1.4, yT + 0.9], 'Butée de sécurité'); text(P, [xb + 1.55, yT + 0.9], '(et non blocage)', { ht: 2.4, anchor: 'start', dy: -3.6, lay: 'note' }); } });
-      { const xq = bx[bx.length > 4 ? 3 : 0]; leader(P, [xq - eh, yA + 0.13], [xq - 1.4, yT + 0.9], 'BOSSAGE DE VERINAGE', 'end'); }
-      { const x0 = bx[0]; leader(P, [x0 - 0.3, yA + 0.3], [x0 - 1.3, yT + 1.4], 'Bossages :', 'end'); ['Voir dimensions', 'sur plan des', 'equipements'].forEach((t_, n) => text(P, [x0 - 2.6, yT + 1.4], t_, { ht: 2.2, anchor: 'start', dy: -3.4 * (n + 1), lay: 'note' })); }
+      if (bx.length) { const xq = bx[bx.length > 4 ? 3 : 0]; leader(P, [xq - eh, yA + 0.13], [xq - 1.4, yT + 0.9], 'BOSSAGE DE VERINAGE', 'end'); }
+      if (bx.length) { const x0 = bx[0]; leader(P, [x0 - 0.3, yA + 0.3], [x0 - 1.3, yT + 1.4], 'Bossages :', 'end'); ['Voir dimensions', 'sur plan des', 'equipements'].forEach((t_, n) => text(P, [x0 - 2.6, yT + 1.4], t_, { ht: 2.2, anchor: 'start', dy: -3.4 * (n + 1), lay: 'note' })); }
       // dalles de transition et murs en retour suspendus (vus)
       const em = g.retours.e || 0.5, Lmr = g.retours.L || 5, Ldt = g.dt ? g.dt.L : 0, yD = yG;
       [-1, 1].forEach((sg) => rect(P, sg * L / 2, yG, sg * (L / 2 - em), yG - Lmr - 0.3, 'vuB'));
