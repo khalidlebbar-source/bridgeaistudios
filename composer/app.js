@@ -631,11 +631,11 @@
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   /* familles d'ouvrages (carte du Composer) */
   const FAMS = {
-    poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PRAD · PPBA', types: ['VIPP', 'PRAD', 'PPBA'] },
+    poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PPBA', types: ['VIPP', 'PPBA'] },
     dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
     cadre: { nom: 'Cadres et portiques', sous: 'cadres · portiques · dalots', types: [] },
     mixte: { nom: 'Ponts mixtes', sous: 'poutrelles enrobées · bipoutres', types: ['PRP', 'MIXTE'] },
-    hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PRAD', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
+    hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
   const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
