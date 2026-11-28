@@ -189,6 +189,15 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     });
     ok(okJ, 'ponts-dalles jumelés (PSI-DA, PSI-DP) : pont gauche et pont droit distincts, plans sans valeur invalide');
   }
+  { // famille cadres, portiques et dalots : modèles, blocs juxtaposés, planche, métré, 3D
+    const K = require('../composer/cadre.js'), SH = require('../composer/sheet.js'), V3 = require('../composer/view3d.js');
+    const okK = [null, 'cadre', 'pietons', 'dalot'].every((m) => {
+      const S = K.cadreDefaults(m); if (m === 'dalot') S.cadre.blocs = 15;
+      const Mk = K.cadreCompute(S), B = K.cadreBPDE(Mk), svg = SH.cadreSVG(Mk, {});
+      return !bad(svg) && B.ht > 0 && B.parM2 > 0 && K.cadre3D(Mk).faces.length > 20 && (m !== 'dalot' || Math.abs(Mk.W - (15 * Mk.geo.B + 14 * Mk.S.cadre.jb)) < 1e-9);
+    }) && K.cadreNormalize({ cadre: { type: 'portique', n: 5 } }).cadre.n === 2;
+    ok(okK, 'cadres, portiques (1 ou 2 ouvertures) et dalots en blocs : planche, métré, BPDE et 3D sans valeur invalide');
+  }
   { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
     const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
     const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));

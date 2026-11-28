@@ -16,6 +16,7 @@ body{font-family:var(--ui);font-size:12px;color:var(--txt);background:var(--bg);
 header{display:flex;align-items:center;gap:14px;padding:8px 14px;border-bottom:1px solid var(--line);background:#fff}
 header .brand{font:700 16px Georgia,serif;color:#0c0e14;text-decoration:none}header .brand span{color:var(--acc)}
 header .t{font-weight:600}header .sub{color:var(--mute)}
+header .fam{margin-left:auto;display:flex;gap:4px}header .fam a{border:1px solid var(--line);border-radius:6px;padding:4px 10px;text-decoration:none;color:var(--txt)}header .fam a:hover{border-color:var(--acc)}header .fam a.on{background:var(--acc);border-color:var(--acc);color:#fff}
 header .r{margin-left:auto;display:flex;gap:10px;align-items:center}header a{color:var(--mute)}header a:hover{color:var(--acc)}
 .bar{display:flex;align-items:flex-end;gap:2px;padding:6px 10px 0;background:var(--chrome);border-bottom:1px solid var(--line)}
 .mtab{border:1px solid transparent;border-bottom:none;background:none;padding:6px 14px;font:inherit;border-radius:5px 5px 0 0;cursor:pointer;color:var(--txt)}
@@ -50,14 +51,14 @@ table.bp td.pu input{width:90px;text-align:right;border:1px solid var(--line);bo
 table.bp td.pu input.own{background:#fff2cc;border-color:#d6a700}
 .bpk{display:flex;gap:12px;margin-top:12px}.bpk div{flex:1;border:1px solid var(--line);border-radius:6px;padding:8px 10px}.bpk span{display:block;color:var(--mute)}.bpk b{font-size:16px}
 .hint{color:var(--mute);font-size:11.5px}
-@media (max-width:760px){.pc{position:static;width:100%;max-height:45vh}.main{position:static;height:55vh}.stage{display:flex;flex-direction:column;overflow:auto}header .sub{display:none}}
+@media (max-width:760px){header .fam a{padding:3px 5px;font-size:11px}.pc{position:static;width:100%;max-height:45vh}.main{position:static;height:55vh}.stage{display:flex;flex-direction:column;overflow:auto}header .sub{display:none}}
 </style>
 </head>
 <body>
 <header>
   <a class="brand" href="/">BridgeAI <span>Studios</span></a>
   <span class="t">Bridge Composer</span><span class="sub">— Cadres, portiques et dalots</span>
-  <div class="r"><a href="composer.html">← Ponts à poutres et ponts-dalles</a></div>
+  <nav class="fam" aria-label="Familles d’ouvrages"><a href="composer.html?famille=poutres">Ponts à poutres</a><a href="composer.html?famille=dalle">Ponts-dalles</a><a class="on" href="cadres.html">Cadres et portiques</a><a href="composer.html?famille=mixte">Ponts mixtes</a></nav>
 </header>
 <div class="bar" id="bar"></div>
 <div class="stage">

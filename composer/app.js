@@ -629,6 +629,28 @@
      on configure l'ouvrage ici, toutes les planches se mettent à jour ───────── */
   const pcOpen = new Set(), pcShut = new Set();
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
+  /* familles d'ouvrages (carte du Composer) */
+  const FAMS = {
+    poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PRAD · PPBA', types: ['VIPP', 'PRAD', 'PPBA'] },
+    dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
+    cadre: { nom: 'Cadres et portiques', sous: 'cadres · portiques · dalots', types: [] },
+    mixte: { nom: 'Ponts mixtes', sous: 'poutrelles enrobées · bipoutres', types: ['PRP', 'MIXTE'] },
+  };
+  const famOf = (t) => { const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
+  function setFamille(k) {
+    if (k === 'cadre') { location.href = 'cadres.html'; return; }
+    if (!FAMS[k]) return;
+    S = familleDepart(k); side = 'G'; SVc = null; selId = 'tablier'; view = 'plan'; recompute(true);
+  }
+  /* ouvrage de départ de chaque famille : PRO2334 (KLE) pour les ponts à poutres, gabarit KLE en dalle ou en mixte pour les autres */
+  function familleDepart(k) {
+    if (k === 'poutres' && VIT) return C.normalize(JSON.parse(JSON.stringify(C.vitrine)));
+    const tr = k === 'dalle' ? [12, 15, 12] : [30, 40, 30];
+    let D = C.gabaritKLE ? C.normalize(C.gabaritKLE({ type: 'VIPP', travees: tr })) : C.normalize(C.defaults('route'));
+    D.travees = tr.slice(); D.tablier.type = k === 'dalle' ? 'PSIDA' : 'MIXTE'; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; D.tablier.deux = false; delete D.gauche; delete D.droit;
+    D.projet = Object.assign({}, D.projet, { nom: k === 'dalle' ? 'Pont-dalle' : 'Pont mixte', ouvrage: k === 'dalle' ? 'Pont-dalle PSI-DA 12 + 15 + 12 m (gabarit KLE)' : 'Bipoutre mixte 30 + 40 + 30 m' });
+    return C.normalize(D);
+  }
   function renderPC() {
     const el = $('#pc'); if (!el || el.hidden) return;
     const GS = globalS(), S = SV();   // le panneau lit le pont actif (deux ouvrages) ou l'ouvrage entier
@@ -643,9 +665,12 @@
           + `<small>Tablier, piles, culées et fondations se saisissent pour le pont ${side === 'G' ? 'gauche' : 'droit'} ; les planches et la 3D montrent ce pont.</small>`
           : '<small>Cochez pour saisir et dessiner séparément le pont gauche et le pont droit (sinon, les deux tabliers sont identiques).</small>') + '</div>';
     }
+    { const fc = famOf(S.tablier.type);   // les quatre familles du Composer : la carte n'affiche que les tabliers de la famille choisie
+      const ft = '<div class="pcfam">' + Object.keys(FAMS).map((k) => `<button type="button" data-pcx="fam:${k}" class="${k === fc ? 'on' : ''}" title="${esc(FAMS[k].sous)}"><b>${FAMS[k].nom}</b><small>${FAMS[k].sous}</small></button>`).join('') + '</div>';
+      const i = h.indexOf('</small></div>') + '</small></div>'.length; h = h.slice(0, i) + ft + h.slice(i); }
     h += sec('gen', 'Général', '', tab(
       pSel('Type d’ouvrage', 'usage', [['route', 'Pont-route'], ['rail', 'Pont-rail']])
-      + pSel('Tablier', 'tablier.type', C.TYPE_KEYS.map((k) => [k, C.TYPES[k].nom]))
+      + pSel('Tablier', 'tablier.type', FAMS[famOf(S.tablier.type)].types.filter((k) => C.TYPES[k]).map((k) => [k, C.TYPES[k].nom + ' — ' + C.TYPES[k].titre]))
       + `<tr><td>Nombre de travées</td><td class="v"><div class="pcn"><button type="button" class="mini" data-cmd="delSpan"${n <= 1 ? ' disabled' : ''} title="Retirer la dernière travée">−</button><b>${n}</b><button type="button" class="mini" data-cmd="addSpan"${n >= 12 ? ' disabled' : ''} title="Ajouter une travée">+</button></div></td></tr>`
       + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
       + pNum('Biais', 'biais', 'gr')
@@ -1763,6 +1788,7 @@
   };
   { const pc = $('#pc');
     pc.addEventListener('click', (ev) => { const x = ev.target.closest('[data-pcx]'); if (!x) return; const [c, v] = x.dataset.pcx.split(':');
+      if (c === 'fam') { setFamille(v); return; }
       if (c === 'side') { side = v; saveUI('side', v); recompute('nohist'); } else if (c === 'dup') { dupliquer(v); recompute(true); } });
     pc.addEventListener('click', (ev) => { const r = ev.target.closest('[data-pcs]'); if (!r) return; const id = r.dataset.pcs; if (pcOpen.has(id)) pcOpen.delete(id); else pcOpen.add(id); select(id, { pop: false, keepView: true }); });
     pc.addEventListener('toggle', (ev) => { const d = ev.target; if (d.dataset && d.dataset.pc) { if (d.open) pcShut.delete(d.dataset.pc); else pcShut.add(d.dataset.pc); } }, true); }
@@ -2188,6 +2214,7 @@
   let firstVisit = false;
   try { firstVisit = !localStorage.getItem(KEY); } catch (e) { /* stockage indisponible */ }
   renderVtools();
+  { const f = new URLSearchParams(location.search).get('famille'); if (f && FAMS[f] && f !== 'cadre') S = familleDepart(f); }
   recompute(true);
   try { if (JSON.parse(localStorage.getItem(UIKEY) || '{}').ai) aiShow(true); } catch (e) { /* idem */ }
   window.addEventListener('resize', placePop);

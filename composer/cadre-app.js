@@ -38,7 +38,7 @@
       + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Nombre de plots (joints)', 'cadre.nL', ''));
     h += sec('Épaisseurs et goussets', num('Traverse', 'cadre.et', 'm') + (P ? '' : num('Radier', 'cadre.er', 'm')) + num('Piédroits de rive', 'cadre.ep', 'm') + (c.n > 1 ? num('Piédroits intermédiaires', 'cadre.ei', 'm') : '')
       + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm')));
-    if (!P) h += sec('Blocs juxtaposés', num('Nombre de blocs', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + num('Joint entre blocs', 'cadre.jb', 'm'), c.blocs > 1);
+    if (!P) h += sec('Blocs juxtaposés', num('Nombre de blocs', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + num('Joint entre blocs', 'cadre.jb', 'm'), c.blocs > 1 || c.type === 'dalot');
     if (P) h += sec('Semelles', num('Largeur B', 'cadre.sem.B', 'm') + num('Épaisseur', 'cadre.sem.e', 'm') + num('Débord avant (rive)', 'cadre.sem.av', 'm') + num('Gros béton', 'cadre.sem.gb', 'm'));
     h += sec('Têtes', sel('Type de tête', 'cadre.tete.type', [['aile', 'Murs en aile'], ['U', 'Murs en U'], ['soutenement', 'Murs de soutènement (SETRA)'], ['aucune', 'Sans mur de tête']])
       + (t.type === 'U' ? chk('Parafouille', 'cadre.tete.para') : '')
