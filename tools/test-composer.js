@@ -146,6 +146,13 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
       return C.coffrageList(Mx).every(([k]) => { const v = C.coffrageSVG(Mx, k.slice(4)); return v.length > 3000 && !bad(v); }) && !bad(C.sheetSVG(Mx, { planche: 1 })); });
     ok(okV, 'formes d’appuis, fondations et cotes de poutre personnalisées : planches valides');
   }
+  { // tabliers jumelés traités comme deux ouvrages : chaque pont a sa moitié de largeur, ses poutres et ses réglages propres
+    const S = C.normalize(require('../composer/vitrine.js').vitrine); S.tablier.deux = true; S.droit = { tablier: { p: { n: 5 } } };
+    const G = C.compute(C.ouvrageS(S, 'G')), D = C.compute(C.ouvrageS(S, 'D'));
+    const okD = Math.abs(G.W - 10.5) < 1e-6 && Math.abs(D.W - 10.5) < 1e-6 && G.sec.bear.length === 4 && D.sec.bear.length === 5
+      && [G, D].every((Mx) => C.coffrageList(Mx).every(([k]) => !bad(C.coffrageSVG(Mx, k.slice(4)))) && !bad(C.sheetSVG(Mx, { planche: 1 })));
+    ok(okD, 'jumelés en deux ouvrages : pont gauche (4 poutres) et pont droit (5 poutres) dessinés séparément');
+  }
   ok(okG, 'gabarit KLE : 5 ponts à poutres VIPP / PPBA générés (plan d’ensemble, 3D) sans valeur invalide');
 }
 console.log(fails ? fails + ' échec(s)' : 'Tous les contrôles passent.');

@@ -20,6 +20,11 @@
   let S = (keepPrev && (prevS || loadPrev())) || VIT || prevS || C.normalize(C.defaults('route'));
   const vitShown = !!VIT && S === VIT;
   function loadPrev() { try { const t = localStorage.getItem(PREVKEY); return t ? C.normalize(JSON.parse(t)) : null; } catch (e) { return null; } }
+  /* tabliers jumelés traités comme deux ouvrages : côté actif ('G' / 'D') et état brut de ce pont (valeurs affichées dans le panneau) */
+  let side = 'G', SVc = null;
+  const deux = () => C.deuxOuvrages(S);
+  const SV = () => (deux() ? (SVc || (SVc = C.ouvrageRaw(S, side))) : S);
+  const globalS = () => S;
   let M = null, view = 'plan', menu = 'resultats', selId = 'tablier', picked = false, showDims = true, wire = false, diagK = 'M';
   const openT = [];
   const expanded = new Set(['tablier', 'travees', 'appuis']);
@@ -28,6 +33,7 @@
   function load() { try { const t = localStorage.getItem(KEY); return t ? C.normalize(JSON.parse(t)) : null; } catch (e) { return null; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } }
   function saveUI(k, v) { try { const u = JSON.parse(localStorage.getItem(UIKEY) || '{}'); u[k] = v; localStorage.setItem(UIKEY, JSON.stringify(u)); } catch (e) { /* idem */ } }
+  try { if (JSON.parse(localStorage.getItem(UIKEY) || '{}').side === 'D') side = 'D'; } catch (e) { /* stockage indisponible */ }
 
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   function setPath(o, p, v) {
@@ -355,15 +361,15 @@
   const G = (t) => `<tr class="grp"><td colspan="2">${t}</td></tr>`;
   const pNum = (label, path, unit, o) => {
     o = o || {};
-    const v = o.val !== undefined ? o.val : getPath(S, path);
+    const v = o.val !== undefined ? o.val : getPath(SV(), path);
     return `<tr><td title="${esc(label)}">${label}</td><td class="v"><div class="u"><input type="text" inputmode="decimal" data-k="${path}" value="${esc(show(v))}" placeholder="${esc(o.ph || '')}" aria-label="${esc(label)}"><span>${unit || ''}</span></div></td></tr>`;
   };
-  const pTxt = (label, path) => `<tr><td>${label}</td><td class="v"><input type="text" class="txt" data-k="${path}" data-txt="1" value="${esc(getPath(S, path) || '')}" aria-label="${esc(label)}"></td></tr>`;
+  const pTxt = (label, path) => `<tr><td>${label}</td><td class="v"><input type="text" class="txt" data-k="${path}" data-txt="1" value="${esc(getPath(SV(), path) || '')}" aria-label="${esc(label)}"></td></tr>`;
   const pSel = (label, path, opts) => {
-    const v = String(getPath(S, path));
+    const v = String(getPath(SV(), path));
     return `<tr><td>${label}</td><td class="v"><select data-k="${path}" data-sel="1" aria-label="${esc(label)}">${opts.map(([val, t]) => `<option value="${esc(val)}"${String(val) === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></td></tr>`;
   };
-  const pChk = (label, path, dis) => `<tr><td>${label}</td><td class="v"><input type="checkbox" data-k="${path}" data-chk="1"${getPath(S, path) ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${esc(label)}"></td></tr>`;
+  const pChk = (label, path, dis) => `<tr><td>${label}</td><td class="v"><input type="checkbox" data-k="${path}" data-chk="1"${getPath(SV(), path) ? ' checked' : ''}${dis ? ' disabled' : ''} aria-label="${esc(label)}"></td></tr>`;
   const pRO = (label, val) => `<tr class="ro"><td title="${esc(label)}">${label}</td><td>${val}</td></tr>`;
   const pNote = (t) => `<tr class="note"><td colspan="2">${t}</td></tr>`;
   const pBtns = (b) => `<tr class="btns"><td colspan="2">${b}</td></tr>`;
@@ -375,7 +381,7 @@
     const isC = s.kind === 'culee', g = s.geo, f = s.fo, pie = f.mode === 'pieux', tr = M.trace && M.trace.sup[s.j].H != null;
     const P = isC ? 'culees' : 'piles', dp = P + '.dim.', fp = P + '.fdim.';
     const box = (x, y, inner, ro) => `<label class="ski${ro ? ' ro' : ''}" style="left:${x}%;top:${y}%">${inner}</label>`;
-    const inp = (path, x, y, auto, pre, unit, d) => { const v = getPath(S, path); return box(x, y, `<b>${pre}</b><input type="text" inputmode="decimal" data-k="${path}" value="${v > 0 ? esc(show(v)) : ''}" placeholder="${esc(fr(auto, d == null ? 2 : d))}" aria-label="${pre}"><i>${unit == null ? 'm' : unit}</i>`); };
+    const inp = (path, x, y, auto, pre, unit, d) => { const v = getPath(SV(), path); return box(x, y, `<b>${pre}</b><input type="text" inputmode="decimal" data-k="${path}" value="${v > 0 ? esc(show(v)) : ''}" placeholder="${esc(fr(auto, d == null ? 2 : d))}" aria-label="${pre}"><i>${unit == null ? 'm' : unit}</i>`); };
     const hIn = (x, y) => (tr ? box(x, y, `<b>H</b><span>${fr(s.H, 2)}</span><i>tracé</i>`, true)
       : box(x, y, `<b>H</b><input type="text" inputmode="decimal" data-k="${isC ? 'culees.hauteurs.' + (s.j === 0 ? 0 : 1) : 'piles.hauteurs.' + (s.j - 1)}" value="${esc(show(s.H))}" aria-label="Hauteur"><i>m</i>`));
     const C_ = 'fill:#e9ecef;stroke:#2b2e36;stroke-width:1.2', Cc = 'fill:#e3e6ea;stroke:#2b2e36;stroke-width:1.2', Dm = 'stroke:#e03131;stroke-width:.8;fill:none';
@@ -625,9 +631,18 @@
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:');
   function renderPC() {
     const el = $('#pc'); if (!el || el.hidden) return;
+    const GS = globalS(), S = SV();   // le panneau lit le pont actif (deux ouvrages) ou l'ouvrage entier
     const rail = S.usage === 'rail', n = S.travees.length, tab = (x) => `<table class="pg"><tbody>${x}</tbody></table>`;
     const sec = (k, t, sub, body) => `<details class="pcs" data-pc="${k}"${pcShut.has(k) ? '' : ' open'}><summary>${t}${sub ? `<span>${sub}</span>` : ''}</summary>${body}</details>`;
     let h = `<div class="pch"><b>PANNEAU DE CONTRÔLE</b><small>${esc(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — ${n} travée${n > 1 ? 's' : ''} · ${fr(M.Ltot, 2)} m · W ${fr(M.W, 2)} m</small></div>`;
+    if (GS.tablier.jumeaux) {
+      const d2 = !!GS.tablier.deux;
+      h += `<div class="pcj"><label><input type="checkbox" data-k="tablier.deux" data-chk="1"${d2 ? ' checked' : ''}> Tabliers jumelés : <b>deux ouvrages distincts</b></label>`
+        + (d2 ? `<div class="pcseg"><button type="button" data-pcx="side:G" class="${side === 'G' ? 'on' : ''}">Pont gauche</button><button type="button" data-pcx="side:D" class="${side === 'D' ? 'on' : ''}">Pont droit</button></div>`
+          + `<div class="pcdup"><button type="button" data-pcx="dup:G">Dupliquer gauche → droit</button><button type="button" data-pcx="dup:D">Dupliquer droit → gauche</button></div>`
+          + `<small>Tablier, piles, culées et fondations se saisissent pour le pont ${side === 'G' ? 'gauche' : 'droit'} ; les planches et la 3D montrent ce pont.</small>`
+          : '<small>Cochez pour saisir et dessiner séparément le pont gauche et le pont droit (sinon, les deux tabliers sont identiques).</small>') + '</div>';
+    }
     h += sec('gen', 'Général', '', tab(
       pSel('Type d’ouvrage', 'usage', [['route', 'Pont-route'], ['rail', 'Pont-rail']])
       + pSel('Tablier', 'tablier.type', C.TYPE_KEYS.map((k) => [k, C.TYPES[k].nom]))
@@ -637,7 +652,7 @@
       + (rail ? pNum('Nombre de voies', 'profil.nbVoiesFer', '') + pNum('Entraxe des voies', 'profil.entraxe', 'm')
         : pNum('Trottoir gauche', 'profil.trottoirG', 'm') + pNum('Chaussée (roulable)', 'profil.roulable', 'm') + pNum('Trottoir droit', 'profil.trottoirD', 'm'))
       + pRO('Largeur du tablier W', '<b>' + fr(M.W, 2) + ' m</b>')
-      + pChk('Deux tabliers jumelés', 'tablier.jumeaux') + (S.tablier.jumeaux ? pNum('Largeur du joint', 'tablier.joint', 'm', { val: S.tablier.joint }) : '')
+      + (GS.tablier.deux ? '' : pChk('Deux tabliers jumelés', 'tablier.jumeaux') + (S.tablier.jumeaux ? pNum('Largeur du joint', 'tablier.joint', 'm', { val: S.tablier.joint }) : ''))
       + pNum('Hauteur du tablier', 'tablier.h', 'm', { val: S.tablier.h || '', ph: fr(M.pd.h, 2) + ' (auto)' })));
     if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab) {   // tablier : toutes les cotes de la poutre, du hourdis et des prédalles (vide = modèle)
       const I = M.sec.info, pp = (l, k, d, u) => pNum(l, 'tablier.p.' + k, u == null ? 'm' : u, { val: S.tablier.p && S.tablier.p[k] > 0 ? S.tablier.p[k] : '', ph: fr(d, k === 'n' ? 0 : 3) });
@@ -1458,8 +1473,9 @@
 
   /* ───────── Calcul et rendu d'ensemble ───────── */
   function recompute(full) {
-    try { M = C.compute(S); } catch (err) { console.error(err); return; }
-    if (M.trace) { S.piles.hauteurs = M.S.piles.hauteurs.slice(); S.culees.hauteurs = M.S.culees.hauteurs.slice(); S.biais = M.S.biais; }
+    SVc = null;
+    try { M = C.compute(deux() ? C.ouvrageS(S, side) : S); } catch (err) { console.error(err); return; }
+    if (M.trace && !deux()) { S.piles.hauteurs = M.S.piles.hauteurs.slice(); S.culees.hauteurs = M.S.culees.hauteurs.slice(); S.biais = M.S.biais; }
     try { M.an = C.analyse(M); } catch (err) { console.error(err); M.an = null; }
     if (full !== 'nohist') pushHist();
     keepFocus(() => { renderTree(); renderProps(); renderRibbon(); renderView(); renderEditor(); renderPC(); });
@@ -1495,8 +1511,20 @@
   }
   function setValue(k, v) {
     if (k === 'usage') return setUsage(v);
+    SVc = null;
+    if (deux() && /^(tablier|piles|culees|fond|profil)\./.test(k) && !['tablier.jumeaux', 'tablier.deux', 'tablier.joint'].includes(k)) {   // réglage propre au pont actif
+      const key = side === 'G' ? 'gauche' : 'droit', o = S[key] = S[key] && typeof S[key] === 'object' ? S[key] : {};
+      if (k === 'tablier.type') { setPath(o, 'tablier.type', v); setPath(o, 'tablier.h', 0); setPath(o, 'tablier.continu', null); return; }
+      setPath(o, k, v); return;
+    }
     if (k === 'tablier.type') { S.tablier.type = v; S.tablier.continu = null; S.tablier.h = 0; return; }
     setPath(S, k, v);
+  }
+  /* copie des réglages d'un pont sur l'autre (trottoirs permutés : le bord extérieur change de côté) */
+  function dupliquer(from) {
+    const a = from === 'G' ? 'gauche' : 'droit', b = from === 'G' ? 'droit' : 'gauche', c = JSON.parse(JSON.stringify(S[a] || {}));
+    if (c.profil) { const t = c.profil.trottoirG; c.profil.trottoirG = c.profil.trottoirD; c.profil.trottoirD = t; Object.keys(c.profil).forEach((k) => c.profil[k] === undefined && delete c.profil[k]); }
+    S[b] = c; SVc = null;
   }
   const slug = () => (S.projet.nom || 'ouvrage').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'ouvrage';
   function download(name, data, type) {
@@ -1659,6 +1687,8 @@
     recompute(false);
   };
   { const pc = $('#pc');
+    pc.addEventListener('click', (ev) => { const x = ev.target.closest('[data-pcx]'); if (!x) return; const [c, v] = x.dataset.pcx.split(':');
+      if (c === 'side') { side = v; saveUI('side', v); recompute('nohist'); } else if (c === 'dup') { dupliquer(v); recompute(true); } });
     pc.addEventListener('click', (ev) => { const r = ev.target.closest('[data-pcs]'); if (!r) return; const id = r.dataset.pcs; if (pcOpen.has(id)) pcOpen.delete(id); else pcOpen.add(id); select(id, { pop: false, keepView: true }); });
     pc.addEventListener('toggle', (ev) => { const d = ev.target; if (d.dataset && d.dataset.pc) { if (d.open) pcShut.delete(d.dataset.pc); else pcShut.add(d.dataset.pc); } }, true); }
   ['#props', '#ribbon', '#res', '#edIn', '#pc'].forEach((s) => {

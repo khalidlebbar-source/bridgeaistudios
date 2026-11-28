@@ -1180,9 +1180,9 @@
       if (isC && mode === 'pieux' && geo.type === 'enterree' && !geo.colonnes) {
         fo = fondation(Sx, N, geo.sommier.b, W, 'pieux', { min: 3, uneRangee: true, sansMassif: true, ov: Sx.culees.fdim, ys: Sx.culees.pieuxPos });
         if (fo.Lx > geo.sommier.b + 1e-6) { // sommier élargi pour deux rangées de pieux
-          const sp = geo.parts.find((p) => /^Sommier/.test(p.des)), b0 = geo.sommier.b;
+          const sp = geo.parts.find((p) => /^(Sommier|Chevêtre)/.test(p.des)), b0 = geo.sommier.b;
           geo.sommier.b = fo.Lx;
-          sp.V *= fo.Lx / b0; sp.des = 'Sommier ' + fr(fo.Lx, 2) + ' × ' + fr(geo.sommier.h, 2) + ' m (2 rangées de pieux)';
+          if (sp) { sp.V *= fo.Lx / b0; sp.des = 'Sommier ' + fr(fo.Lx, 2) + ' × ' + fr(geo.sommier.h, 2) + ' m (2 rangées de pieux)'; }
           geo.V = sum(geo.parts.map((p) => p.V));
         }
       } else if (!isC && geo.fut && geo.fut.paires && S.piles.massifs !== false && (() => {
@@ -1331,9 +1331,40 @@
     };
   }
 
+  /* ───────── Tabliers jumelés traités comme deux ouvrages (gauche / droit) ─────────
+     L'état commun décrit la paire ; chaque ouvrage est une moitié (largeur (W − joint) / 2, poutres, fûts et pieux de son côté),
+     à laquelle s'ajoutent ses réglages propres S.gauche / S.droit (cotes saisies pour ce pont seul). */
+  const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
+  function deepMerge(a, b) { Object.keys(b || {}).forEach((k) => { if (isObj(b[k]) && isObj(a[k])) deepMerge(a[k], b[k]); else a[k] = JSON.parse(JSON.stringify(b[k])); }); return a; }
+  function deuxOuvrages(S) { return !!(S && S.tablier && S.tablier.jumeaux && S.tablier.deux); }
+  function ouvrageRaw(S0, side) {
+    const S = normalize(S0), M0 = compute(S), j = S.tablier.joint, W = M0.W, Wh = (W - j) / 2, sh = (side === 'G' ? 1 : -1) * (Wh + j) / 2;
+    const B = JSON.parse(JSON.stringify(S0)); delete B.gauche; delete B.droit;
+    B.tablier = Object.assign({}, B.tablier, { jumeaux: false, deux: false });
+    const keep = (a) => { if (!Array.isArray(a)) return a; const r = a.filter((x) => (side === 'G' ? x < 0 : x > 0)).map((x) => Math.round((x + sh) * 1000) / 1000); return r.length >= 2 ? r : null; };
+    if (B.tablier.pos) B.tablier.pos = keep(B.tablier.pos);
+    if (B.culees) { if (B.culees.pos) B.culees.pos = keep(B.culees.pos); if (B.culees.pieuxPos) B.culees.pieuxPos = keep(B.culees.pieuxPos);
+      if (Array.isArray(B.culees.par)) B.culees.par = B.culees.par.map((p) => { if (!p) return p; p = Object.assign({}, p); if (p.pos) p.pos = keep(p.pos); if (p.pieuxPos) p.pieuxPos = keep(p.pieuxPos);
+        if (p.fdim) { p.fdim = Object.assign({}, p.fdim); ['L', 'Ly'].forEach((k) => { if (p.fdim[k] > 0) p.fdim[k] = Math.round((p.fdim[k] - j) / 2 * 100) / 100; }); } return p; }); }
+    const half = (o, keys) => { if (!o) return; keys.forEach((k) => { if (o[k] > 0) o[k] = k === 'n' || k === 'm' ? Math.max(1, Math.round(o[k] / 2)) : Math.round((o[k] - j) / 2 * 100) / 100; }); };
+    if (B.piles) { B.piles = Object.assign({}, B.piles, { dim: Object.assign({}, B.piles.dim), fdim: Object.assign({}, B.piles.fdim) }); half(B.piles.dim, ['n', 'Lch']); delete B.piles.dim.cp; half(B.piles.fdim, ['L', 'Ly']); }
+    if (B.culees) { B.culees = Object.assign({}, B.culees, { dim: Object.assign({}, B.culees.dim), fdim: Object.assign({}, B.culees.fdim) }); half(B.culees.dim, ['n']); half(B.culees.fdim, ['L', 'Ly']); }
+    B.profil = Object.assign({}, S.profil, B.profil || {});
+    if (S.usage !== 'rail') {
+      const out = side === 'G' ? S.profil.trottoirG : S.profil.trottoirD, inn = 0.5;
+      B.profil.trottoirG = side === 'G' ? out : inn; B.profil.trottoirD = side === 'G' ? inn : out; B.profil.roulable = Math.max(3, Math.round((Wh - out - inn) * 100) / 100);
+    }
+    B.profil.largeurForcee = Math.round(Wh * 100) / 100;
+    B.projet = Object.assign({}, B.projet, { ouvrage: (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + (side === 'G' ? ' — pont gauche' : ' — pont droit') });
+    const ov = S0[side === 'G' ? 'gauche' : 'droit'];
+    if (isObj(ov)) deepMerge(B, ov);
+    return B;
+  }
+  function ouvrageS(S0, side) { return normalize(ouvrageRaw(S0, side)); }
+
   return {
     fr, frn, TYPES, TYPE_KEYS, CLASSES_BETON, hypDefaults, PILES, CULEES, PRIX, HEB, ELASTO,
-    defaults, normalize, compute, seatDrop, aboutD, typeStatus, predimH, profilEnTravers, lrAt, xyAt, tnAt, normTrace, culeeProfil,
+    defaults, normalize, compute, deuxOuvrages, ouvrageRaw, ouvrageS, seatDrop, aboutD, typeStatus, predimH, profilEnTravers, lrAt, xyAt, tnAt, normTrace, culeeProfil,
     _int: { eta, etaInt, axleMax, lm71, sw2, area, coffLen, appareil, kCont },
   };
 });
