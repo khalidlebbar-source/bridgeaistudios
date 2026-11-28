@@ -2284,19 +2284,36 @@
   if (!/[?&](famille|nouveau)\b/.test(location.search)) {
     /* vignettes : vraies vues 3D du Composer (moteur render3D), ouvrages types courts */
     const strip = (svg, w, h) => svg.replace('<svg ', `<svg width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" `).replace(/<g style="pointer-events:none[\s\S]*?<\/g><\/svg>/, '</svg>');
-    const gab = (type, tr, f) => { const D = C.normalize(C.gabaritKLE({ type: type === 'PSIDA' || type === 'MIXTE' ? 'VIPP' : type, travees: tr })); D.travees = tr.slice(); D.tablier.type = type; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; delete D.gauche; delete D.droit; if (f) f(D); return C.normalize(D); };
+    /* modèles des vignettes : 3 travées, piles sur semelle et pieux, culées remblayées sur semelle et pieux */
+    const gab = (type, tr, f) => {
+      const D = C.gabaritKLE({ type: type === 'PSIDA' || type === 'MIXTE' ? 'VIPP' : type, travees: tr, fondPiles: 'pieux', fondCulees: 'pieux', hPiles: tr.slice(1).map(() => 8), hCulees: [7, 7] });
+      D.travees = tr.slice(); D.tablier.type = type; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; delete D.gauche; delete D.droit;
+      if (type !== 'PSIDA') D.piles = { type: 'marteau', hauteurs: D.piles.hauteurs, dim: { a: 1.5, bf: 2.2, bch: 3.0, hch: 1.8, h2: 1.0 }, fdim: { Lx: 6.0, Ly: 6.0, e: 1.5, nr: 2, m: 2 } };
+      D.culees = { type: 'remblayee', retours: 'U', gg: true, dalleTransition: true, hauteurs: [7, 7], dim: { egg: 0.3, Ldt: 4.0 }, fdim: { Lx: 6.0, Ly: 11.0, e: 1.5, nr: 2, m: 3 } };
+      D.fond = Object.assign({}, D.fond, { piles: 'pieux', culees: 'pieux', diam: 1.0, long: 8 });
+      if (f) f(D); return C.normalize(D);
+    };
     const cam = (yaw, pitch, zoom) => ({ yaw, pitch, zoom, panX: 0, panY: 0 });
-    const v3 = (S_, c) => strip(C.render3D(C.build3DH(C.compute(S_)), c, { width: 420, height: 240 }), 420, 240);
-    const SK = {};
-    const sk = (k, f) => { try { SK[k] = f(); } catch (e) { SK[k] = ''; } };
-    sk('poutres', () => v3(gab('VIPP', [33, 33, 33]), cam(-0.95, 0.2, 1.55)));
-    sk('dalle', () => v3(gab('PSIDA', [14, 18, 14]), cam(-0.85, 0.22, 1.2)));
-    sk('mixte', () => v3(gab('MIXTE', [35, 45, 35]), cam(-0.95, 0.2, 1.55)));
-    sk('hybride', () => v3(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; }), cam(-0.95, 0.2, 1.55)));
+    const v3 = (M_, c) => strip(C.render3D(C.build3DH(M_), c, { width: 420, height: 240 }), 420, 240);
+    /* coupe type du tablier (dessin du Composer, sans cotes ni textes) */
+    const coupe = (sc, id) => { sc.P = sc.P.filter((q) => q.k === 'poly' && !['lead', 'arrowF', 'pente', 'axe', 'axeC', 'cote', 'note'].includes(q.lay)); return C.toSVG(sc, { width: 420, kp: 1.6, pad: 4, id, dims: false }); };
+    const inner = (x) => x.slice(x.indexOf('>') + 1, x.lastIndexOf('</svg>')), vbx = (x) => (x.match(/viewBox="([^"]+)"/) || [0, '0 0 100 40'])[1];
+    const pair = (a, b) => `<svg viewBox="0 0 420 120"><svg x="0" y="0" width="205" height="120" viewBox="${vbx(a)}">${inner(a)}</svg><svg x="215" y="0" width="205" height="120" viewBox="${vbx(b)}">${inner(b)}</svg></svg>`;
+    const SK = {}, CT = {};
+    const sk = (k, f) => { try { const r = f(); SK[k] = r[0]; CT[k] = r[1]; } catch (e) { SK[k] = SK[k] || ''; CT[k] = CT[k] || ''; } };
+    const fam = (k, S_, c) => sk(k, () => { const M_ = C.compute(S_); return [v3(M_, c), coupe(C.secScene(M_, { part: 'tablier' }), 'acc-' + k)]; });
+    fam('poutres', gab('VIPP', [33, 33, 33]), cam(-0.95, 0.2, 1.7));
+    fam('dalle', gab('PSIDA', [14, 18, 14]), cam(-0.85, 0.22, 1.35));
+    fam('mixte', gab('MIXTE', [35, 45, 35]), cam(-0.95, 0.2, 1.7));
+    sk('hybride', () => {
+      const M_ = C.compute(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; })), Md = C.compute(gab('PSIDA', [16, 16]));
+      return [v3(M_, cam(-0.95, 0.2, 1.7)), pair(coupe(C.secScene(M_, { part: 'tablier' }), 'acc-hy1'), coupe(C.secScene(Md, { part: 'tablier' }), 'acc-hy2'))];
+    });
     sk('cadre', () => {   // PIPO (portique ouvert) et cadre fermé à goussets
       const K1 = C.cadreCompute(C.cadreNormalize(C.cadreDefaults(null))), K2 = C.cadreCompute(C.cadreNormalize(C.cadreDefaults('cadre')));
       const a = strip(C.render3D(C.cadre3D(K1), cam(-0.35, 0.28, 1.75), { width: 210, height: 240 }), 210, 240), b = strip(C.render3D(C.cadre3D(K2), cam(-0.3, 0.25, 1.7), { width: 210, height: 240 }), 210, 240);
-      return `<svg viewBox="0 0 420 240"><svg x="0" y="0" width="210" height="240"${a.slice(4, a.indexOf('>'))}>${a.slice(a.indexOf('>') + 1)}<svg x="210" y="0" width="210" height="240"${b.slice(4, b.indexOf('>'))}>${b.slice(b.indexOf('>') + 1)}<text x="105" y="228" class="cap">PIPO</text><text x="315" y="228" class="cap">Cadre à goussets</text></svg>`;
+      return [`<svg viewBox="0 0 420 240"><svg x="0" y="0" width="210" height="240"${a.slice(4, a.indexOf('>'))}>${a.slice(a.indexOf('>') + 1)}<svg x="210" y="0" width="210" height="240"${b.slice(4, b.indexOf('>'))}>${b.slice(b.indexOf('>') + 1)}<text x="105" y="228" class="cap">PIPO</text><text x="315" y="228" class="cap">Cadre à goussets</text></svg>`,
+        pair(coupe(C.cadreScenes(K1).ct(K1), 'acc-k1'), coupe(C.cadreScenes(K2).ct(K2), 'acc-k2'))];
     });
     const COL = { poutres: '150,205,70', dalle: '74,134,232', cadre: '214,128,72', mixte: '60,170,210', hybride: '150,110,220' };
     const css = `@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Outfit:wght@300;400;500&display=swap');
@@ -2314,7 +2331,7 @@ background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transpa
 border:1px solid rgba(var(--c),.32);background:linear-gradient(160deg,rgba(var(--c),.20) 0%,rgba(var(--c),.07) 55%,rgba(255,255,255,.015) 100%);transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
 #accueil .grid button:hover,#accueil .grid button:focus-visible{outline:none;transform:translateY(-4px);border-color:rgba(var(--c),.7);box-shadow:0 14px 40px rgba(var(--c),.16);
 background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
-#accueil .v3{border-radius:10px;background:radial-gradient(120% 90% at 50% 30%,rgba(var(--c),.14),rgba(0,0,0,.35));overflow:hidden;aspect-ratio:420/240}#accueil .v3 svg{width:100%;height:100%;display:block}#accueil .v3 .cap{font-size:20px;fill:rgba(232,228,218,.7);text-anchor:middle;font-family:'Outfit',sans-serif}
+#accueil .v3{border-radius:10px;background:radial-gradient(120% 90% at 50% 30%,rgba(var(--c),.14),rgba(0,0,0,.35));overflow:hidden;aspect-ratio:420/240}#accueil .v3 svg{width:100%;height:100%;display:block}#accueil .ct{border-radius:8px;background:rgba(0,0,0,.25);aspect-ratio:420/110;overflow:hidden;padding:4px 6px}#accueil .ct>svg{width:100%;height:100%;display:block;filter:invert(1) hue-rotate(180deg) brightness(.92)}#accueil .v3 .cap{font-size:20px;fill:rgba(232,228,218,.7);text-anchor:middle;font-family:'Outfit',sans-serif}
 #accueil svg .s{fill:rgba(var(--c),.10);stroke:rgba(232,228,218,.75);stroke-width:1.5;stroke-linejoin:round}#accueil svg .f{fill:rgba(var(--c),.28);stroke:rgb(var(--c))}
 #accueil svg .k{fill:none;stroke:rgba(232,228,218,.35);stroke-width:1.2}#accueil svg .d{stroke-dasharray:4 3}
 #accueil svg .o{fill:#0c0e14;stroke:rgb(var(--c));stroke-width:1.5}#accueil svg .w{fill:none;stroke:#3ca9d2;stroke-width:1.5}
@@ -2327,7 +2344,7 @@ background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,r
     ov.id = 'accueil'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choisir le type d’ouvrage');
     ov.innerHTML = `<style>${css}</style><div class="top"><a class="brand" href="/">BridgeAI <span>Studios</span></a><a class="back" href="/">← Accueil du site</a></div>`
       + '<div class="grid">'
-      + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><span class="ty">${FAMS[k].sous}</span><span class="nm">${FAMS[k].nom}</span><span class="go">Composer →</span></button>`).join('') + '</div>';
+      + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><div class="ct">${CT[k] || ''}</div><span class="ty">${FAMS[k].sous}</span><span class="nm">${FAMS[k].nom}</span><span class="go">Composer →</span></button>`).join('') + '</div>';
     ov.addEventListener('click', (ev) => { const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (k !== 'cadre') ov.remove(); setFamille(k); });
     document.body.appendChild(ov);
   }
