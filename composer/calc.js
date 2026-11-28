@@ -908,8 +908,9 @@
       parts.push({ des: 'Mur de front ' + fr(ef, 2) + ' × ' + fr(H - hs, 2) + ' m', V: ef * (H - hs) * W, coff: 2 * (H - hs) * W + 2 * ef * (H - hs), ratio: 90, d: [1, ef, H - hs, W] });
       if (S.culees.retours === 'suspendus') {
         const Lmr = ov('Lmr', 3.50), em = ov('em', 0.35), hm = hgg + hs + 0.5;
-        retours = { mode: 'suspendus', L: Lmr, h: hm, e: em, h2: 0.9 };
-        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Lmr * (hm + 0.9) / 2 * em, coff: 2 * Lmr * (hm + 0.9), ratio: 90, d: [2, Lmr, (hm + 0.9) / 2, em] });
+        const lv = Math.min(ov('lvr', 0.50), Lmr / 2), Am = Lmr * 0.9 + (hm - 0.9) * (Lmr + lv) / 2;   // aire : arase Lr, about hb = 0,90, sous-face inclinée jusqu'à lv du mur
+        retours = { mode: 'suspendus', L: Lmr, h: hm, e: em, h2: 0.9, lv };
+        parts.push({ des: 'Murs en retour suspendus 2 × ' + fr(Lmr, 2) + ' m, ép. ' + fr(em, 2), V: 2 * Am * em, coff: 2 * 2 * Am, ratio: 90, d: [2, Am / Lmr, Lmr, em] });
       } else {
         const Lmr = ov('Lmr', r05(Math.max(3, 0.55 * Ht + 1.0))), em = ov('em', clamp(r05(0.25 + Ht / 40), 0.30, 0.45));
         retours = { mode: 'U', L: Lmr, h: Ht, e: em };

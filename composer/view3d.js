@@ -245,7 +245,15 @@
           const rt = g.retours, er = rt.e;
           ph = 'gg';
           if (rt.mode === 'U') [-1, 1].forEach((sg) => box(X(R.uf), X(R.uE), sg * W / 2, sg * (W / 2 - er), 0, yft));
-          else [-1, 1].forEach((sg) => box(back, back + o * rt.L, sg * W / 2, sg * (W / 2 - er), 0, ySeat - hs - 0.3));
+          else {   // murs en retour suspendus : arase horizontale Lr, about de hauteur hb, sous-face inclinée jusqu'à lv du mur, hauteur H contre le mur
+            const Hm = Math.max(rt.h || 0, -(ySeat - hs - 0.3)), hb = Math.min(rt.h2 || 0.9, Hm), lv = Math.min(rt.lv != null ? rt.lv : 0.5, rt.L * 0.5);
+            const Q = [[back, 0], [back + o * rt.L, 0], [back + o * rt.L, -hb], [back + o * lv, -Hm], [back, -Hm]], A = area2(Q);
+            [-1, 1].forEach((sg) => {
+              const y0 = sg * (W / 2 - er), y1 = sg * W / 2, sy = y1 > y0 ? 1 : -1;
+              face(Q.map((q) => [q[0], y0, q[1]]), false, [0, sy, 0]); face(Q.slice().reverse().map((q) => [q[0], y1, q[1]]), false, [0, -sy, 0]);
+              for (let i = 0; i < Q.length; i++) { const qa = Q[i], qc = Q[(i + 1) % Q.length], n = inN(qa, qc, A); face([[qa[0], y0, qa[1]], [qc[0], y0, qc[1]], [qc[0], y1, qc[1]], [qa[0], y1, qa[1]]], false, [n[0], 0, n[1]]); }
+            });
+          }
           ph = null;
           zr0 = null;
         }
