@@ -1085,9 +1085,10 @@
           const xp = xin - o * 0.30;
           poly(P, [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], 'beton');
         }
-        // garde-corps BLE (montant double) sur la corniche, tête inclinée vers l'extérieur
-        [0, 0.035].forEach((d) => poly(P, [[xe2 - o * d, ht], [xe2 - o * d, ht + 1.95], [xe2 + o * (0.10 - d), ht + 2.18]], 'ble', false));
-        leader(P, [xe2 - o * 0.02, ht + 1.55], [xe2 - o * 0.55, ht + 1.95], 'BLE', o < 0 ? 'start' : 'end');
+        // dispositif anti-jet de pierres (BLE, montant double) : en retrait du nu, vers la BN4, retour de tête vers l'intérieur du pont
+        const xg = xe2 - o * 0.14;
+        [0, 0.035].forEach((d) => poly(P, [[xg - o * d, ht], [xg - o * d, ht + 1.95], [xg - o * (0.13 + d), ht + 2.18]], 'ble', false));
+        leader(P, [xg - o * 0.02, ht + 1.55], [xg - o * 0.60, ht + 1.95], 'BLE', o < 0 ? 'start' : 'end');
       });
       top = 2.3;
     }
