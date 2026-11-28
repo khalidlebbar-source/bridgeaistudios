@@ -29,7 +29,7 @@
       + `<button type="button" data-mod="portique">Portique 12 m<small>PIPO, une ouverture</small></button>`
       + `<button type="button" data-mod="cadre">Grand cadre routier<small>1 ouverture 8 m</small></button>`
       + `<button type="button" data-mod="pietons">Passage piétons / bétail<small>cadre 4 × 3 m</small></button>`
-      + `<button type="button" data-mod="dalot">Dalot hydraulique<small>5 ouvertures 3 × 2,5</small></button></div></details>`;
+      + `<button type="button" data-mod="dalot">Dalot hydraulique<small>double 2 × 2,00, têtes en U évasé</small></button></div></details>`;
     h += M.warn.map((w) => `<div class="warn">${esc(w)}</div>`).join('');
     h += sec('Ouvrage', txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage')
       + sel('Type', 'cadre.type', [['portique', 'Portique ouvert (semelles)'], ['cadre', 'Cadre fermé (radier)'], ['dalot', 'Dalot hydraulique']])
@@ -41,8 +41,8 @@
       + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm')));
     if (!P) h += sec('Blocs juxtaposés', num('Nombre de blocs', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + num('Joint entre blocs', 'cadre.jb', 'm'), c.blocs > 1 || c.type === 'dalot');
     if (P) h += sec('Semelles', num('Largeur B', 'cadre.sem.B', 'm') + num('Épaisseur', 'cadre.sem.e', 'm') + num('Débord avant (rive)', 'cadre.sem.av', 'm') + num('Gros béton', 'cadre.sem.gb', 'm'));
-    h += sec('Têtes', sel('Type de tête', 'cadre.tete.type', [['aile', 'Murs en aile'], ['U', 'Murs en U'], ['soutenement', 'Murs de soutènement (SETRA)'], ['aucune', 'Sans mur de tête']])
-      + (t.type === 'U' ? chk('Parafouille', 'cadre.tete.para') : '')
+    h += sec('Têtes', sel('Type de tête', 'cadre.tete.type', [['aile', 'Murs en aile'], ['U', 'Murs en U (droits ou évasés)'], ['soutenement', 'Murs de soutènement (SETRA)'], ['aucune', 'Sans mur de tête']])
+      + (t.type === 'U' ? num('Évasement des murs', 'cadre.tete.ev', 'gr') + chk('Parafouille', 'cadre.tete.para') + (t.para ? num('Profondeur de parafouille', 'cadre.tete.hp', 'm') : '') : '')
       + (t.type !== 'aucune' ? num('Longueur des murs', 'cadre.tete.La', 'm') + num('Épaisseur du voile', 'cadre.tete.e', 'm') + (t.type !== 'soutenement' ? num('Hauteur en about', 'cadre.tete.H2', 'm') : '')
         + (t.type === 'aile' ? num('Angle avec l’axe', 'cadre.tete.ang', 'gr') : '') + (t.type !== 'U' ? num('Largeur de semelle', 'cadre.tete.B', 'm') + num('Épaisseur de semelle', 'cadre.tete.es', 'm') : '') : ''));
     h += sec('Remblai et dalles de transition', num('Remblai sur traverse', 'cadre.hr', 'm') + num('Chaussée', 'cadre.hc', 'm') + chk('Dalles de transition', 'cadre.dt.on')

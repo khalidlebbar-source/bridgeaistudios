@@ -46,7 +46,7 @@
     };
     if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 1, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
     if (kind === 'pietons') { S.usage = 'pietons'; Object.assign(S.cadre, { type: 'cadre', n: 1, O: 4.0, H: 3.0, et: 0.35, er: 0.35, ep: 0.30, ei: 0.30, gs: 0.20, gi: 0.15, Lo: 18.0, nL: 2, hr: 1.5, tete: Object.assign({}, S.cadre.tete, { type: 'aile', La: 4.5, e: 0.30, H2: 0.6, B: 2.2, es: 0.40, ang: 30 }), dt: { on: false, L: 3.0, e: 0.30 } }); }
-    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 5, O: 3.0, H: 2.5, et: 0.30, er: 0.30, ep: 0.30, ei: 0.25, gs: 0.15, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.8, tete: Object.assign({}, S.cadre.tete, { type: 'U', para: true, La: 2.5, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }
+    if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, La: 3.0, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
     return S;
   }
   function cadreNormalize(S0) {
@@ -62,13 +62,14 @@
       .forEach(([k, a, b]) => { c[k] = clamp(num(+c[k], D.cadre[k]), a, b); });
     if (c.type === 'portique') { c.gi = 0; c.blocs = 1; }
     const t = c.tete; t.type = ['aile', 'U', 'soutenement', 'aucune'].includes(t.type) ? t.type : 'aile';
-    t.La = clamp(num(+t.La, 4), 0.5, 40); t.e = clamp(num(+t.e, 0.3), 0.15, 1.5); t.H2 = clamp(num(+t.H2, 0.6), 0.2, 10); t.ang = clamp(num(+t.ang, 15), 0, 60); t.B = clamp(num(+t.B, 2.5), 0.5, 10); t.es = clamp(num(+t.es, 0.6), 0.2, 2);
+    t.La = clamp(num(+t.La, 4), 0.5, 40); t.ev = clamp(num(+t.ev, 0), 0, 50); t.hp = clamp(num(+t.hp, 0.8), 0.3, 3); t.e = clamp(num(+t.e, 0.3), 0.15, 1.5); t.H2 = clamp(num(+t.H2, 0.6), 0.2, 10); t.ang = clamp(num(+t.ang, 15), 0, 60); t.B = clamp(num(+t.B, 2.5), 0.5, 10); t.es = clamp(num(+t.es, 0.6), 0.2, 2);
     c.dt.on = !!c.dt.on; c.dt.L = clamp(num(+c.dt.L, 4), 1, 8); c.dt.e = clamp(num(+c.dt.e, 0.3), 0.2, 0.5);
     ['B', 'e', 'av', 'gb'].forEach((k) => { c.sem[k] = clamp(num(+c.sem[k], D.cadre.sem[k]), 0, 15); });
     return S;
   }
 
   /* ───────── Calcul : géométrie, métrés, BPDE ───────── */
+  const rnd3 = (v) => Math.round(v * 1000) / 1000;
   function cadreCompute(S0) {
     const S = cadreNormalize(S0), c = S.cadre, P = c.type === 'portique', n = c.n;
     const B = 2 * c.ep + n * c.O + (n - 1) * c.ei;                // largeur d'un bloc
@@ -104,9 +105,10 @@
       rT.push({ p: 'Têtes', t: 'Murs en aile (4) — voile ép. ' + frn(tete.e) + ', hauteur ' + frn(H1) + ' à ' + frn(tete.H2), f: [2 * nT, tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
       rT.push({ p: 'Têtes', t: 'Semelles des murs en aile ' + frn(tete.B) + ' × ' + frn(tete.es), f: [2 * nT, tete.La, tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
     } else if (tete.type === 'U') {
-      rT.push({ p: 'Têtes', t: 'Murs en U (4) — prolongement des piédroits, ép. ' + frn(tete.e), f: [2 * nT, tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
-      if (!P) rT.push({ p: 'Têtes', t: 'Prolongement du radier entre les murs en U', f: [nT, tete.La, Wt, c.er], o: 'Nbre × longueur × largeur × épaisseur' });
-      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × 0,80 en extrémité de radier', f: [nT, Wt, 0.30, 0.80], o: 'Nbre × largeur × épaisseur × profondeur' });
+      const tev = Math.tan((tete.ev || 0) * Math.PI / 200), Lw = tete.La * Math.sqrt(1 + tev * tev), Wm = Wt + tete.La * tev, We = Wt + 2 * tete.La * tev;
+      rT.push({ p: 'Têtes', t: 'Murs en U' + (tete.ev > 0 ? ' évasés (' + frn(tete.ev) + ' gr)' : '') + ' (4) — ép. ' + frn(tete.e), f: [2 * nT, rnd3(Lw), hm, tete.e], o: 'Nbre × longueur développée × hauteur moyenne × épaisseur' });
+      if (!P) rT.push({ p: 'Têtes', t: 'Radier des têtes' + (tete.ev > 0 ? ' (trapèze, largeur moyenne)' : ''), f: [nT, tete.La, rnd3(Wm), c.er], o: 'Nbre × longueur × largeur moyenne × épaisseur' });
+      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × ' + frn(tete.hp || 0.8) + ' en extrémité de radier', f: [nT, rnd3(We), 0.30, tete.hp || 0.8], o: 'Nbre × largeur × épaisseur × profondeur' });
     } else if (tete.type === 'soutenement') {
       rT.push({ p: 'Têtes', t: 'Murs de soutènement en tête (voile) ép. ' + frn(tete.e), f: [nT, Wt + 2 * tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
       rT.push({ p: 'Têtes', t: 'Semelles des murs de soutènement ' + frn(tete.B) + ' × ' + frn(tete.es), f: [nT, Wt + 2 * tete.La, tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
@@ -312,9 +314,10 @@
       D.dh(P, x, x + dx, y + dy, y + dy + sy * D.m(10));
     });
     else if (t.type === 'U') [[0, -1], [Lo, 1]].forEach(([y, sy]) => {
-      rect(P, 0, y, t.e, y + sy * t.La, 'beton'); rect(P, Wt - t.e, y, Wt, y + sy * t.La, 'beton');
-      rect(P, t.e, y, Wt - t.e, y + sy * t.La, 'vuT');
-      if (t.para) line(P, [0, y + sy * (t.La - 0.15)], [Wt, y + sy * (t.La - 0.15)], 'vu');
+      const dx = t.La * Math.tan((t.ev || 0) * Math.PI / 200), ye = y + sy * t.La;
+      poly(P, [[0, y], [-dx, ye], [-dx + t.e, ye], [t.e, y]], 'beton'); poly(P, [[Wt, y], [Wt + dx, ye], [Wt + dx - t.e, ye], [Wt - t.e, y]], 'beton');
+      poly(P, [[t.e, y], [Wt - t.e, y], [Wt + dx - t.e, ye], [-dx + t.e, ye]], 'vuT');
+      if (t.para) line(P, [-dx, y + sy * (t.La - 0.15)], [Wt + dx, y + sy * (t.La - 0.15)], 'vu');
       D.dv(P, Wt, y, y + sy * t.La, Wt + D.m(10));
     });
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => { rect(P, -t.La, y, Wt + t.La, y + sy * t.e, 'beton'); rect(P, -t.La, y + sy * (t.e - (t.B - 1.0)), Wt + t.La, y + sy * (t.e + 1.0), 'vu'); });
@@ -411,7 +414,27 @@
     }));
     const t = c.tete, a = t.ang * Math.PI / 200;
     mat = 'beton'; ph = 'gg';
-    if (t.type === 'U') [[0, -1], [Lo, 1]].forEach(([y, sy]) => { box(0, t.e, y, y + sy * t.La, g.P ? 0 : g.zR, (g.H1 + t.H2) / 2 + 0.6); box(g.Wt - t.e, g.Wt, y, y + sy * t.La, g.P ? 0 : g.zR, (g.H1 + t.H2) / 2 + 0.6); if (!g.P) { mat = 'fond'; box(0, g.Wt, y, y + sy * t.La, 0, g.zR); mat = 'beton'; } });
+    /* solide à base et sommet quadrangulaires (voiles biais, radiers évasés) */
+    const solid = (bot, top) => {
+      const all = bot.concat(top), cen = [0, 1, 2].map((k) => all.reduce((m, q) => m + q[k], 0) / all.length);
+      const fc = (Q) => { const c0 = [0, 1, 2].map((k) => Q.reduce((m, q) => m + q[k], 0) / Q.length); face(Q, [cen[0] - c0[0], cen[1] - c0[1], cen[2] - c0[2]]); };
+      fc(bot); fc(top); for (let k = 0; k < bot.length; k++) { const k2 = (k + 1) % bot.length; fc([bot[k], bot[k2], top[k2], top[k]]); }
+    };
+    if (t.type === 'U') [[0, -1], [Lo, 1]].forEach(([y, sy]) => {
+      /* têtes en U, droites ou évasées (angle ev) : voiles sur le prolongement du radier, arase de H1 à H2, parafouille en about */
+      const ta = Math.tan((t.ev || 0) * Math.PI / 200), dx = t.La * ta, ye = y + sy * t.La, z0 = g.P ? 0 : g.zR, hB = Math.max(t.H2, z0 + 0.3);
+      [[0, -1], [g.Wt, 1]].forEach(([x, sx]) => {
+        const A = [x, y], B = [x + sx * dx, ye], B2 = [B[0] - sx * t.e, ye], A2 = [x - sx * t.e, y];
+        solid([A, B, B2, A2].map((q) => [q[0], q[1], z0]), [[A[0], A[1], g.H1], [B[0], B[1], hB], [B2[0], B2[1], hB], [A2[0], A2[1], g.H1]]);
+      });
+      if (!g.P) {
+        mat = 'fond'; ph = 'semelles';
+        const R = [[0, y], [g.Wt, y], [g.Wt + dx, ye], [-dx, ye]];
+        solid(R.map((q) => [q[0], q[1], 0]), R.map((q) => [q[0], q[1], g.zR]));
+        if (t.para) { const hp = t.hp || 0.8, ep = 0.30, P1 = [[-dx, ye], [g.Wt + dx, ye], [g.Wt + dx - sy * 0 , ye - sy * ep], [-dx, ye - sy * ep]]; solid(P1.map((q) => [q[0], q[1], -hp]), P1.map((q) => [q[0], q[1], 0])); }
+        mat = 'beton'; ph = 'gg';
+      }
+    });
     else if (t.type === 'aile') [[0, 0, -1, -1], [g.Wt, 0, 1, -1], [0, Lo, -1, 1], [g.Wt, Lo, 1, 1]].forEach(([x, y, sx, sy]) => {
       /* mur en aile : voile à arase inclinée (H1 contre l'ouvrage → H2 en about), biais de l'angle d'ouverture */
       const dx = sx * t.La * Math.sin(a), dy = sy * t.La * Math.cos(a), ex = sx * t.e;

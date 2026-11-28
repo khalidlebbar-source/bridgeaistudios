@@ -638,7 +638,7 @@
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
     cadre: { nom: 'Cadres', sous: 'PICF · une ou plusieurs ouvertures', types: [], page: 'cadre' },
     portique: { nom: 'Portiques', sous: 'PIPO · portique simple', types: [], page: 'portique' },
-    dalot: { nom: 'Dalots hydrauliques', sous: 'dalots · blocs juxtaposés', types: [], page: 'dalot' },
+    dalot: { nom: 'Dalots hydrauliques', sous: 'dalots · têtes en U évasé · parafouilles', types: [], page: 'dalot' },
   };
   const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
   const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : f === 'prp' ? 'prp' : 'mixte'; };
@@ -2313,7 +2313,7 @@
       const M_ = C.compute(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; })), Md = C.compute(gab('PSIDA', [16, 16]));
       return [v3(M_, cam(-0.95, 0.2, 1.7)), pair(coupe(C.secScene(M_, { part: 'tablier' }), 'acc-hy1'), coupe(C.secScene(Md, { part: 'tablier' }), 'acc-hy2'))];
     });
-    [['cadre', 'cadre', cam(-0.3, 0.25, 1.3)], ['portique', null, cam(-0.35, 0.28, 1.4)], ['dalot', 'dalot', cam(-0.4, 0.3, 1.2)]].forEach(([k, d, c]) => sk(k, () => {   // cadre fermé à goussets, PIPO, dalot multiple
+    [['cadre', 'cadre', cam(-0.3, 0.25, 1.3)], ['portique', null, cam(-0.35, 0.28, 1.4)], ['dalot', 'dalot', cam(-0.55, 0.32, 1.25)]].forEach(([k, d, c]) => sk(k, () => {   // cadre fermé à goussets, PIPO, dalot multiple
       const K = C.cadreCompute(C.cadreNormalize(C.cadreDefaults(d)));
       return [strip(C.render3D(C.cadre3D(K), c, { width: 420, height: 240 }), 420, 240), coupe(C.cadreScenes(K).ct(K), 'acc-' + k)];
     }));
