@@ -44,7 +44,7 @@
       bpde: {},
       nota: null,
     };
-    if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 1, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
+    if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 2, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
     if (kind === 'pietons') { S.usage = 'pietons'; Object.assign(S.cadre, { type: 'cadre', n: 1, O: 4.0, H: 3.0, et: 0.35, er: 0.35, ep: 0.30, ei: 0.30, gs: 0.20, gi: 0.15, Lo: 18.0, nL: 2, hr: 1.5, tete: Object.assign({}, S.cadre.tete, { type: 'aile', La: 4.5, e: 0.30, H2: 0.6, B: 2.2, es: 0.40, ang: 30 }), dt: { on: false, L: 3.0, e: 0.30 } }); }
     if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 2, O: 2.0, H: 2.0, et: 0.25, er: 0.25, ep: 0.25, ei: 0.25, gs: 0.10, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.5, tete: Object.assign({}, S.cadre.tete, { type: 'U', ev: 30, para: true, hp: 0.80, La: 3.0, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }   // dalot double 2 × 2,00 × 2,00 (OH1 KLE), têtes en U évasé avec parafouille
     return S;
@@ -406,21 +406,37 @@
       F.push({ p, mat, tag: null, ne: false, hz: null, or: true, ph, under: false, inside: null });
     };
     /* prisme : profil (x, z) convexe extrudé suivant y de y0 à y1 */
-    const prism = (Q, y0, y1) => {
+    const prism = (Q, y0, y1, split) => {   // découpé en bandes de 1,5 m suivant y (faces latérales seulement) : tri du peintre juste
       const cx = sum(Q.map((q) => q[0])) / Q.length, cz = sum(Q.map((q) => q[1])) / Q.length;
       face(Q.map((q) => [q[0], y0, q[1]]), [0, 1, 0]); face(Q.map((q) => [q[0], y1, q[1]]), [0, -1, 0]);
-      Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], mx = (a[0] + b[0]) / 2 - cx, mz = (a[1] + b[1]) / 2 - cz; face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], [-mx, 0, -mz]); });
+      const nb = split ? Math.max(1, Math.ceil(Math.abs(y1 - y0) / 1.5)) : 1;
+      if (split) {   // arêtes longues du profil découpées aussi (dalles larges : tuiles ≈ 1,5 m)
+        const Q2 = []; Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), m = Math.max(1, Math.ceil(L / 1.5)); for (let k = 0; k < m; k++) Q2.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]); });
+        Q = Q2;
+      }
+      for (let k = 0; k < nb; k++) {
+        const ya = y0 + (y1 - y0) * k / nb, yb = y0 + (y1 - y0) * (k + 1) / nb;
+        Q.forEach((a, i) => { const b = Q[(i + 1) % Q.length], mx = (a[0] + b[0]) / 2 - cx, mz = (a[1] + b[1]) / 2 - cz; face([[a[0], ya, a[1]], [b[0], ya, b[1]], [b[0], yb, b[1]], [a[0], yb, a[1]]], [-mx, 0, -mz]); });
+      }
     };
-    const box = (x0, x1, y0, y1, z0, z1) => prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], Math.min(y0, y1), Math.max(y0, y1));
+    const box = (x0, x1, y0, y1, z0, z1) => prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], Math.min(y0, y1), Math.max(y0, y1), true);
+    /* gousset : seules la face inclinée et les deux faces d'about (les faces collées au piédroit et à la traverse ou au radier sont internes) */
+    const gous = (P0, P1, P2, y0, y1) => {   // P0 sur le piédroit, P1 sur la traverse/radier, P2 angle
+      const cx = (P0[0] + P1[0] + P2[0]) / 3, cz = (P0[1] + P1[1] + P2[1]) / 3;
+      face([P0, P1, P2].map((q) => [q[0], y0, q[1]]), [0, 1, 0]); face([P0, P1, P2].map((q) => [q[0], y1, q[1]]), [0, -1, 0]);
+      const mx = (P0[0] + P1[0]) / 2 - cx, mz = (P0[1] + P1[1]) / 2 - cz;
+      face([[P0[0], y0, P0[1]], [P1[0], y0, P1[1]], [P1[0], y1, P1[1]], [P0[0], y1, P0[1]]], [-mx, 0, -mz]);
+    };
+    const boxS = (x0, x1, y0, y1, z0, z1) => prism([[x0, z0], [x1, z0], [x1, z1], [x0, z1]], Math.min(y0, y1), Math.max(y0, y1), true);   // en bandes
     const segs = Array.from({ length: c.nL }, (_, k) => [Lo * k / c.nL + (k ? 0.01 : 0), Lo * (k + 1) / c.nL - (k < c.nL - 1 ? 0.01 : 0)]);
     g.x0s.forEach((x0) => segs.forEach(([y0, y1]) => {
       if (g.P) { mat = 'fond'; ph = 'semelles'; g.sem.forEach((s) => box(x0 + s.x, x0 + s.x + s.B, y0, y1, -s.e, 0)); }
       else { mat = 'fond'; ph = 'semelles'; box(x0, x0 + g.B, y0, y1, 0, g.zR); }
       mat = 'beton'; ph = 'futs'; g.leg.forEach(([x, e]) => box(x0 + x, x0 + x + e, y0, y1, g.zR, g.zT));
-      mat = 'hourdis'; ph = 'hourdis'; box(x0, x0 + g.B, y0, y1, g.zT, g.Ht);
+      mat = 'hourdis'; ph = 'hourdis'; boxS(x0, x0 + g.B, y0, y1, g.zT, g.Ht);
       if (c.par.on && c.hr >= 0.2) { mat = 'beton'; ph = 'gg'; if (y0 < 0.02) box(x0, x0 + g.B, 0, c.par.e, g.Ht, g.Ht + c.hr); if (y1 > Lo - 0.02) box(x0, x0 + g.B, Lo - c.par.e, Lo, g.Ht, g.Ht + c.hr); }
-      if (c.gs > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zT - c.gs], [xa + c.gs, g.zT], [xa, g.zT]], y0, y1); prism([[xb, g.zT - c.gs], [xb, g.zT], [xb - c.gs, g.zT]], y0, y1); });
-      if (!g.P && c.gi > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; prism([[xa, g.zR], [xa + c.gi, g.zR], [xa, g.zR + c.gi]], y0, y1); prism([[xb, g.zR], [xb, g.zR + c.gi], [xb - c.gi, g.zR]], y0, y1); });   // goussets inférieurs (cadres, dalots)
+      if (c.gs > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; gous([xa, g.zT - c.gs], [xa + c.gs, g.zT], [xa, g.zT], y0, y1); gous([xb, g.zT - c.gs], [xb - c.gs, g.zT], [xb, g.zT], y0, y1); });
+      if (!g.P && c.gi > 0) g.leg.slice(0, c.n).forEach(([x, e]) => { const xa = x0 + x + e, xb = xa + c.O; gous([xa, g.zR + c.gi], [xa + c.gi, g.zR], [xa, g.zR], y0, y1); gous([xb, g.zR + c.gi], [xb - c.gi, g.zR], [xb, g.zR], y0, y1); });   // goussets inférieurs (cadres, dalots)
     }));
     const t = c.tete, a = t.ang * Math.PI / 200;
     mat = 'beton'; ph = 'gg';
@@ -469,12 +485,31 @@
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => box(-t.La, g.Wt + t.La, y, y + sy * t.e, 0, g.H1));
     if (c.dt.on) {   // corbeaux sortant des piédroits (arase à la naissance du gousset) et dalles de transition posées dessus
       const cb = g.cor, zc = g.zT - c.gs;
-      mat = 'beton'; ph = 'gg'; box(-cb.b, 0, 0, Lo, zc - cb.h, zc); box(g.Wt, g.Wt + cb.b, 0, Lo, zc - cb.h, zc);
-      mat = 'dt'; ph = 'dt'; box(-c.dt.L, 0, 0.5, Lo - 0.5, zc, zc + c.dt.e); box(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, zc, zc + c.dt.e);
+      const strips = boxS;
+      mat = 'beton'; ph = 'gg'; strips(-cb.b, 0, 0, Lo, zc - cb.h, zc); strips(g.Wt, g.Wt + cb.b, 0, Lo, zc - cb.h, zc);
+      mat = 'dt'; ph = 'dt'; strips(-c.dt.L, 0, 0.5, Lo - 0.5, zc, zc + c.dt.e); strips(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, zc, zc + c.dt.e);
     }
+    /* faces de contact internes (tête de piédroit sous la traverse, pied sur le radier, voiles sur semelles…) : une face plane
+       entièrement contenue dans une face coplanaire de normale opposée est supprimée — sans quoi le tri du peintre la fait ressortir */
+    const info = F.map((fc) => {
+      let nx = 0, ny = 0, nz = 0; const p = fc.p;
+      for (let i = 0; i < p.length; i++) { const a = p[i], b = p[(i + 1) % p.length]; nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]); }
+      const n = [nx, ny, nz], ax = [0, 1, 2].find((k) => Math.abs(n[k]) > 0.999 * Math.hypot(nx, ny, nz));
+      if (ax == null) return null;
+      const lo = [0, 1, 2].map((k) => Math.min(...p.map((q) => q[k]))), hi = [0, 1, 2].map((k) => Math.max(...p.map((q) => q[k])));
+      return { ax, sg: Math.sign(n[ax]), c: lo[ax], lo, hi };
+    });
+    const drop = new Set();
+    info.forEach((A, i) => { if (!A) return; const o = [0, 1, 2].filter((k) => k !== A.ax);
+      for (let j = 0; j < info.length; j++) { const B = info[j]; if (j === i || !B || B.ax !== A.ax || B.sg === A.sg) continue;
+        const d = Math.abs(B.c - A.c);   // B face à A : contact (d = 0) ou joint entre plots (0 < d ≤ 3 cm, faces qui se regardent)
+        if (d > 0.03) continue;
+        const same = o.every((k) => Math.abs(A.lo[k] - B.lo[k]) < 1e-4 && Math.abs(A.hi[k] - B.hi[k]) < 1e-4);
+        if (o.every((k) => A.lo[k] >= B.lo[k] - 1e-4 && A.hi[k] <= B.hi[k] + 1e-4) && (d > 1e-4 || !(same && j < i))) { drop.add(i); break; } } });
+    const F2 = F.filter((_, i) => !drop.has(i));
     const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
-    F.forEach((fc) => fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
-    return { faces: F, box: bx };
+    F2.forEach((fc) => fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
+    return { faces: F2, box: bx };
   }
 
   return { cadreDefaults, cadreNormalize, cadreCompute, cadreBPDE, cadreScenes, cadre3D, CADRE_PU, CADRE_TYPES: TYPES, CADRE_USAGES: USAGES };
