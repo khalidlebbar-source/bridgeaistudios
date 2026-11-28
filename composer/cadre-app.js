@@ -7,7 +7,8 @@
   const f0 = (v) => fx(Math.round(v), 0), show = (v) => (v === 0 || v ? String(v).replace('.', ',') : '');
   const getPath = (o, p) => p.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
   const setPath = (o, p, v) => { const k = p.split('.'); let a = o; k.slice(0, -1).forEach((x) => { if (a[x] == null || typeof a[x] !== 'object') a[x] = {}; a = a[x]; }); a[k[k.length - 1]] = v; };
-  let S = (() => { try { const t = localStorage.getItem(KEY); return t ? C.cadreNormalize(JSON.parse(t)) : null; } catch (e) { return null; } })() || C.cadreNormalize(C.cadreDefaults(null));
+  const MOD0 = new URLSearchParams(location.search).get('modele');   // lien depuis l'accueil du Composer : cadre, portique ou dalot
+  let S = MOD0 && ['cadre', 'portique', 'dalot'].includes(MOD0) ? C.cadreNormalize(C.cadreDefaults(MOD0 === 'portique' ? null : MOD0)) : (() => { try { const t = localStorage.getItem(KEY); return t ? C.cadreNormalize(JSON.parse(t)) : null; } catch (e) { return null; } })() || C.cadreNormalize(C.cadreDefaults(null));
   let M = null, view = 'plan', zoom = 1;
   const cam = { yaw: -0.62, pitch: 0.42, zoom: 1, panX: 0, panY: 0 };
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* stockage indisponible */ } };
