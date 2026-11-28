@@ -195,6 +195,15 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
       && C.coffrageList(Mt).every(([k]) => !bad(C.coffrageSVG(Mt, k.slice(4)))) && !bad(C.sheetSVG(Mt, { planche: 1 })) && C.bpde(Mt).rub.find((r) => r.n === 500).lignes.filter((l) => l.n === 502).length === 4;
     ok(okM, 'modules : Tensift VIPP 9 travées en 3 modules (joints de chaussée C0, P3, P6, C9), plans et métré');
   }
+  { // ouvrage hybride : Tensift, modules 1 et 2 en VIPP, module 3 en PSI-DA 15 + 15 + 15
+    const V3 = require('../composer/view3d.js'), H = require('../composer/vitrine.js').tensift();
+    H.travees = [41.5, 41.5, 41.5, 41.5, 41.5, 41.5, 15, 15, 15]; H.tablier.hyb = { 2: 'PSIDA' };
+    const Mh = C.compute(C.normalize(H)), B = C.bpde(Mh), l407 = B.rub.find((r) => r.n === 400).lignes.find((l) => l.n === 407);
+    const okH = Mh.hyb && Mh.hyb.length === 3 && Mh.hyb[2].T.famille === 'dalle' && Mh.hyb[2].h < Mh.hyb[0].h && l407.q === 24
+      && Mh.metres.some((m) => /module 3 \(PSI-DA\)/.test(m.des)) && !bad(C.sheetSVG(Mh, { planche: 1 })) && C.coffrageList(Mh).every(([k]) => !bad(C.coffrageSVG(Mh, k.slice(4))))
+      && V3.build3DH(Mh).faces.every((f) => f.p.every((q) => q.every(Number.isFinite)));
+    ok(okH, 'ouvrage hybride : 2 modules VIPP + 1 module PSI-DA (hauteurs, métrés et 3D par module)');
+  }
   { // famille cadres, portiques et dalots : modèles, blocs juxtaposés, planche, métré, 3D
     const K = require('../composer/cadre.js'), SH = require('../composer/sheet.js'), V3 = require('../composer/view3d.js');
     const okK = [null, 'cadre', 'pietons', 'dalot'].every((m) => {

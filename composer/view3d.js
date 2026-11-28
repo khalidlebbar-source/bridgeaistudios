@@ -155,7 +155,10 @@
     }));
 
     // ── appuis ──
+    const HYm = M.hyb || null, drop3 = -(h + ySeat) ;   // ouvrage hybride : arase de chaque appui sous le tablier du module porté
+    const ySeatOf = (j) => (HYm ? -(Math.max(...HYm.filter((m) => m.a <= j && j <= m.b).map((m) => m.h)) + drop3) : ySeat);
     M.supports.forEach((s) => {
+      const ySeat = ySeatOf(s.j);
       const g = s.geo; let yS = ySeat, yft = ySeat - s.H;
       tag = s.id; mat = 'beton';
       let xf = s.x;
@@ -364,5 +367,17 @@
     ['hourdisB', 'Hourdis (bande de continuité)'], ['dt', 'Dalles de transition']];
   const PH_MATK = { pieux: 'pieu', gros: 'gros', semelles: 'fond', futs: 'beton', chev: 'beton', gg: 'beton', app: 'app', poutres: 'prefa', entretoises: 'prefa', predalles: 'pred', hourdis: 'hourdis', hourdisB: 'hourdis', dt: 'dt' };
   const PH_COLOR = {}; Object.keys(PH_MATK).forEach((k) => { PH_COLOR[k] = MAT[PH_MATK[k]].map((v) => Math.round(v + (255 - v) * 0.3)); });
-  return { build3D, render3D, PHASES, PH_COLOR };
+  /* ouvrage hybride : tablier de chaque module tiré de son sous-ouvrage (même repère : dessus du tablier à z = 0), appuis de l'ouvrage complet */
+  const DECK = new Set(['poutres', 'entretoises', 'predalles', 'hourdis', 'hourdisB', 'app']), isDeck = (fc) => DECK.has(fc.ph) || fc.tag === 'tablier';
+  function build3DH(M) {
+    const base = build3D(M); if (!M.hyb) return base;
+    const own = M.hyb.filter((h) => h.type === M.S.tablier.type), oth = M.hyb.filter((h) => h.type !== M.S.tablier.type);
+    const inMod = (fc, L) => { const cx = fc.p.reduce((a, q) => a + q[0], 0) / fc.p.length; return L.some((h) => cx >= h.x0 - (h.a === 0 ? 5 : 0.02) && cx <= h.x1 + (h.b === M.xs.length - 1 ? 5 : 0.02)); };
+    const F = base.faces.filter((fc) => !isDeck(fc) || inMod(fc, own));
+    oth.forEach((h) => { const sm = build3D(h.sub); sm.faces.filter(isDeck).forEach((fc) => F.push(Object.assign({}, fc, { p: fc.p.map((q) => [q[0] + h.x0, q[1], q[2]]) }))); });
+    const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    F.forEach((fc) => fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
+    return { faces: F, box: bx };
+  }
+  return { build3D, build3DH, render3D, PHASES, PH_COLOR };
 });

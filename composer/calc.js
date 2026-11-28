@@ -214,6 +214,9 @@
     { // modules : piles portant un joint de chaussée intermédiaire (tablier tronçonné)
       const nT = (out.travees || []).length, m = Array.isArray(out.tablier.modules) ? out.tablier.modules : [];
       out.tablier.modules = Array.from(new Set(m.map((v) => Math.round(+v)).filter((v) => v >= 1 && v < nT))).sort((a, b) => a - b);
+      // ouvrage hybride : type de tablier propre à certains modules { indice du module : type }
+      const hy = out.tablier.hyb && typeof out.tablier.hyb === 'object' ? out.tablier.hyb : {};
+      out.tablier.hyb = {}; Object.keys(hy).forEach((k) => { const v = typeof hy[k] === 'string' ? hy[k] : hy[k] && hy[k].type; if (TYPES[v] && +k <= out.tablier.modules.length) out.tablier.hyb[+k] = v; });
     }
     out.tablier.jumeaux = !!out.tablier.jumeaux;
     out.tablier.dab = out.tablier.dab > 0 ? clamp(num(out.tablier.dab, 0.6), 0.3, 2) : undefined;
@@ -1085,7 +1088,37 @@
   }
 
   /* ───────── Calcul complet ───────── */
+  /* ───────── Ouvrages hybrides : chaque module peut avoir son propre type de tablier (ex. 2 modules VIPP + 1 module PSI-DA) ─────────
+     Le tablier de chaque module est calculé sur un sous-ouvrage (ses travées, son type) ; ses métrés remplacent ceux du tablier unique. */
   function compute(src) {
+    const M = compute0(src), S = M.S, hy = S.tablier.hyb || {}, mods = M.modules || [];
+    if (mods.length < 2 || !Object.keys(hy).some((k) => hy[k] !== S.tablier.type)) return M;
+    const n = S.travees.length, Hj = (j) => (j === 0 ? S.culees.hauteurs[0] : j === n ? S.culees.hauteurs[1] : S.piles.hauteurs[j - 1]);
+    M.hyb = mods.map((m, k) => {
+      const type = hy[k] || S.tablier.type, own = type === S.tablier.type;
+      const B = JSON.parse(JSON.stringify(S));
+      B.tablier = Object.assign({}, S.tablier, { type, h: own ? S.tablier.h : 0, continu: own ? S.tablier.continu : null, modules: [], hyb: {}, p: own ? S.tablier.p : undefined });
+      if (TYPES[type].famille === 'dalle' && !own) B.tablier.continu = true;
+      B.travees = S.travees.slice(m.a, m.b); B.piles = Object.assign({}, S.piles, { hauteurs: S.piles.hauteurs.slice(m.a, m.b - 1) });
+      B.culees = Object.assign({}, S.culees, { hauteurs: [Hj(m.a), Hj(m.b)] }); if (m.a > 0 || m.b < n) delete B.culees.par;
+      B.trace = Object.assign({}, S.trace, { actif: false });
+      const sub = compute0(normalize(B));
+      return { k, a: m.a, b: m.b, x0: m.x0, x1: m.x1, type, T: sub.T, sec: sub.sec, h: sub.h, cont: sub.cont, sub };
+    });
+    // métrés du tablier : module par module
+    const rest = M.metres.filter((m) => m.lot !== '1. Tablier'), deck = [];
+    M.hyb.forEach((hm) => hm.sub.metres.filter((m) => m.lot === '1. Tablier').forEach((m) => deck.push(Object.assign({}, m, {
+      code: m.code.replace(/^1\./, '1.' + (hm.k + 1) + '.'), des: m.des + ' — module ' + (hm.k + 1) + ' (' + hm.T.nom + ')',
+      rows: (m.rows || [{ t: m.des, f: [m.q] }]).map((r) => Object.assign({}, r, { p: 'Module ' + (hm.k + 1) + (r.p ? ' — ' + r.p : '') })),
+    }))));
+    M.metres = deck.concat(rest);
+    const sousTotal = sum(M.metres.filter((m) => m.lot !== '6. Divers').map((m) => m.mt)), P = S.prix;
+    const inst = sousTotal * P.installation / 100, ale = (sousTotal + inst) * P.aleas / 100;
+    M.metres.forEach((m) => { if (m.key === 'installation') { m.pu = sousTotal / 100; m.mt = inst; } if (m.key === 'aleas') { m.pu = (sousTotal + inst) / 100; m.mt = ale; } });
+    M.sousTotal = sousTotal; M.total = sousTotal + inst + ale;
+    return M;
+  }
+  function compute0(src) {
     const S = normalize(src);
     HY = S.hyp; GB = HY.gammaB;
     const T = TYPES[S.tablier.type], rail = S.usage === 'rail', u = S.usage;
@@ -1411,12 +1444,12 @@
     add(401, 'Béton ' + (S.hyp.betonTab || 'C35/45'), 'm³', rq(/^Béton/, '1.', 'm³'));
     add(402, 'Coffrage soigné', 'm²', rq(/^Coffrage/, '1.', 'm²')); add(403, 'Aciers HA', 'Kg', rq(/^Aciers/, '1.', 'kg'));
     add(404, 'Précontrainte', 'Kg', rq(/^Précontrainte/, '1.', 'kg')); add(405, 'Charpente métallique / poutrelles', 'Kg', rq(/(Charpente|Poutrelles|profilés)/i, '1.', 'kg'));
-    if (M.T.famille === 'poutres') {
-      const nb = M.sec.bear.length, nt = M.S.travees.length;
+    const PM = M.hyb ? M.hyb.filter((h) => h.T.famille === 'poutres').map((h) => ({ sec: h.sec, nt: h.b - h.a, L: h.sub.Ldeck, p: 'Module ' + (h.k + 1) }))
+      : M.T.famille === 'poutres' ? [{ sec: M.sec, nt: M.S.travees.length, L: Ld, p: 'Tablier' }] : [];
+    if (PM.length) {
       add(406, 'Atelier de préfabrication des poutres', 'F', [{ t: 'Forfait', f: [1] }]);
-      add(407, 'Mise en place des poutres préfabriquées', 'U', [{ p: 'Tablier', t: nb + ' poutres par travée × ' + nt + ' travées', f: [nb, nt], o: 'Nbre de poutres × Nbre de travées' }]);
-      const i = M.sec.info || {};
-      add(408, 'Préfabrication et mise en place des prédalles', 'm²', [{ p: 'Tablier', t: 'Largeur hors tables de poutres × longueur', f: [Math.max(0, W - (i.btab || 0) * nb), Ld], o: '(largeur − Nbre × largeur de table) × longueur' }]);
+      add(407, 'Mise en place des poutres préfabriquées', 'U', PM.map((q) => ({ p: q.p, t: q.sec.bear.length + ' poutres par travée × ' + q.nt + ' travées', f: [q.sec.bear.length, q.nt], o: 'Nbre de poutres × Nbre de travées' })));
+      add(408, 'Préfabrication et mise en place des prédalles', 'm²', PM.map((q) => ({ p: q.p, t: 'Largeur hors tables de poutres × longueur', f: [Math.max(0, W - ((q.sec.info || {}).btab || 0) * q.sec.bear.length), q.L], o: '(largeur − Nbre × largeur de table) × longueur' })));
     }
     // 500 équipements
     add(501, 'Appareils d’appui en élastomère fretté (yc bossage)', 'dm³', rq(/^Appareils d/, '5.', 'dm³'));

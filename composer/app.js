@@ -635,8 +635,10 @@
     dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
     cadre: { nom: 'Cadres et portiques', sous: 'cadres · portiques · dalots', types: [] },
     mixte: { nom: 'Ponts mixtes', sous: 'poutrelles enrobées · bipoutres', types: ['PRP', 'MIXTE'] },
+    hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PRAD', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
   };
-  const famOf = (t) => { const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
+  const isHyb = (S_) => { const h = (S_ || SV()).tablier.hyb || {}; return Object.keys(h).some((k) => h[k] && h[k] !== (S_ || SV()).tablier.type); };
+  const famOf = (t) => { if (S && isHyb(SV())) return 'hybride'; const f = C.TYPES[t] && C.TYPES[t].famille; return f === 'dalle' ? 'dalle' : f === 'poutres' ? 'poutres' : 'mixte'; };
   function setFamille(k) {
     if (k === 'cadre') { location.href = 'cadres.html'; return; }
     if (!FAMS[k]) return;
@@ -645,6 +647,11 @@
   /* ouvrage de départ de chaque famille : viaduc de l'oued Tensift (KLE) pour les ponts à poutres, gabarit KLE en dalle ou en mixte pour les autres */
   function familleDepart(k) {
     if (k === 'poutres') return C.normalize(C.tensift ? C.tensift() : JSON.parse(JSON.stringify(C.vitrine)));   // viaduc de l'oued Tensift : VIPP 9 travées en 3 modules
+    if (k === 'hybride') {   // Tensift hybride : modules 1 et 2 en VIPP (3 × 41,50), module 3 en pont-dalle PSI-DA 15 + 15 + 15
+      const H = C.tensift(); H.travees = [41.5, 41.5, 41.5, 41.5, 41.5, 41.5, 15, 15, 15]; H.tablier.modules = [3, 6]; H.tablier.hyb = { 2: 'PSIDA' };
+      H.projet = Object.assign({}, H.projet, { nom: 'Pont hybride — modèle Tensift', ouvrage: 'Hybride : 2 modules VIPP 3 × 41,50 + 1 module PSI-DA 3 × 15,00' });
+      return C.normalize(H);
+    }
     const tr = k === 'dalle' ? [12, 15, 12] : [30, 40, 30];
     let D = C.gabaritKLE ? C.normalize(C.gabaritKLE({ type: 'VIPP', travees: tr })) : C.normalize(C.defaults('route'));
     D.travees = tr.slice(); D.tablier.type = k === 'dalle' ? 'PSIDA' : 'MIXTE'; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; D.tablier.deux = false; delete D.gauche; delete D.droit;
@@ -674,7 +681,9 @@
       + `<tr><td>Nombre de travées</td><td class="v"><div class="pcn"><button type="button" class="mini" data-cmd="delSpan"${n <= 1 ? ' disabled' : ''} title="Retirer la dernière travée">−</button><b>${n}</b><button type="button" class="mini" data-cmd="addSpan"${n >= 12 ? ' disabled' : ''} title="Ajouter une travée">+</button></div></td></tr>`
       + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
       + (n > 2 ? `<tr><td title="Tablier tronçonné : joints de chaussée intermédiaires sur des piles">Modules (joints intermédiaires)</td><td class="v"><input type="text" class="txt" data-k="tablier.modules" data-txt="1" value="${esc((S.tablier.modules || []).map((j) => 'P' + j).join(', '))}" placeholder="aucun — ex. P3, P6" aria-label="Piles de joint"></td></tr>`
-        + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>` : '')
+        + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>`
+        + (M.modules && M.modules.length > 1 ? M.modules.map((m, k) => pSel('Module ' + (k + 1) + ' (' + M.supports[m.a].id + ' → ' + M.supports[m.b].id + ')', 'tablier.hyb.' + k,
+          [['', 'comme le tablier (' + C.TYPES[S.tablier.type].nom + ')']].concat(FAMS.hybride.types.filter((t) => C.TYPES[t] && t !== S.tablier.type).map((t) => [t, C.TYPES[t].nom + ' — ' + C.TYPES[t].titre])))).join('') : '') : '')
       + pNum('Biais', 'biais', 'gr')
       + (rail ? pNum('Nombre de voies', 'profil.nbVoiesFer', '') + pNum('Entraxe des voies', 'profil.entraxe', 'm')
         : pNum('Trottoir gauche', 'profil.trottoirG', 'm') + pNum('Chaussée (roulable)', 'profil.roulable', 'm') + pNum('Trottoir droit', 'profil.trottoirD', 'm'))
@@ -1556,7 +1565,7 @@
   /* ───────── Calcul et rendu d'ensemble ───────── */
   /* vue 3D : en tabliers jumelés traités comme deux ouvrages, les deux ponts côte à côte (chacun avec ses réglages) */
   function build3Dx() {
-    if (!deux()) return C.build3D(M);
+    if (!deux()) return C.build3DH ? C.build3DH(M) : C.build3D(M);
     const W = C.compute(S).W, j = S.tablier.joint || 0, Wh = (W - j) / 2, F = [], bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     ['G', 'D'].forEach((sd) => {
       let Mx; try { Mx = sd === side ? M : C.compute(C.ouvrageS(S, sd)); } catch (e) { return; }

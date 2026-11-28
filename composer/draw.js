@@ -57,6 +57,15 @@
     const ech = (o && o.ech) || pickScale(Ltot + 2 * dab + 24, 400, [50, 100, 150, 200, 250, 500, 1000, 2000]);
     const mm = (v) => v * ech / 1000;
     const ySeat = -(h + C.seatDrop(M.S, M.W));
+    /* ouvrage hybride : hauteur de tablier propre à chaque module ; arase des appuis à la hauteur du module porté (le plus haut sur une pile de joint) */
+    const HY = M.hyb || null, drop = C.seatDrop(M.S, M.W);
+    const hAtJ = (j, side) => {
+      if (!HY) return h;
+      let L = HY.filter((m) => (side === 'G' ? m.b === j : side === 'D' ? m.a === j : false));
+      if (!L.length) L = HY.filter((m) => m.a <= j && j <= m.b);
+      return Math.max(...L.map((m) => m.h));
+    };
+    const ySeatJ = (j) => -(hAtJ(j) + drop);
     const T = M.T, fam = T.famille, rail = S.usage === 'rail';
     const yInner = fam === 'poutres' ? -sec.info.eh : fam === 'mixte' ? -sec.info.hs : null;
 
@@ -69,16 +78,16 @@
     // tracé : altitude du dessus du tablier en x (repère local : dessus du tablier en y = 0, cisaillé à la fin)
     const TR = M.trace, tr0 = S.trace;
     const ZT = TR ? (x) => C.lrAt(tr0, tr0.pk0 + x) - TR.ep : () => 0;
-    const tnS = (s) => (TR && TR.sup[s.j].TN != null ? TR.sup[s.j].TN - ZT(s.x) : ySeat - s.H + 0.6);
+    const tnS = (s) => (TR && TR.sup[s.j].TN != null ? TR.sup[s.j].TN - ZT(s.x) : ySeatJ(s.j) - s.H + 0.6);
     let tn = M.supports.map((s) => [xFo(s), tnS(s)]);
     const xL = -dab - 14, xR = Ltot + dab + 14;
     if (TR && TR.hasTN) { tn = []; for (let k = 0; k <= 80; k++) { const x = xL + (xR - xL) * k / 80; tn.push([x, C.tnAt(tr0, tr0.pk0 + x) - ZT(x)]); } }
-    const yBot = Math.min.apply(null, M.supports.map((s) => ySeat - s.H - (s.fo.mode === 'pieux' ? s.fo.e + s.fo.Lp : s.fo.e))) - 1.5;
+    const yBot = Math.min.apply(null, M.supports.map((s) => ySeatJ(s.j) - s.H - (s.fo.mode === 'pieux' ? s.fo.e + s.fo.Lp : s.fo.e))) - 1.5;
     poly(P, [[xL, tn[0][1]]].concat(tn, [[xR, tn[tn.length - 1][1]], [xR, yBot], [xL, yBot]]), 'sol');
     line(P, [xL, tn[0][1]], tn[0], 'tn'); for (let i = 0; i < tn.length - 1; i++) line(P, tn[i], tn[i + 1], 'tn');
     line(P, tn[tn.length - 1], [xR, tn[tn.length - 1][1]], 'tn');
     M.supports.filter((s) => s.kind === 'culee').forEach((s) => {
-      const o = s.j === 0 ? -1 : 1, g = s.geo, ytn = tnS(s);
+      const o = s.j === 0 ? -1 : 1, g = s.geo, ytn = tnS(s), ySeat = ySeatJ(s.j);
       const back = s.x + o * (dab + 0.05 + g.egg), far = o < 0 ? xL : xR, yTop = -0.10;
       const yb = g.sommier ? ySeat - g.sommier.h : ytn;
       const xin = back - o * (g.sommier ? g.sommier.b : g.mur.e);
@@ -96,7 +105,8 @@
 
     // ── tablier (vu) ──
     const i0 = P.length;
-    const piece = (x0, x1) => {
+    const piece = (x0, x1, hm) => {
+      const h = hm ? hm.h : M.h, sec = hm ? hm.sec : M.sec, fam = hm ? hm.T.famille : M.T.famille, yInner = fam === 'poutres' ? -sec.info.eh : fam === 'mixte' ? -sec.info.hs : null;
       if (fam === 'poutres') {
         rect(P, x0, 0, x1, yInner, 'vuB');
         rect(P, x0 + 0.02, yInner, x1 - 0.02, -h, 'vuB');
@@ -109,12 +119,19 @@
       }
     };
     const mj = new Set((M.modules || []).slice(1).map((m) => m.a));   // piles de joint (tablier tronçonné en modules)
-    if (M.cont) (M.modules || [{ a: 0, b: n }]).forEach((m) => piece(m.a === 0 ? -dab : xs[m.a] + 0.05, m.b === n ? Ltot + dab : xs[m.b] - 0.05));
+    if (HY) HY.forEach((hm) => {
+      const fm = hm.T.famille, X0 = hm.a === 0 ? -dab : xs[hm.a] + 0.05, X1 = hm.b === n ? Ltot + dab : xs[hm.b] - 0.05;
+      if (hm.cont || fm !== 'poutres') piece(X0, X1, hm);
+      else for (let i = hm.a; i < hm.b; i++) piece(i === hm.a ? X0 : xs[i] + 0.03, i === hm.b - 1 ? X1 : xs[i + 1] - 0.03, hm);
+      if (fm === 'poutres' && !hm.cont && S.tablier.dalleContinuite) for (let i = hm.a + 1; i < hm.b; i++) rect(P, xs[i] - 0.03, 0, xs[i] + 0.03, -hm.sec.info.eh, 'vuB');
+      text(P, [(Math.max(X0, xs[hm.a]) + Math.min(X1, xs[hm.b])) / 2, -hm.h - 0.6], 'MODULE ' + (hm.k + 1) + ' — ' + hm.T.nom, { ht: 2.4, lay: 'note' });
+    });
+    else if (M.cont) (M.modules || [{ a: 0, b: n }]).forEach((m) => piece(m.a === 0 ? -dab : xs[m.a] + 0.05, m.b === n ? Ltot + dab : xs[m.b] - 0.05));
     else for (let i = 0; i < n; i++) piece(i === 0 ? -dab : xs[i] + 0.03, i === n - 1 ? Ltot + dab : xs[i + 1] - 0.03);
-    if (fam === 'poutres' && !M.cont && S.tablier.dalleContinuite) for (let i = 1; i < n; i++) if (!mj.has(i)) rect(P, xs[i] - 0.03, 0, xs[i] + 0.03, yInner, 'vuB');
+    if (!HY && fam === 'poutres' && !M.cont && S.tablier.dalleContinuite) for (let i = 1; i < n; i++) if (!mj.has(i)) rect(P, xs[i] - 0.03, 0, xs[i] + 0.03, yInner, 'vuB');
     mj.forEach((j) => { line(P, [xs[j], 0.9], [xs[j], 0.15], 'axeC'); text(P, [xs[j], 1.1], 'JOINT', { ht: 2.2, lay: 'note' }); });
     // corniche (bande sombre) et dispositif de retenue vus en élévation
-    if (S.equip.corniches || rail) rect(P, -dab, 0.30, Ltot + dab, -Math.min(0.35, 0.4 * h), 'cornE');
+    if (S.equip.corniches || rail) rect(P, -dab, 0.30, Ltot + dab, -Math.min(0.35, 0.4 * (HY ? Math.min(...HY.map((m) => m.h)) : h)), 'cornE');
     const yg = rail ? 1.40 : 1.05, stp = Math.max(2, Math.ceil(ech / 100));
     line(P, [-dab, yg], [Ltot + dab, yg], 'gc');
     for (let x = -dab; x <= Ltot + dab + 1e-6; x += stp) line(P, [x, 0.30], [x, yg], 'gcF');
@@ -122,13 +139,14 @@
 
     // appareils d'appui et bossages
     M.lines.forEach((l) => {
-      rect(P, l.x - 0.25, -h, l.x + 0.25, -h - 0.10, 'app');
-      rect(P, l.x - 0.35, -h - 0.10, l.x + 0.35, ySeat, 'vuB');
+      const hl = hAtJ(l.j, l.side === 'C' ? null : l.j === 0 ? 'D' : l.j === n ? 'G' : l.side);
+      rect(P, l.x - 0.25, -hl, l.x + 0.25, -hl - 0.10, 'app');
+      rect(P, l.x - 0.35, -hl - 0.10, l.x + 0.35, ySeatJ(l.j), 'vuB');
     });
 
     // ── appuis ──
     M.supports.forEach((s) => {
-      const g = s.geo, yft = ySeat - s.H, i1 = P.length;
+      const ySeat = ySeatJ(s.j), g = s.geo, yft = ySeat - s.H, i1 = P.length;
       let xf = s.x;
       if (s.kind === 'pile') {
         let yTopFut = ySeat;
@@ -173,10 +191,10 @@
     dim(P, [xh, 0], [xh, -h], 'v', 4, frn(h));
     M.supports.filter((s) => s.kind === 'pile').forEach((s) => {
       const xd = s.x + (s.geo.ch ? s.geo.ch.b : s.geo.lx) / 2;
-      dim(P, [xd, ySeat], [xd, ySeat - s.H], 'v', 5, frn(s.H));
+      dim(P, [xd, ySeatJ(s.j)], [xd, ySeatJ(s.j) - s.H], 'v', 5, frn(s.H));
     });
     M.supports.forEach((s) => {
-      const f = s.fo, yft = ySeat - s.H;
+      const f = s.fo, yft = ySeatJ(s.j) - s.H;
       const lab = f.mode === 'pieux' ? f.n + ' pieux Ø' + fr(f.D, 2) + ' — L = ' + frn(f.Lp) : 'Semelle ' + fr(f.B, 2) + ' × ' + fr(f.L, 2) + ' × ' + fr(f.e, 2);
       text(P, [s.x, (f.mode === 'pieux' ? yft - (f.e || 0) - f.Lp : yft - f.e - 0.1)], lab, { ht: 2, dy: -4, lay: 'note' });
     });
