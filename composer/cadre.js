@@ -413,9 +413,14 @@
     mat = 'beton'; ph = 'gg';
     if (t.type === 'U') [[0, -1], [Lo, 1]].forEach(([y, sy]) => { box(0, t.e, y, y + sy * t.La, g.P ? 0 : g.zR, (g.H1 + t.H2) / 2 + 0.6); box(g.Wt - t.e, g.Wt, y, y + sy * t.La, g.P ? 0 : g.zR, (g.H1 + t.H2) / 2 + 0.6); if (!g.P) { mat = 'fond'; box(0, g.Wt, y, y + sy * t.La, 0, g.zR); mat = 'beton'; } });
     else if (t.type === 'aile') [[0, 0, -1, -1], [g.Wt, 0, 1, -1], [0, Lo, -1, 1], [g.Wt, Lo, 1, 1]].forEach(([x, y, sx, sy]) => {
-      const N = 6; for (let k = 0; k < N; k++) { const s0 = k / N, s1 = (k + 1) / N, h = g.H1 + (t.H2 - g.H1) * (s0 + s1) / 2;
-        const p0 = [x + sx * t.La * Math.sin(a) * s0, y + sy * t.La * Math.cos(a) * s0], p1 = [x + sx * t.La * Math.sin(a) * s1, y + sy * t.La * Math.cos(a) * s1];
-        box(Math.min(p0[0], p1[0]) - (sx > 0 ? 0 : t.e), Math.max(p0[0], p1[0]) + (sx > 0 ? t.e : 0), p0[1], p1[1], -0.0, h); }
+      /* mur en aile : voile à arase inclinée (H1 contre l'ouvrage → H2 en about), biais de l'angle d'ouverture */
+      const dx = sx * t.La * Math.sin(a), dy = sy * t.La * Math.cos(a), ex = sx * t.e;
+      const A = [x, y], B = [x + dx, y + dy], B2 = [B[0] + ex, B[1]], A2 = [A[0] + ex, A[1]], hA = g.H1, hB = t.H2;
+      const bot = [A, B, B2, A2].map((q) => [q[0], q[1], 0]), top = [[A[0], A[1], hA], [B[0], B[1], hB], [B2[0], B2[1], hB], [A2[0], A2[1], hA]];
+      const cen = [0, 1, 2].map((k) => (bot.concat(top)).reduce((m, q) => m + q[k], 0) / 8);
+      const fc = (P) => { const c = [0, 1, 2].map((k) => P.reduce((m, q) => m + q[k], 0) / P.length); face(P, [cen[0] - c[0], cen[1] - c[1], cen[2] - c[2]]); };
+      fc(bot); fc(top);
+      for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; fc([bot[k], bot[k2], top[k2], top[k]]); }
     });
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => box(-t.La, g.Wt + t.La, y, y + sy * t.e, 0, g.H1));
     if (c.dt.on) { mat = 'dt'; ph = 'dt'; box(-c.dt.L, 0, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); box(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); }

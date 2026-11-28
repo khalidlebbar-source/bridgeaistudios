@@ -2289,7 +2289,7 @@
       const D = C.gabaritKLE({ type: type === 'PSIDA' || type === 'MIXTE' ? 'VIPP' : type, travees: tr, fondPiles: 'pieux', fondCulees: 'pieux', hPiles: tr.slice(1).map(() => 8), hCulees: [7, 7] });
       D.travees = tr.slice(); D.tablier.type = type; D.tablier.h = 0; D.tablier.continu = null; D.tablier.jumeaux = false; delete D.gauche; delete D.droit;
       if (type !== 'PSIDA') D.piles = { type: 'marteau', hauteurs: D.piles.hauteurs, dim: { a: 1.5, bf: 2.2, bch: 3.0, hch: 1.8, h2: 1.0 }, fdim: { Lx: 6.0, Ly: 6.0, e: 1.5, nr: 2, m: 2 } };
-      D.culees = { type: 'remblayee', retours: 'U', gg: true, dalleTransition: true, hauteurs: [7, 7], dim: { egg: 0.3, Ldt: 4.0 }, fdim: { Lx: 6.0, Ly: 11.0, e: 1.5, nr: 2, m: 3 } };
+      D.culees = { type: 'remblayee', retours: 'suspendus', gg: true, dalleTransition: true, hauteurs: [7, 7], dim: { egg: 0.3, Ldt: 4.0 }, fdim: { Lx: 6.0, Ly: 11.0, e: 1.5, nr: 2, m: 3 } };
       D.fond = Object.assign({}, D.fond, { piles: 'pieux', culees: 'pieux', diam: 1.0, long: 8 });
       if (f) f(D); return C.normalize(D);
     };
