@@ -2300,17 +2300,17 @@
     });
     const COL = { poutres: '150,205,70', dalle: '74,134,232', cadre: '214,128,72', mixte: '60,170,210', hybride: '150,110,220' };
     const css = `@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600&family=Outfit:wght@300;400;500&display=swap');
-#accueil{position:fixed;inset:0;z-index:9999;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:28px 16px 40px;font-family:'Outfit',system-ui,sans-serif;color:#e8e4da;
+#accueil{position:fixed;inset:0;z-index:9999;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:24px 16px;font-family:'Outfit',system-ui,sans-serif;color:#e8e4da;
 background:radial-gradient(1200px 600px at 50% -10%,rgba(201,168,76,.10),transparent 60%),#0c0e14}
-#accueil .top{width:100%;max-width:1180px;display:flex;align-items:center;justify-content:space-between;margin-bottom:clamp(28px,7vh,72px)}
+#accueil .top{width:100%;max-width:1500px;display:flex;align-items:center;justify-content:space-between}
 #accueil .brand{font-family:'Cormorant Garamond',serif;font-size:22px;color:#fff;text-decoration:none;letter-spacing:.01em}#accueil .brand span{color:#c9a84c}
 #accueil .back{font-size:13px;color:#8892a4;text-decoration:none;border:1px solid rgba(255,255,255,.08);border-radius:99px;padding:6px 14px}#accueil .back:hover{color:#e8c97a;border-color:rgba(201,168,76,.35)}
 #accueil .tag{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:#c9a84c;margin-bottom:10px}
 #accueil h1{font-family:'Cormorant Garamond',serif;font-weight:300;font-size:clamp(40px,6vw,68px);line-height:1.05;margin:0 0 12px;color:#fff;text-align:center}
 #accueil h1 em{font-style:italic;color:#e8c97a}
 #accueil p.sub{margin:0 0 clamp(28px,5vh,48px);color:#8892a4;font-size:15px;text-align:center;font-weight:300}
-#accueil .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;width:100%;max-width:1180px}
-#accueil .grid button{--c:120,140,200;flex:0 1 300px;min-width:240px;display:flex;flex-direction:column;gap:10px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:16px 16px 18px;border-radius:16px;
+#accueil .grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;width:100%;max-width:1500px;margin:auto 0}@media (min-width:1101px) and (min-height:700px){#accueil .grid .v3{aspect-ratio:4/3}}@media (max-width:1100px){#accueil .grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:760px){#accueil .grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#accueil .grid button{--c:120,140,200;min-width:0;display:flex;flex-direction:column;gap:10px;text-align:left;cursor:pointer;font:inherit;color:inherit;padding:16px 16px 18px;border-radius:16px;
 border:1px solid rgba(var(--c),.32);background:linear-gradient(160deg,rgba(var(--c),.20) 0%,rgba(var(--c),.07) 55%,rgba(255,255,255,.015) 100%);transition:transform .25s,border-color .25s,background .25s,box-shadow .25s}
 #accueil .grid button:hover,#accueil .grid button:focus-visible{outline:none;transform:translateY(-4px);border-color:rgba(var(--c),.7);box-shadow:0 14px 40px rgba(var(--c),.16);
 background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
@@ -2322,11 +2322,11 @@ background:linear-gradient(160deg,rgba(var(--c),.30) 0%,rgba(var(--c),.10) 55%,r
 #accueil svg .j{stroke:#c9a84c;stroke-width:1.4;stroke-dasharray:3 2}#accueil svg text{font-size:10px;font-family:'Outfit',sans-serif}#accueil svg .tj{fill:#c9a84c;text-anchor:middle}#accueil svg .tl{fill:rgba(232,228,218,.6)}
 #accueil .nm{font-family:'Cormorant Garamond',serif;font-size:25px;line-height:1.1;color:#fff}#accueil .ty{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:rgb(var(--c))}
 #accueil .go{font-size:12.5px;color:#8892a4;margin-top:auto}#accueil .grid button:hover .go{color:#e8c97a}
-@media (max-width:560px){#accueil .grid button{flex:1 1 100%}#accueil .top{margin-bottom:24px}}`;
+@media (max-width:560px){#accueil .grid{grid-template-columns:1fr}#accueil .grid{margin-top:20px}}`;
     const ov = document.createElement('div');
     ov.id = 'accueil'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choisir le type d’ouvrage');
     ov.innerHTML = `<style>${css}</style><div class="top"><a class="brand" href="/">BridgeAI <span>Studios</span></a><a class="back" href="/">← Accueil du site</a></div>`
-      + '<div class="tag">Bridge Composer</div><h1>Que voulez-vous <em>composer</em> ?</h1><p class="sub">Choisissez la famille d’ouvrage : le Composer s’ouvre sur un modèle de départ que vous adaptez.</p><div class="grid">'
+      + '<div class="grid">'
       + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}" style="--c:${COL[k]}"><div class="v3">${SK[k]}</div><span class="ty">${FAMS[k].sous}</span><span class="nm">${FAMS[k].nom}</span><span class="go">Composer →</span></button>`).join('') + '</div>';
     ov.addEventListener('click', (ev) => { const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (k !== 'cadre') ov.remove(); setFamille(k); });
     document.body.appendChild(ov);
