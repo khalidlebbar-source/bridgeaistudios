@@ -2280,4 +2280,34 @@
   /* lien …?nouveau : assistant de création (la vitrine reste affichée à l'ouverture) */
   void firstVisit;
   if (/[?&]nouveau\b/.test(location.search)) setTimeout(() => run('new'), 150);
+  /* écran d'accueil : choix de la famille d'ouvrage (la carte du Composer), seul affiché à l'ouverture */
+  if (!/[?&](famille|nouveau)\b/.test(location.search)) {
+    const st = 'fill="#e3e8ef" stroke="#1b2230" stroke-width="1.6" stroke-linejoin="round"', ac = 'fill="#cfe0fb" stroke="#174aa6" stroke-width="1.6" stroke-linejoin="round"';
+    const gr = '<path d="M8 112h204" stroke="#8a93a3" stroke-width="1.2"/>';
+    const SK = {
+      /* coupe transversale : hourdis sur 4 poutres préfabriquées à talon */
+      poutres: `<path d="M14 30h192v8H14z" ${st}/>` + [38, 84, 130, 176].map((x) => `<path d="M${x - 9} 38h18v4h-5v40h9v8h-26v-8h9V42h-5z" ${ac}/>`).join('') + '<path d="M40 22h140" stroke="#5d6676" stroke-width="1" stroke-dasharray="4 3"/>',
+      /* coupe : dalle pleine à encorbellements (PSI-DA) */
+      dalle: `<path d="M12 34h196v6l-34 6v22H46V46l-34-6z" ${st}/>` + `<path d="M98 68v40M122 68v40" stroke="#1b2230" stroke-width="1.6"/><path d="M92 108h36" stroke="#1b2230" stroke-width="1.6"/>` + gr,
+      /* cadre à deux ouvertures sur écoulement */
+      cadre: `<path d="M24 26h172v84H24z" ${st}/><path d="M36 38h68v60H36zM116 38h68v60h-68z" fill="#fff" stroke="#1b2230" stroke-width="1.6"/><path d="M38 86q8-4 16 0t16 0 16 0 16 0M118 86q8-4 16 0t16 0 16 0 16 0" fill="none" stroke="#1f5fd1" stroke-width="1.4"/>` + '<path d="M4 26l20 0M196 26h20" stroke="#8a93a3" stroke-width="1.2"/>',
+      /* bipoutre mixte : dalle béton sur deux poutres métalliques et entretoise */
+      mixte: `<path d="M14 30h192v10H14z" ${st}/><path d="M58 40h26M71 40v48M56 88h30M136 40h26M149 40v48M134 88h30" stroke="#174aa6" stroke-width="3.2" fill="none"/><path d="M71 62h78" stroke="#174aa6" stroke-width="2.2"/>`,
+      /* élévation : un module à poutres, joint de chaussée, un module en dalle */
+      hybride: `<path d="M10 34h104v12H10z" ${ac}/><path d="M118 34h92v8h-92z" ${st}/><path d="M116 28v22" stroke="#c5221f" stroke-width="1.4" stroke-dasharray="3 2"/>` + `<path d="M60 46v66M116 46v66M162 42v70" stroke="#1b2230" stroke-width="5"/>` + gr + '<text x="116" y="22" font-size="10" text-anchor="middle" fill="#c5221f">joint</text><text x="38" y="28" font-size="10" fill="#174aa6">poutres</text><text x="150" y="30" font-size="10" fill="#5d6676">dalle</text>',
+    };
+    const css = `#accueil{position:fixed;inset:0;z-index:9999;background:linear-gradient(180deg,#f7f9fc,#eef2f8);overflow:auto;display:flex;flex-direction:column;align-items:center;padding:56px 16px 40px;font-family:inherit}
+#accueil h1{font-size:28px;margin:0 0 6px;color:#1b2230;letter-spacing:-.01em;text-align:center}#accueil p{margin:0 0 30px;color:#5d6676;font-size:15px;text-align:center}
+#accueil .grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;width:100%;max-width:1180px}#accueil .grid button{flex:0 1 208px;min-width:180px}
+#accueil button{display:flex;flex-direction:column;align-items:stretch;gap:10px;text-align:left;background:#fff;border:1px solid #d5dbe4;border-radius:14px;padding:18px 18px 16px;cursor:pointer;font:inherit;box-shadow:0 1px 2px rgba(16,24,40,.05);transition:transform .15s,box-shadow .15s,border-color .15s}
+#accueil button:hover,#accueil button:focus-visible{border-color:#1f5fd1;box-shadow:0 8px 24px rgba(31,95,209,.14);transform:translateY(-2px);outline:none}
+#accueil svg{width:100%;height:auto;background:#f8fafd;border-radius:10px}#accueil b{font-size:17px;color:#1b2230}#accueil small{font-size:13px;color:#5d6676}
+@media (max-width:560px){#accueil{padding-top:28px}#accueil h1{font-size:22px}#accueil .grid button{flex:1 1 100%}}`;
+    const ov = document.createElement('div');
+    ov.id = 'accueil'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-label', 'Choisir le type d’ouvrage');
+    ov.innerHTML = `<style>${css}</style><h1>Bridge Composer</h1><p>Choisissez le type d’ouvrage à composer</p><div class="grid">`
+      + Object.keys(FAMS).map((k) => `<button type="button" data-fam="${k}"><svg viewBox="0 0 220 120" aria-hidden="true">${SK[k]}</svg><b>${FAMS[k].nom}</b><small>${FAMS[k].sous}</small></button>`).join('') + '</div>';
+    ov.addEventListener('click', (ev) => { const b = ev.target.closest('[data-fam]'); if (!b) return; const k = b.dataset.fam; if (k !== 'cadre') ov.remove(); setFamille(k); });
+    document.body.appendChild(ov);
+  }
 })();
