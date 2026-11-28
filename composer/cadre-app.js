@@ -26,7 +26,7 @@
     const c = S.cadre, P = c.type === 'portique', t = c.tete;
     let h = `<div class="pch"><b>PANNEAU DE CONTRÔLE</b><small>${esc(M.T.nom)} — ${fx(c.O, 2)} × ${fx(c.H, 2)} m · ${c.blocs > 1 ? c.blocs + ' blocs · ' : ''}L ${fx(c.Lo, 2)} m</small></div>`;
     h += `<details class="pcs" open><summary>Modèles</summary><div class="mods">`
-      + `<button type="button" data-mod="portique">Portique 2 × 12 m<small>PI sur RN1 (KLE)</small></button>`
+      + `<button type="button" data-mod="portique">Portique 12 m<small>PIPO, une ouverture</small></button>`
       + `<button type="button" data-mod="cadre">Grand cadre routier<small>1 ouverture 8 m</small></button>`
       + `<button type="button" data-mod="pietons">Passage piétons / bétail<small>cadre 4 × 3 m</small></button>`
       + `<button type="button" data-mod="dalot">Dalot hydraulique<small>5 ouvertures 3 × 2,5</small></button></div></details>`;
@@ -34,8 +34,8 @@
     h += sec('Ouvrage', txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage')
       + sel('Type', 'cadre.type', [['portique', 'Portique ouvert (semelles)'], ['cadre', 'Cadre fermé (radier)'], ['dalot', 'Dalot hydraulique']])
       + sel('Usage', 'usage', Object.entries(C.CADRE_USAGES))
-      + `<tr><td>Nombre d’ouvertures</td><td class="v" colspan="2"><div class="seg">${(P ? [1, 2] : [1, 2, 3, 4, 5, 6]).map((k) => `<button type="button" data-n="${k}" class="${c.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></td></tr>`
-      + (P ? '<tr class="note"><td colspan="3">Portique : une ou deux ouvertures.</td></tr>' : num('… ou saisir', 'cadre.n', '', 'Cadres et dalots : une ou plusieurs ouvertures (jusqu’à 20 par bloc).'))
+      + `<tr><td>Nombre d’ouvertures</td><td class="v" colspan="2"><div class="seg">${(P ? [1] : [1, 2, 3, 4, 5, 6]).map((k) => `<button type="button" data-n="${k}" class="${c.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></td></tr>`
+      + (P ? '<tr class="note"><td colspan="3">Portique simple : une ouverture.</td></tr>' : num('… ou saisir', 'cadre.n', '', 'Cadres et dalots : une ou plusieurs ouvertures (jusqu’à 20 par bloc).'))
       + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Nombre de plots (joints)', 'cadre.nL', ''));
     h += sec('Épaisseurs et goussets', num('Traverse', 'cadre.et', 'm') + (P ? '' : num('Radier', 'cadre.er', 'm')) + num('Piédroits de rive', 'cadre.ep', 'm') + (c.n > 1 ? num('Piédroits intermédiaires', 'cadre.ei', 'm') : '')
       + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm')));
@@ -86,7 +86,7 @@
     if (el.id === 'openf' && el.files[0]) { el.files[0].text().then((t) => { try { const o = JSON.parse(t); S = C.cadreNormalize(o.projet || o); recompute(); } catch (e) { alert('Fichier illisible'); } }); return; }
     const k = el.dataset && el.dataset.k; if (!k) return;
     if (el.dataset.chk) setPath(S, k, el.checked);
-    else if (el.dataset.sel) { setPath(S, k, el.value); if (k === 'cadre.type' && el.value === 'portique' && S.cadre.n > 2) S.cadre.n = 2; }
+    else if (el.dataset.sel) { setPath(S, k, el.value); if (k === 'cadre.type' && el.value === 'portique') S.cadre.n = 1; }
     else if (el.dataset.txt) setPath(S, k, el.value);
     else if (k.startsWith('bpde.')) { const x = parse(el.value); if (x > 0) S.bpde[k.slice(5)] = x; else delete S.bpde[k.slice(5)]; }
     else { const x = parse(el.value); if (x == null) { el.value = show(getPath(S, k)); return; } setPath(S, k, x); }

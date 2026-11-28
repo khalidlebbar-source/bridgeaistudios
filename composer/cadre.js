@@ -1,7 +1,7 @@
 /* BridgeAI Studios — Bridge Composer : troisième famille — CADRES, PORTIQUES ET DALOTS.
  *
  *   - cadre fermé (radier) à une ou plusieurs ouvertures : grands cadres routiers (5 à 20 m), petits cadres pour piétons et bétail ;
- *   - portique ouvert sur semelles, à une ou deux ouvertures (modèle KLE : passage inférieur sur la RN1, PL2I Zenata — 2 × 12,00 m) ;
+ *   - portique ouvert sur semelles, portique simple à une ouverture (d'après le modèle KLE du passage inférieur sur la RN1, PL2I Zenata) ;
  *   - dalot hydraulique, une ou plusieurs ouvertures, en blocs juxtaposés (ex. Tanger : 75 ouvertures = 15 blocs de 5) ;
  *   - têtes : murs en aile (avec semelle), murs en U (prolongement des piédroits sur le radier, avec ou sans parafouille),
  *     murs de soutènement classiques (guide SETRA) ou sans tête ;
@@ -36,7 +36,7 @@
       famille: 'cadre', usage: 'route', devise: 'MAD',
       projet: { nom: 'Ouvrage cadre', ouvrage: '', moa: '', lieu: '', phase: 'Projet d’exécution', indice: '00' },
       hyp: { beton: 'C30/37', acier: 'HA FeE500' },
-      cadre: { type: 'portique', n: 2, O: 12.0, H: 7.0, et: 0.90, er: 0.90, ep: 0.90, ei: 0.90, gs: 0.40, gi: 0.30, Lo: 31.30, nL: 2,
+      cadre: { type: 'portique', n: 1, O: 12.0, H: 7.0, et: 0.90, er: 0.90, ep: 0.90, ei: 0.90, gs: 0.40, gi: 0.30, Lo: 31.30, nL: 2,
         blocs: 1, jb: 0.02, hr: 1.25, hc: 0.10, biais: 100,
         sem: { B: 4.00, e: 1.00, av: 1.55, gb: 0.30 },
         tete: { type: 'aile', para: false, La: 15.60, e: 0.40, H2: 0.70, ang: 15, B: 3.20, es: 0.90 },
@@ -44,7 +44,7 @@
       bpde: {},
       nota: null,
     };
-    if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 1, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'U', para: true, La: 6.0, e: 0.35, H2: 1.0 }) });
+    if (kind === 'cadre') Object.assign(S.cadre, { type: 'cadre', n: 1, O: 8.0, H: 5.0, et: 0.60, er: 0.65, ep: 0.55, ei: 0.50, gs: 0.60, gi: 0.30, Lo: 14.0, nL: 1, hr: 1.0, tete: Object.assign({}, S.cadre.tete, { type: 'aile', para: false, La: 7.0, e: 0.35, H2: 0.8, ang: 30, B: 2.6, es: 0.60 }) });
     if (kind === 'pietons') { S.usage = 'pietons'; Object.assign(S.cadre, { type: 'cadre', n: 1, O: 4.0, H: 3.0, et: 0.35, er: 0.35, ep: 0.30, ei: 0.30, gs: 0.20, gi: 0.15, Lo: 18.0, nL: 2, hr: 1.5, tete: Object.assign({}, S.cadre.tete, { type: 'aile', La: 4.5, e: 0.30, H2: 0.6, B: 2.2, es: 0.40, ang: 30 }), dt: { on: false, L: 3.0, e: 0.30 } }); }
     if (kind === 'dalot') { S.usage = 'hydraulique'; Object.assign(S.cadre, { type: 'dalot', n: 5, O: 3.0, H: 2.5, et: 0.30, er: 0.30, ep: 0.30, ei: 0.25, gs: 0.15, gi: 0.10, Lo: 12.0, nL: 1, blocs: 1, hr: 0.8, tete: Object.assign({}, S.cadre.tete, { type: 'U', para: true, La: 2.5, e: 0.25, H2: 0.5 }), dt: { on: false, L: 3.0, e: 0.25 } }); }
     return S;
@@ -56,7 +56,7 @@
     const c = S.cadre = Object.assign({}, D.cadre, S.cadre);
     c.sem = Object.assign({}, D.cadre.sem, c.sem); c.tete = Object.assign({}, D.cadre.tete, c.tete); c.dt = Object.assign({}, D.cadre.dt, c.dt);
     c.type = TYPES[c.type] ? c.type : 'cadre';
-    c.n = Math.round(clamp(num(c.n, 1), 1, c.type === 'portique' ? 2 : 20));       // portique : une ou deux ouvertures
+    c.n = Math.round(clamp(num(c.n, 1), 1, c.type === 'portique' ? 1 : 20));       // portique : simple (une ouverture)
     c.blocs = Math.round(clamp(num(c.blocs, 1), 1, 60)); c.nL = Math.round(clamp(num(c.nL, 1), 1, 20));
     [['O', 0.5, 30], ['H', 0.5, 15], ['et', 0.15, 2], ['er', 0.15, 2], ['ep', 0.15, 2], ['ei', 0.15, 2], ['gs', 0, 1.5], ['gi', 0, 1], ['Lo', 1, 200], ['jb', 0, 0.2], ['hr', 0, 20], ['hc', 0, 0.5], ['biais', 40, 100]]
       .forEach(([k, a, b]) => { c[k] = clamp(num(+c[k], D.cadre[k]), a, b); });
@@ -421,6 +421,16 @@
       const fc = (P) => { const c = [0, 1, 2].map((k) => P.reduce((m, q) => m + q[k], 0) / P.length); face(P, [cen[0] - c[0], cen[1] - c[1], cen[2] - c[2]]); };
       fc(bot); fc(top);
       for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; fc([bot[k], bot[k2], top[k2], top[k]]); }
+      /* semelle du mur en aile (largeur B, épaisseur es), centrée sous le voile */
+      if (t.B > 0 && t.es > 0) {
+        mat = 'fond'; ph = 'semelles';
+        const cB = sx * Math.max(0, (t.B - t.e) / 2), F0 = [[A[0] - cB, A[1]], [B[0] - cB, B[1]], [B2[0] + cB, B2[1]], [A2[0] + cB, A2[1]]];
+        const sb = F0.map((q) => [q[0], q[1], -t.es]), st = F0.map((q) => [q[0], q[1], 0]);
+        const cs = [0, 1, 2].map((k) => sb.concat(st).reduce((m, q) => m + q[k], 0) / 8);
+        const fs = (P) => { const c0 = [0, 1, 2].map((k) => P.reduce((m, q) => m + q[k], 0) / P.length); face(P, [cs[0] - c0[0], cs[1] - c0[1], cs[2] - c0[2]]); };
+        fs(sb); fs(st); for (let k = 0; k < 4; k++) { const k2 = (k + 1) % 4; fs([sb[k], sb[k2], st[k2], st[k]]); }
+        mat = 'beton'; ph = 'gg';
+      }
     });
     else if (t.type === 'soutenement') [[0, -1], [Lo, 1]].forEach(([y, sy]) => box(-t.La, g.Wt + t.La, y, y + sy * t.e, 0, g.H1));
     if (c.dt.on) { mat = 'dt'; ph = 'dt'; box(-c.dt.L, 0, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); box(g.Wt, g.Wt + c.dt.L, 0.5, Lo - 0.5, g.Ht - 0.1, g.Ht + 0.2); }
