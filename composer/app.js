@@ -2303,7 +2303,7 @@
     const sk = (k, f) => { try { const r = f(); SK[k] = r[0]; CT[k] = r[1]; } catch (e) { SK[k] = SK[k] || ''; CT[k] = CT[k] || ''; } };
     const fam = (k, S_, c) => sk(k, () => { const M_ = C.compute(S_); return [v3(M_, c), coupe(C.secScene(M_, { part: 'tablier' }), 'acc-' + k)]; });
     fam('poutres', gab('VIPP', [33, 33, 33]), cam(-0.95, 0.2, 1.7));
-    fam('dalle', gab('PSIDA', [14, 18, 14]), cam(-0.85, 0.22, 1.35));
+    fam('dalle', gab('PSIDA', [14, 18, 14], (D) => { D.piles = { type: 'voile', hauteurs: D.piles.hauteurs, dim: { nl: 1 }, fdim: { e: 1.5, nr: 2, m: 3 } }; }), cam(-0.85, 0.22, 1.35));   /* piles à voile unique sur 6 pieux */
     fam('mixte', gab('MIXTE', [35, 45, 35]), cam(-0.95, 0.2, 1.7));
     sk('hybride', () => {
       const M_ = C.compute(gab('VIPP', [33, 33, 16, 16], (D) => { D.tablier.modules = [2]; D.tablier.hyb = { 1: 'PSIDA' }; })), Md = C.compute(gab('PSIDA', [16, 16]));
