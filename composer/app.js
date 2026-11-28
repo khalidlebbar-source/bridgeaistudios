@@ -690,7 +690,9 @@
           + pNum('Diamètre des pieux', 'fond.diam', 'm') + pNum('Longueur des pieux', 'fond.long', 'm') + pNum('Charge admissible par pieu', 'fond.qadm', 'MN')
           + pNote('Valeurs du rapport géotechnique ; un sondage importé permet d’estimer σ (fascicule 62).'));
     }
-    const tiles = (cmd, keys, cur, lab) => '<div class="pctile">' + keys.map((k) => `<button type="button" data-cmd="${cmd}" data-arg="${k}" class="${k === cur ? 'on' : ''}">${icoW(k)}<span>${esc(lab(k))}</span></button>`).join('') + '</div>';
+    const tiles = (cmd, keys, cur, lab) => '<div class="pctile' + (keys.length > 4 ? ' sm' : '') + '">' + keys.map((k) => `<button type="button" data-cmd="${cmd}" data-arg="${k}" class="${k === cur ? 'on' : ''}">${icoW(k)}<span>${esc(lab(k))}</span></button>`).join('') + '</div>';
+    if (pcStep === 'tab' && famOf(S.tablier.type) === 'hybride') h += '<div class="pcs pcsx"><div class="pcsub">Type de tablier de chaque module</div>' + tab((M.modules && M.modules.length > 1 && famOf(S.tablier.type) === 'hybride' ? M.modules.map((m, k) => pSel('Module ' + (k + 1) + ' (' + M.supports[m.a].id + ' → ' + M.supports[m.b].id + ')', 'tablier.hyb.' + k,
+          [['', 'comme le tablier (' + C.TYPES[S.tablier.type].nom + ')']].concat(FAMS.hybride.types.filter((t) => C.TYPES[t] && t !== S.tablier.type).map((t) => [t, C.TYPES[t].nom + ' — ' + C.TYPES[t].titre])))).join('') : '')) + '</div>';
     if (pcStep === 'tab') { const ty = FAMS[famOf(S.tablier.type)].types.filter((k) => C.TYPES[k]); if (ty.length > 1) h += tiles('deck', ty, S.tablier.type, (k) => GAL_LAB[k] || C.TYPES[k].nom); }
     if (pcStep === 'pile') h += tiles('pile', Object.keys(C.PILES), S.piles.type, (k) => C.PILES[k].nom.replace(/^Piles? /i, ''));
     if (pcStep === 'culee') h += tiles('culee', Object.keys(C.CULEES), S.culees.type, (k) => C.CULEES[k].nom.replace(/^Culées? /i, ''));
@@ -700,8 +702,7 @@
       + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
       + (n > 2 ? `<tr><td title="Tablier tronçonné : joints de chaussée intermédiaires sur des piles">Modules (joints intermédiaires)</td><td class="v"><input type="text" class="txt" data-k="tablier.modules" data-txt="1" value="${esc((S.tablier.modules || []).map((j) => 'P' + j).join(', '))}" placeholder="aucun — ex. P3, P6" aria-label="Piles de joint"></td></tr>`
         + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>`
-        + (M.modules && M.modules.length > 1 && famOf(S.tablier.type) === 'hybride' ? M.modules.map((m, k) => pSel('Module ' + (k + 1) + ' (' + M.supports[m.a].id + ' → ' + M.supports[m.b].id + ')', 'tablier.hyb.' + k,
-          [['', 'comme le tablier (' + C.TYPES[S.tablier.type].nom + ')']].concat(FAMS.hybride.types.filter((t) => C.TYPES[t] && t !== S.tablier.type).map((t) => [t, C.TYPES[t].nom + ' — ' + C.TYPES[t].titre])))).join('') : '') : '')
+ : '')
       + pNum('Biais', 'biais', 'gr')
       + (rail ? pNum('Nombre de voies', 'profil.nbVoiesFer', '') + pNum('Entraxe des voies', 'profil.entraxe', 'm')
         : pNum('Trottoir gauche', 'profil.trottoirG', 'm') + pNum('Chaussée (roulable)', 'profil.roulable', 'm') + pNum('Trottoir droit', 'profil.trottoirD', 'm'))
@@ -713,8 +714,8 @@
       h += sec('tab', 'Tablier', I.n + ' poutres' + (S.tablier.jumeaux ? ' (2 × ' + I.n / 2 + ')' : '') + ' · h ' + fr(M.h, 2) + ' m', tab(
         G('Poutres') + pp('Nombre de poutres' + (S.tablier.jumeaux ? ' (par tablier)' : ''), 'n', S.tablier.jumeaux ? I.n / 2 : I.n, '') + pp('Entraxe des poutres', 'ent', I.ent) + pp('Débord de rive (axe poutre → bord)', 'rive', I.rive)
         + pNum('Hauteur de la poutre', 'tablier.hp', 'm', { val: S.tablier.hp || '', ph: fr(I.hb + 0.02, 2) })
-        + pp('Largeur de la table', 'tab', I.btab) + pp('Épaisseur de la table (bord)', 'etab', I.etab) + pp('Goussets sous la table', 'gtab', I.gtab)
-        + pp('Âme en travée', 'b0', I.b0) + pp('Âme sur appui', 'bA', I.bA) + pp('Longueur de transition de l’âme', 'TR', I.TR)
+        + G('Table') + pp('Largeur de la table', 'tab', I.btab) + pp('Épaisseur de la table (bord)', 'etab', I.etab) + pp('Goussets sous la table', 'gtab', I.gtab)
+        + G('Âme et talon') + pp('Âme en travée', 'b0', I.b0) + pp('Âme sur appui', 'bA', I.bA) + pp('Longueur de transition de l’âme', 'TR', I.TR)
         + pp('Largeur du talon', 'bt', I.bt) + pp('Hauteur du talon', 'ht', I.ht) + pp('Gousset du talon en travée', 'gs', I.gs) + pp('Gousset du talon sur appui', 'gsA', I.gsA)
         + G('Abouts et entretoises') + pNum('Axe d’appui → bout de poutre (culée)', 'tablier.dab', 'm', { val: S.tablier.dab || '', ph: fr(0.6, 2) })
         + pp('Bout de poutre → entretoise', 'ea', I.ea) + pp('Épaisseur de l’entretoise d’about', 'ee', I.ee) + pp('Joint entre poutres sur pile', 'jt', I.jt)
@@ -725,7 +726,7 @@
       const I = M.sec.info, pp = (l, k, d, u) => pNum(l, 'tablier.p.' + k, u == null ? 'm' : u, { val: S.tablier.p && S.tablier.p[k] > 0 ? S.tablier.p[k] : '', ph: fr(d, k === 'nap' ? 0 : 3) });
       h += sec('tab', 'Tablier', M.T.nom + ' · h ' + fr(M.h, 2) + ' m', tab(
         G('Dalle') + pNum('Épaisseur de la dalle', 'tablier.h', 'm', { val: S.tablier.h || '', ph: fr(M.pd.h, 2) + ' (auto)' })
-        + pp('Encorbellement (bord → nervure)', 'lc', I.lc) + pp('Épaisseur en bout d’encorbellement', 'et', I.et) + pp('Épaisseur à l’encastrement', 'er', I.er)
+        + pp('Encorbellement (bord → nervure)', 'lc', I.lc) + pp('Épaisseur en bout d’encorbellement', 'et', I.et) + pp('Épaisseur à l’encastrement', 'er', I.er) + (I.dn != null ? pp('Fruit des flancs de la nervure (retrait au pied)', 'dn', I.dn) : '')
         + pRO('Largeur de la nervure', fr(I.Bn, 2) + ' m')
         + G('Appuis et abouts') + pp('Appareils par ligne d’appui', 'nap', I.nap, '') + pp('Entraxe des appareils', 'eap', I.eap) + pp('Débord de la dalle au-delà de l’axe d’appui', 'dbt', (S.tablier.p && S.tablier.p.dbt) || 0.5)
         + pNote('Cases vides : valeur du modèle (en grisé). Plan de coffrage du tablier sur le modèle KLE OA26.')));
