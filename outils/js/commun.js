@@ -26,6 +26,7 @@
     'cadres-portiques': '<path d="M2 6h44" opacity=".5"/><rect x="9" y="9" width="30" height="20"/><rect x="13" y="13" width="22" height="12"/><path d="M15 6v-2h6v2M27 6v-2h6v2"/>',
     'sondages-pressio': '<path d="M10 3v26" stroke-width="2"/><path d="M14 8h6M14 13h12M14 18h9M14 23h18M14 28h14"/><path d="M4 11h10M4 21h10" opacity=".5"/>',
     'fondations': '<path d="M12 4h24v8H12z"/><path d="M16 12v17M24 12v17M32 12v17"/><path d="M2 14h44" opacity=".45" stroke-dasharray="3 2"/>',
+    'hades': '<path d="M8 4h32v6H8z"/><path d="M14 10v18M24 10v18M33 10l6 17"/><path d="M2 15h44" opacity=".45" stroke-dasharray="3 2"/><path d="M17 20h3M27 20h3" opacity=".6"/>',
     'appareils-appui': '<path d="M8 6h32v4H8zM8 22h32v4H8z"/><path d="M10 10h28v12H10z"/><path d="M10 14h28M10 18h28" stroke-width="1.6"/>',
     'efforts-horizontaux': '<path d="M3 10h42" stroke-width="2.2"/><path d="M8 12v16M24 12v16M40 12v16"/><path d="M30 5h12M38 2l4 3-4 3"/><path d="M5 30h38" opacity=".5"/>',
     'modele-rail': '<circle cx="6" cy="10" r="1.6"/><circle cx="24" cy="10" r="1.6"/><circle cx="42" cy="10" r="1.6"/><circle cx="6" cy="28" r="1.6"/><circle cx="42" cy="28" r="1.6"/><path d="M7.6 10h14.8M25.6 10h14.8M6 11.6v14.8M42 11.6v14.8"/><path d="M14 4h4M30 4h4M15 2v4M31 2v4" opacity=".6"/>',

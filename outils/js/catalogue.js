@@ -17,6 +17,8 @@
       desc: 'Saisie, lecture et impression des sondages pressiométriques (pl, EM, α) au format SPS, profil graphique.' },
     { code: 'FONDATIONS', slug: 'fondations', statut: 'on', nom: 'Fondations', reg: 'Fasc. 62 titre V · Livret 2.01 · EN 1992',
       desc: 'Semelles superficielles, puits et groupes de pieux ou barrettes sous semelle rigide : portance, tassements, déplacements, frottement négatif, aciers des pieux.' },
+    { code: 'HADÈS', slug: 'hades', statut: 'on', nom: 'HADÈS — fondation profonde spatiale', reg: 'SETRA HADÈS 5.5 · Fasc. 62 titre V',
+      desc: 'Reprogrammation complète du logiciel HADÈS : groupes de pieux quelconques sous semelle rigide, sol élasto-plastique à deux paliers, pieux inclinés, déplacement du sol, différé + instantané ; lit les fichiers .prn et produit les listings .res.' },
     { code: 'ÉLASTOMÈRES', slug: 'appareils-appui', statut: 'on', nom: 'Appareils d’appui en élastomère fretté', reg: 'NF EN 1337-3 · guide SETRA 2000 · Livret 2.01',
       desc: 'Dimensionnement et vérification : distorsions, stabilité au flambement, non-glissement, rotation, épaisseur des frettes.' },
     { code: 'HORIZONTAL', slug: 'efforts-horizontaux', statut: 'on', nom: 'Efforts horizontaux et appareils d’appui', reg: 'EN 1991-2 · EN 1337-3 · Livret 2.01',

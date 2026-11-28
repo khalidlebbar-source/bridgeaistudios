@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>HADÈS — Fondation profonde spatiale (groupe de pieux) · BridgeAI Studios</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0c0e14">
+<link rel="canonical" href="https://www.bridgeaistudios.com/outils/hades.html">
+<meta name="description" content="Reprogrammation du logiciel HADÈS 5.5 du SETRA : sollicitations dans une fondation profonde spatiale sous semelle infiniment rigide, réaction latérale élasto-plastique du sol à deux paliers, pieux inclinés, déplacement libre du sol, superposition des charges différées et instantanées, lecture et écriture des fichiers de commandes et des listings .res.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="outils.css">
+<style>
+  .head{padding:10px 3vw 10px}
+  .head .crumb{margin-bottom:2px}
+  .head h1{font-size:clamp(24px,2.4vw,32px)}
+  .head .lead{font-size:12px;max-width:760px;margin-top:2px}
+  .head .actions .btn{padding:7px 12px}
+  .head-inner{flex-wrap:nowrap;align-items:center}
+  .head-inner>div:first-child{min-width:0}
+  @media(max-height:860px){.head .lead{display:none}}
+  @media(min-height:861px){.pane .box{max-height:calc(100vh - 288px)}.pane .pre{max-height:calc(100vh - 372px)}}
+  @media(max-width:1200px){.head-inner{flex-wrap:wrap}}
+  .wrap{padding:12px 3vw 18px}
+  .hd-tabs{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+  .hd-tabs button.t{padding:7px 14px;border-radius:8px;border:1px solid var(--border);background:#fff;font-family:'Outfit',sans-serif;font-size:12.5px;color:var(--ink2);cursor:pointer}
+  .hd-tabs button.t.on{background:var(--gold);border-color:var(--gold);color:#fff}
+  .hd-tabs .sp{flex:1}
+  .hd-tabs .st{font-size:11.5px;color:var(--ink3)}
+  .pane{display:none}.pane.on{display:grid}
+  .grid3{grid-template-columns:minmax(300px,1fr) minmax(420px,1.5fr) minmax(300px,1fr);gap:12px;align-items:start}
+  .grid2{grid-template-columns:minmax(420px,1.25fr) minmax(380px,1fr);gap:12px;align-items:start}
+  .grid1{grid-template-columns:1fr;gap:12px}
+  .col{display:flex;flex-direction:column;gap:12px;min-width:0}
+  .box{max-height:calc(100vh - 246px);overflow:auto;padding-right:2px}
+  .card{padding:12px 14px 12px}
+  .card-title{margin-bottom:8px;padding-bottom:6px}
+  .grid-in th{white-space:nowrap}
+  .grid-in input,.grid-in select{height:26px;padding:0 3px;font-size:11.5px;color:#c0392b;min-width:38px}
+  .grid-in select{min-width:54px}
+  .grid-in select{color:#c0392b}
+  .field input,.field select{color:#c0392b;height:30px}
+  .calc{color:var(--ink);font-variant-numeric:tabular-nums}
+  .ro{font-size:11px;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;padding:0 4px}
+  .note{font-size:10.5px;color:#9aa0ac;line-height:1.45;margin-top:6px}
+  .sub{font-size:10px;color:var(--ink3);margin:8px 0 4px;letter-spacing:.08em;text-transform:uppercase}
+  .draw{width:100%;height:auto;display:block;background:#fbfaf7;border:1px solid var(--border);border-radius:10px}
+  .draw text{font-family:'Outfit',sans-serif;font-size:10px;fill:#2d6be4}
+  .draw .lab{fill:var(--ink3)}
+  table.res td,table.res th{padding:4px 6px}
+  table.res td.z3{color:var(--red);font-weight:500}
+  .pre{font-family:ui-monospace,Consolas,monospace;font-size:11px;line-height:1.35;white-space:pre;overflow:auto;background:#fbfaf7;border:1px solid var(--border);border-radius:8px;padding:8px 10px;max-height:calc(100vh - 340px)}
+  .wrap{display:flex;flex-direction:column}
+  footer.ba-foot{padding:6px 3vw}
+  .sel-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--ink3);margin-bottom:8px}
+  .sel-row select{height:28px;border:1px solid var(--border);border-radius:6px;background:#fbfaf7;font-family:'Outfit',sans-serif;padding:0 6px;font-size:12px}
+  .kpis{grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:8px}
+  .kpi{padding:7px 9px}.kpi .v{font-size:21px}
+  .charts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .menu{position:relative;display:inline-block}
+  .menu .dd{display:none;position:absolute;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid var(--border);border-radius:9px;box-shadow:0 12px 30px -12px rgba(20,23,31,.3);z-index:50;min-width:240px;padding:4px}
+  .menu.open .dd{display:block}
+  .menu .dd button{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;font-family:'Outfit',sans-serif;font-size:12.5px;color:var(--ink2);cursor:pointer;border-radius:6px}
+  .menu .dd button:hover{background:var(--gold-bg)}
+  .seg{display:inline-flex;border:1px solid var(--border);border-radius:7px;overflow:hidden}
+  .seg button{border:0;background:#fff;padding:4px 10px;font-family:'Outfit',sans-serif;font-size:11.5px;color:var(--ink3);cursor:pointer}
+  .seg button.on{background:var(--gold);color:#fff}
+  .stat{font-size:12.5px;line-height:1.7}
+  .stat b{font-weight:500}
+  @media(max-width:1250px){.grid3{grid-template-columns:1fr 1fr}.grid3>.col:last-child{grid-column:1/-1}}
+  @media(max-width:900px){.grid3,.grid2{grid-template-columns:1fr}.box{max-height:none}.charts{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header class="head">
+  <div class="head-inner">
+    <div>
+      <div class="crumb"><a href="../handbag.html">HandBag</a> › <a href="../outils-ponts.html">Outils de calculs des ponts</a> › Fondations et appuis · <span class="eyebrow" style="display:inline">HADÈS · fondation profonde spatiale</span></div>
+      <h1>HADÈS <em>groupe de pieux sous semelle rigide</em></h1>
+      <p class="lead">Reprogrammation du logiciel HADÈS 5.5 du SETRA, validée sur ses listings : lit et écrit les fichiers de commandes, produit les fichiers .res.</p>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="bCalc">Calculer</button>
+      <button class="btn gold" id="bNote">Note de calcul</button>
+      <button class="btn" id="bImp">Importer .prn / .dat</button>
+      <button class="btn" id="bExp">Exporter .prn</button>
+      <div class="menu" id="mFile"><button class="btn" id="bMore">Fichier ▾</button><div class="dd">
+        <button data-a="save">Enregistrer le projet (.json)</button>
+        <button data-a="open">Ouvrir un projet (.json)</button>
+        <button data-a="resAll">Télécharger tous les listings .res</button>
+        <button data-a="exDef">Exemple : groupe de 6 pieux</button>
+        <button data-a="exMan">Exemple du manuel HADÈS (ex1)</button>
+        <button data-a="new">Nouveau projet vide</button>
+      </div></div>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="hd-tabs" id="tabs">
+    <button class="t on" data-t="fond">1 · Fondation</button>
+    <button class="t" data-t="sol">2 · Sol</button>
+    <button class="t" data-t="eff">3 · Efforts</button>
+    <button class="t" data-t="res">4 · Résultats</button>
+    <button class="t" data-t="exp">5 · Exploitation</button>
+    <button class="t" data-t="lst">6 · Listing .res</button>
+    <button class="t" data-t="ctl">7 · Contrôle HADÈS</button>
+    <span class="sp"></span><span class="st" id="status"></span>
+  </div>
+
+  <!-- 1 · FONDATION -->
+  <section class="pane grid3 on" id="p-fond">
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Projet</span></div><div class="fields c1" id="fProj"></div></div>
+      <div class="card"><div class="card-title"><span>Types de géométrie</span><small>CIRC · RECT · HP · SPEC</small></div><div id="rGeo"></div>
+        <div class="note">RECT : DX, DY et β (J = β·a·b³). HP : profilé de la bibliothèque hades.geo. SPEC : IX, IY, J, A saisis.</div></div>
+      <div class="card"><div class="card-title"><span>Types de matériau</span><small>E en MPa</small></div><div id="rMat"></div>
+        <div class="note">Béton : Ei = 11 000·fc<sup>1/3</sup>, Ev = 3 700·fc<sup>1/3</sup> ; G = E/2 si fissuré (ν = 0), E/2,4 sinon. Acier : 200 000 MPa.</div></div>
+    </div>
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Pieux</span><small>tête (x, y, z) en m · angles en degrés · repère Z descendant</small></div>
+        <div id="rPil"></div>
+        <div class="sub">Implantation régulière</div>
+        <div class="fields c3" id="fGrid"></div><button class="btn sm" id="bGrid" style="margin-top:6px">Générer les pieux</button>
+        <div class="note">Liaison en pied : libre, articulée, encastrée ou encastrement élastique (kθ en kN·m/rd, kx en kN/m). Tête : encastrée dans la semelle ou articulée. COTCHG : cote, mesurée sur l'axe du pieu, du changement de matériau.</div></div>
+      <div class="card"><div class="card-title"><span>Effet de groupe</span><small>coefficients ρ (fascicule 62-V, annexe G1) · facultatif</small></div><div id="rGrp"></div></div>
+    </div>
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Vue en plan</span><small>têtes de pieux</small></div><div id="dPlan"></div></div>
+      <div class="card"><div class="card-title"><span>Coupe</span><small>pieux et couches de sol</small></div><div id="dCoupe"></div></div>
+    </div>
+  </section>
+
+  <!-- 2 · SOL -->
+  <section class="pane grid3" id="p-sol">
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Couches de sol</span><small>épaisseur à l'aplomb de O · pendages en °</small></div><div id="rCou"></div>
+        <div class="sub">Découpage en points de calcul</div><div class="fields" id="fDec"></div>
+        <div class="note">Au pas : n = ⌊h / pas⌋ sous-couches par couche ; comme HADÈS 5.5, le pas est divisé par 2 tant qu'une couche est plus mince que lui.</div></div>
+      <div class="card"><div class="card-title"><span>Options</span></div><div class="fields c1" id="fOpt"></div></div>
+    </div>
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Lois de réaction du sol</span><small id="lawSub"></small></div>
+        <div class="fields" id="fMode"></div>
+        <div id="lawDirect"><div class="sub">Plan XZ (et YZ si identique) — longue durée (LT) et courte durée (CT)</div><div id="rLawX"></div>
+          <div id="lawY"><div class="sub">Plan YZ</div><div id="rLawY"></div></div></div>
+        <div id="lawRegl"><div id="rReg"></div><div class="note">Fascicule 62-V, annexe C5 : B·kf = 12 EM / [4/3·(B0/B)·(2,65 B/B0)<sup>α</sup> + α] (B ≥ 0,60 m), k1 = 2 kf, k2 = kf, p1 = min(4 qs Ll/B ; 2 pf), p2 = pf + 2 qs Ll/B ; longue durée = courte durée / AFFV.</div></div>
+        <div class="sub">Lois calculées par pieu (avec B et effet de groupe)</div><div id="lawTab"></div>
+      </div>
+    </div>
+    <div class="col box">
+      <div class="card"><div class="card-title"><span>Déplacement libre du sol g(z)</span><small>longue durée seulement</small></div><div id="rDep"></div>
+        <div class="note">REGL (fascicule 62-V, annexe G3) : g(z) = G(Z)·(gmax(0) + Γ·Δs) sur [z1, z2], Z = (z − z1)/D ; courbe 1 : 1,83Z³ − 4,69Z² + 2,13Z + 0,73 ; courbe 2 : −2Z³ + 1,5Z + 0,5. POINT : liste « z g ; z g ; … » (ligne brisée). Chaque pieu reçoit une courbe suivant X et une suivant Y (colonnes gX, gY du tableau des pieux).</div>
+        <div id="dDep"></div></div>
+    </div>
+  </section>
+
+  <!-- 3 · EFFORTS -->
+  <section class="pane grid1" id="p-eff">
+    <div class="card"><div class="card-title"><span>Combinaisons</span><small>torseur au point O en kN et kN·m, convention HADÈS (Z descendant : Fx &gt; 0 produit My &lt; 0, Fy &gt; 0 produit Mx &gt; 0) · aucune pondération ajoutée</small></div>
+      <div id="rCmb"></div>
+      <div class="note">Pour chaque combinaison : calcul de la part différée (lois longue durée, déplacement du sol), puis de la part instantanée comme incrément à partir de l'état différé (lois courte durée, paliers restants), puis cumul — c'est la séquence « EX DIF n / EX INS n / SA RES » de HADÈS. Catégorie : sert à l'exploitation (portance, flèche).</div>
+    </div>
+  </section>
+
+  <!-- 4 · RÉSULTATS -->
+  <section class="pane grid2" id="p-res">
+    <div class="col box" id="resL"></div>
+    <div class="col box" id="resR"></div>
+  </section>
+
+  <!-- 5 · EXPLOITATION -->
+  <section class="pane grid2" id="p-exp">
+    <div class="col box"><div class="card"><div class="card-title"><span>Capacités et limites</span><small>kN · MPa · mm</small></div><div class="fields" id="fCap"></div>
+      <div class="note">Limites des feuilles HADES KLE : ELU −Qtu/1,40 ≤ N ≤ Qu/1,40 ; ELA −Qtu/1,30 ≤ N ≤ Qu/1,20 ; ELS rare −Qtc/1,40 ≤ N ≤ Qc/1,10 ; ELS quasi permanent 0 ≤ N ≤ Qc/1,40. Compression moyenne ≤ 0,3 fc. Frottement négatif Gsn ajouté à N pour l'ELS quasi permanent.</div></div></div>
+    <div class="col box" id="expR"></div>
+  </section>
+
+  <!-- 6 · LISTING -->
+  <section class="pane grid1" id="p-lst">
+    <div class="card"><div class="card-title"><span>Listing au format HADÈS (.res)</span><small>même structure que SAUVER RESULTAT</small></div>
+      <div class="sel-row">Combinaison <select id="lstSel"></select><button class="btn sm" id="bLstDl">Télécharger ce .res</button><button class="btn sm" id="bLstCp">Copier</button></div>
+      <div class="pre" id="lstTxt"></div></div>
+  </section>
+
+  <!-- 7 · CONTRÔLE -->
+  <section class="pane grid2" id="p-ctl">
+    <div class="col box"><div class="card"><div class="card-title"><span>Comparer avec des listings HADÈS</span></div>
+      <p class="stat">Importez les fichiers .res produits par le logiciel HADÈS pour les mêmes données (le nom du fichier doit être celui d'une combinaison, par exemple <b>elu_max.res</b>). Chaque valeur imprimée — déplacements de la semelle, déplacements et efforts en tête, profils le long des pieux en différé, en instantané et en cumul — est comparée à la nôtre.</p>
+      <div class="actions" style="margin-top:8px"><button class="btn primary sm" id="bCtl">Importer des .res</button></div>
+      <div class="note">Écart compté au-delà de la précision d'impression de HADÈS (3 chiffres) et rapporté à la valeur, ou à 2 % du maximum de la colonne pour les valeurs proches de zéro.</div>
+      <div id="ctlSum" style="margin-top:10px"></div></div>
+      <div class="card"><div class="card-title"><span>Validation du moteur</span></div><div class="stat" id="valid"></div></div></div>
+    <div class="col box" id="ctlR"></div>
+  </section>
+</div>
+
+<script src="js/commun.js"></script>
+<script src="js/hades.js"></script>
+<script src="js/hades-ui.js"></script>
+</body>
+</html>
