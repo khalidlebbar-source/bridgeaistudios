@@ -82,9 +82,9 @@
   function renderView() {
     const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' ? '' : 'none';
     if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
-    if (MEP) MEP.bar();
     else if (view === 'metre') host.innerHTML = metreHTML();
     else draw3D();
+    if (MEP) MEP.bar();   // barre de mise en page : planche seulement
   }
   function draw3D() { const host = $('#host'), w = Math.max(300, host.clientWidth || 900), h = Math.max(240, host.clientHeight || 600); host.innerHTML = C.render3D(C.cadre3D(M), cam, { width: w, height: h }); }
   let MEP = null;   // mise en page des vues de la planche (composer/mep.js)

@@ -963,7 +963,7 @@
   }
 
   function renderView() {
-    if ($('#mepBar') && !(view.startsWith('plan') || view.startsWith('cof:'))) $('#mepBar').hidden = true;
+    { const mb = cv.querySelector(':scope > .mepbar'); if (mb && !(view.startsWith('plan') || view.startsWith('cof:'))) mb.hidden = true; }   // mise en page : planches seulement
     if (isTable() || view === '3d') closePop();
     renderTabs();
     const tp = $('#tpane');
