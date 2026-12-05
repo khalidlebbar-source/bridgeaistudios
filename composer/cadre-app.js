@@ -81,11 +81,13 @@
   }
   function renderView() {
     const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' ? '' : 'none';
-    if (view === 'plan') { host.innerHTML = C.cadreSVG(M, {}); host.style.setProperty('--zw', (100 * zoom) + '%'); }
+    if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
+    if (MEP) MEP.bar();
     else if (view === 'metre') host.innerHTML = metreHTML();
     else draw3D();
   }
   function draw3D() { const host = $('#host'), w = Math.max(300, host.clientWidth || 900), h = Math.max(240, host.clientHeight || 600); host.innerHTML = C.render3D(C.cadre3D(M), cam, { width: w, height: h }); }
+  let MEP = null;   // mise en page des vues de la planche (composer/mep.js)
   function recompute() { M = C.cadreCompute(S); S = M.S; save(); renderPC(); renderBar(); renderView(); }
 
   /* ───────── Événements ───────── */
@@ -113,8 +115,8 @@
     const cmd = b.dataset.cmd; if (!cmd) return;
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, {}) }]), 'application/dxf');
-    else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, {}), 'image/svg+xml');
+    else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan }) }]), 'application/dxf');
+    else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, { mise: S.mise && S.mise.plan }), 'image/svg+xml');
     else if (cmd === 'jsonAs') { const n = prompt('Nom du fichier', 'cadre-' + slug()); if (n) download(n.replace(/\.json$/i, '') + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json'); }
     else if (cmd === 'json') download('cadre-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json');
     else if (cmd === 'pureset') { S.bpde = {}; recompute(); }
@@ -127,6 +129,7 @@
   }
   // 3D : rotation à la souris, molette
   let drag = null;
+  MEP = C.mepAttach({ cont: $('#main'), root: () => $('#host > svg'), isSheet: () => view === 'plan', key: () => 'plan', getS: () => S, redraw: () => recompute() });
   $('#host').addEventListener('pointerdown', (ev) => { if (view !== '3d') return; drag = [ev.clientX, ev.clientY, cam.yaw, cam.pitch]; ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId); });
   window.addEventListener('pointermove', (ev) => { if (!drag) return; cam.yaw = drag[2] + (ev.clientX - drag[0]) * 0.008; cam.pitch = Math.max(-1.4, Math.min(1.4, drag[3] + (ev.clientY - drag[1]) * 0.006)); draw3D(); });
   window.addEventListener('pointerup', () => { drag = null; });

@@ -937,6 +937,12 @@
 
   /* ───────── Fenêtre principale : onglets (vues graphiques et tableaux), rendu, sélection, navigation ───────── */
   const cv = $('#cv');
+  /* ───────── Mise en page des planches (module commun composer/mep.js) ───────── */
+  const miseKey = (v) => (/^plan\d*$/.test(v) ? 'plan' + (+(v.slice(4) || 1)) : v);
+  function miseOf(v) { return (S.mise && S.mise[miseKey(v)]) || null; }
+  let lastVB = null;
+  const MEP = C.mepAttach({ cont: cv, root: () => $('#svgHost > svg'), isSheet: () => view.startsWith('plan') || view.startsWith('cof:'), key: () => miseKey(view), getS: () => S, redraw: () => recompute() });
+  const mepBar = () => MEP.bar();
   const VIEWS = [['plan', 'Plan d’ensemble'], ['3d', 'Vue 3D']];
   const TABLES = { justif: 'Justification', hyp: 'Hypothèses', predim: 'Prédimensionnement', ddc: 'Descente de charges', efforts: 'Efforts longitudinaux', appuis: 'Appuis & fondations', metre: 'Métrés & coût', msg: 'Messages' };
   let vbBase = null, vb = null, scene = null, model3 = null;
@@ -957,6 +963,7 @@
   }
 
   function renderView() {
+    if ($('#mepBar') && !(view.startsWith('plan') || view.startsWith('cof:'))) $('#mepBar').hidden = true;
     if (isTable() || view === '3d') closePop();
     renderTabs();
     const tp = $('#tpane');
@@ -988,11 +995,11 @@
     if (view.startsWith('cof:') && C.coffrageList && !C.coffrageList(M).some(([v]) => v === view)) view = 'plan';
     if (view.startsWith('cof:')) {
       scene = null;
-      svg = C.coffrageSVG(M, view.slice(4), { dims: showDims });
+      svg = C.coffrageSVG(M, view.slice(4), { dims: showDims, mise: miseOf(view) });
     } else if (view.startsWith('plan')) {
       const nko = JZ.sum && JZ.key === Skey() ? JZ.sum.verdicts.filter((v) => v.statut !== 'ok').length : null;
       scene = null;
-      svg = C.sheetSVG(M, { dims: showDims, planche: +(view.slice(4) || 1), justif: nko == null ? null : { ok: !nko, nko } });
+      svg = C.sheetSVG(M, { dims: showDims, mise: miseOf('plan' + (+(view.slice(4) || 1))), planche: +(view.slice(4) || 1), justif: nko == null ? null : { ok: !nko, nko } });
     } else {
       scene = view === 'elev' ? C.elevScene(M) : view === 'vplan' ? C.planScene(M) : C.secScene(M);
       const opt = { width: cw, id: view === 'elev' ? 've' : view === 'vplan' ? 'vp' : 'vs', kp: 3.3, pad: 18, dims: showDims };
@@ -1003,9 +1010,11 @@
     $('#svgHost').innerHTML = svg;
     const el = $('#svgHost svg');
     el.removeAttribute('width'); el.removeAttribute('height');
-    vbBase = el.getAttribute('viewBox').split(/\s+/).map(Number);
-    vb = vbBase.slice();
+    const nb = el.getAttribute('viewBox').split(/\s+/).map(Number), keep = vb && vbBase && lastVB === view && nb.every((v, i) => Math.abs(v - vbBase[i]) < 1e-6);
+    vbBase = nb; lastVB = view;
+    if (keep) applyVB(); else vb = vbBase.slice();
     applySel();
+    mepBar();
     $('#vinfo').textContent = view.startsWith('cof:') ? 'Plan de coffrage A0 · cliquez une vue pour modifier l’élément' : view.startsWith('plan') ? 'Plan d’ensemble A0 · cliquez une vue ou un élément pour le modifier'
       : ({ elev: 'Coupe longitudinale', vplan: 'Vue en plan', sec: 'Coupe transversale' })[view] + ' · plan DXF 1/' + scene.ech + ' · molette : zoom · glisser : déplacer';
   }
@@ -1708,8 +1717,8 @@
   /* DXF de toutes les planches, telles qu'affichées (plan d'ensemble + plans de coffrage), calques KLE */
   function allDXF() {
     const sh = [], nP = C.sheetCount ? C.sheetCount(M) : 1;
-    for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: C.sheetSVG(M, { dims: showDims, planche: k }) });
-    if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: C.coffrageSVG(M, v.slice(4), { dims: showDims }) }));
+    for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: C.sheetSVG(M, { dims: showDims, planche: k, mise: miseOf('plan' + k) }) });
+    if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: C.coffrageSVG(M, v.slice(4), { dims: showDims, mise: miseOf(v) }) }));
     return C.sheetsDXF(sh);
   }
   const saveJSON = () => download('composer-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2), 'application/json');
@@ -1735,7 +1744,7 @@
         if (S.cartouche && S.cartouche.img) { S.cartouche = Object.assign({}, S.cartouche, { img: '', nom: '' }); view = 'plan'; lastGraphic = 'plan'; break; }
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
-      case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, planche: k }), 'image/svg+xml'), 400 * (k - 1)); return; }
+      case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
       case 'ifc': download('maquette-' + slug() + '.ifc', C.buildIFC(M, { file: slug() }), 'application/x-step'); return;
       case 'hades': hadesOpen(arg); return;
@@ -1908,7 +1917,7 @@
   /* ───────── Enregistrer sous : nom et format ───────── */
   const FORMATS = {
     json: { lab: 'Projet Bridge Composer', ext: '.json', mime: 'application/json', data: () => JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2) },
-    svg: { lab: 'Plan d’ensemble A1 (vectoriel)', ext: '.svg', mime: 'image/svg+xml', data: () => '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims }).replace(/ width="\d+" height="\d+"/, ' width="841mm" height="594mm"') },
+    svg: { lab: 'Plan d’ensemble A1 (vectoriel)', ext: '.svg', mime: 'image/svg+xml', data: () => '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, mise: miseOf('plan1') }).replace(/ width="\d+" height="\d+"/, ' width="841mm" height="594mm"') },
     dxf: { lab: 'Toutes les planches AutoCAD (calques KLE)', ext: '.dxf', mime: 'application/dxf', data: () => allDXF() },
     pdf: { lab: 'Note de prédimensionnement', ext: '.pdf', print: true },
   };

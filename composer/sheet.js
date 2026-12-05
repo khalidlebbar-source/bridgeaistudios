@@ -41,25 +41,31 @@
   }
 
   /* dessine une scène à la plus grande échelle normalisée qui tient dans le cadre */
+  /* mise en page libre : déplacement (dx, dy en mm) et échelle imposée par l'utilisateur, vue par vue */
+  const retitle = (sc, e) => (sc && sc.P ? Object.assign({}, sc, { P: sc.P.map((q) => (q.k === 'title' && q.sub ? Object.assign({}, q, { sub: q.sub.replace(/1\/\d+/, '1/' + e) }) : q)) }) : sc);
   function place(make, box, scales, id, opt, tag) {
     const [bx, by, bw, bh] = box;
+    const ov = (opt && opt.mise && opt.mise[id]) || {};
+    if (ov.e) scales = [ov.e];
     let best = null;
     for (const e of scales) {
-      const sc = make(e);
+      const sc = ov.e ? retitle(make(e), e) : make(e);
       const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false });
       const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
       best = { svg, vb, e };
       if (vb[2] / K <= bw - 2 && vb[3] / K <= bh - 2) break;
     }
-    const wmm = best.vb[2] / K, hmm = best.vb[3] / K, fit = wmm <= bw && hmm <= bh;
+    const wmm = best.vb[2] / K, hmm = best.vb[3] / K, fit = ov.e || (wmm <= bw && hmm <= bh);
     const w = fit ? wmm : bw, h = fit ? hmm : bh;
-    const x = bx + (bw - w) / 2, y = by + (bh - h) / 2;
-    const svg = best.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${best.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${tag}"><rect x="${best.vb[0]}" y="${best.vb[1]}" width="${best.vb[2]}" height="${best.vb[3]}" style="fill:transparent;stroke:none"/>`);
+    const x = bx + (bw - w) / 2 + (ov.dx || 0), y = by + (bh - h) / 2 + (ov.dy || 0);
+    const svg = best.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${best.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${tag}" data-vid="${id}" data-ech="${best.e}"><rect x="${best.vb[0]}" y="${best.vb[1]}" width="${best.vb[2]}" height="${best.vb[3]}" style="fill:transparent;stroke:none"/>`);
     return { svg, ech: best.e };
   }
 
   /* élévation et vue en plan : même échelle, abscisses alignées (axe de C0 sur la même verticale) */
   function placePair(mk1, box1, mk2, box2, scales, opt) {
+    const mise = (opt && opt.mise) || {}, eo = (mise.zl && mise.zl.e) || (mise.zp && mise.zp.e);
+    if (eo) { scales = [eo]; const m1 = mk1, m2 = mk2; mk1 = (e) => retitle(m1(e), e); mk2 = (e) => retitle(m2(e), e); }
     const bx = box1[0], bw = Math.min(box1[2], box2[2]), Y0 = box1[1], Htot = box2[1] + box2[3] - box1[1];
     let r = null;
     for (const e of scales) {
@@ -73,12 +79,13 @@
       // les deux vues se partagent la hauteur disponible selon leurs besoins
       if (U <= bw - 2 && R2[0].h + R2[1].h + GAP <= Htot - 2) break;
     }
-    const k = Math.min(1, r.U > bw ? bw / r.U : 1, (Htot - GAP) / (r.R2[0].h + r.R2[1].h)), X0 = bx + (bw - r.U * k) / 2;
+    const k = eo ? 1 : Math.min(1, r.U > bw ? bw / r.U : 1, (Htot - GAP) / (r.R2[0].h + r.R2[1].h)), X0 = bx + (bw - r.U * k) / 2;
     const slack = Math.max(0, Htot - GAP - (r.R2[0].h + r.R2[1].h) * k) / 3;
     let yc = Y0 + slack;
     const out = r.R2.map((q) => {
-      const w = q.w * k, h = q.h * k, x = X0 + (r.A - q.off) * k, y = yc; yc += h + GAP + slack;
-      return q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`);
+      const vid = q.tag === 'travees' ? 'zl' : 'zp', o = mise[vid] || {};
+      const w = q.w * k, h = q.h * k, x = X0 + (r.A - q.off) * k + (o.dx || 0), y = yc + (o.dy || 0); yc += h + GAP + slack;
+      return q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}" data-vid="${vid}" data-ech="${r.e}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`);
     }).join('');
     return { svg: out, ech: r.e };
   }
