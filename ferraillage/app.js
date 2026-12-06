@@ -244,7 +244,13 @@
   });
 
   /* ───── Étape 3 ───── */
-  function compute() { S.res = F.compute(S.struct, S.valid, S.params, S.overrides); return S.res; }
+  /* lien avec la page des dalots (Bridge Composer) : les aciers modifiés ici y sont repris (clé transmise par le lien, « src ») */
+  const PK = ['norme', 'lmax', 'recouv', 'cTerre', 'cAutre', 'maintien', 'fermeture'];
+  function pushLink() {
+    if (!S.src || S.struct !== 'dalot') return;
+    try { localStorage.setItem('ferr.lien.' + S.src, JSON.stringify({ t: Date.now(), overrides: S.overrides, params: Object.fromEntries(PK.map((k) => [k, S.params[k]])) })); } catch (e) { /* stockage indisponible */ }
+  }
+  function compute() { S.res = F.compute(S.struct, S.valid, S.params, S.overrides); pushLink(); return S.res; }
 
   const PFIELDS = [
     { k: 'designation', label: 'Désignation de l’ouvrage', type: 'text' },
@@ -577,6 +583,10 @@
       keys.forEach((k) => { const v = parseFloat(q.get(k)); if (isFinite(v)) S.geom[k] = v; });
       if (q.get('nom')) S.designation = q.get('nom');
       if (+q.get('blocs') > 0) S.params.blocs = +q.get('blocs');
+      if (q.get('src') && h === 'dalot') {   // reprend les modifications déjà faites pour cet ouvrage
+        S.src = q.get('src').replace(/[^\w-]/g, '').slice(0, 40);
+        try { const L = JSON.parse(localStorage.getItem('ferr.lien.' + S.src) || 'null'); if (L) { S.overrides = L.overrides || {}; PK.forEach((k) => { if (L.params && L.params[k] != null) S.params[k] = L.params[k]; }); } } catch (e) { /* rien */ }
+      }
       renderForm();
     }
   }

@@ -87,14 +87,27 @@
     const g = { n: Math.min(4, c.n), O: c.O, Hi: c.H, et: c.et, ep: c.ep, er: c.er, ei: c.ei, g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000 };
     return Object.assign(F.defaults('dalot'), g);
   }
-  function ferrRes() { const F = window.FERR; return F.compute('dalot', ferrGeom(), { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }); }
+  /* aciers modifiés dans le module ferraillage (onglet ouvert par « Modifier les aciers ») : repris ici et rangés dans le projet (S.ferr) */
+  const ferrKey = () => { if (!S.ferrKey) { S.ferrKey = 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); save(); } return S.ferrKey; };
+  function pullFerr() {
+    try { const L = JSON.parse(localStorage.getItem('ferr.lien.' + ferrKey()) || 'null'); if (L && (!S.ferr || !(S.ferr.t >= L.t))) { S.ferr = L; save(); return true; } } catch (e) { /* stockage indisponible */ }
+    return false;
+  }
+  function ferrRes() {
+    const F = window.FERR, L = S.ferr || {};
+    return F.compute('dalot', ferrGeom(), Object.assign({}, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }), L.overrides || {});
+  }
+  window.addEventListener('storage', (ev) => { if (ev.key && S.ferrKey && ev.key === 'ferr.lien.' + S.ferrKey && pullFerr() && view === 'ferr') renderView(); });
   function ferrSheet() {
+    pullFerr();
     const F = window.FERR; if (!F || !F.compute || !C.ferrSheetSVG) return '<p class="hint">Module de ferraillage indisponible.</p>';
     return C.ferrSheetSVG(M, F, ferrRes(), { mise: S.mise && S.mise.ferr, format: S.format, tgap: S.tgap });
   }
   function ferrLink() {
     const F = window.FERR, r = ferrRes(), g = r.geom;
     const q = new URLSearchParams(Object.assign(Object.fromEntries(F.STRUCTURES.dalot.fields.map((f) => [f.k, String(g[f.k])])), { nom: (S.projet.ouvrage || S.projet.nom || 'Dalot') + ' — ' + M.T.nom, blocs: String(r.params.blocs) }));
+    q.set('src', ferrKey());
+    if (S.ferr) try { localStorage.setItem('ferr.lien.' + ferrKey(), JSON.stringify(S.ferr)); } catch (e) { /* rien */ }   // le module repart des aciers du projet
     return 'plans-ferraillage.html#dalot?' + q.toString();
   }
   function renderView() {
