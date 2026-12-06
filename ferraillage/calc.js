@@ -1149,7 +1149,36 @@
     },
   };
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis };
+  /* Entretoise d'about (ponts à poutres) — plans KLE « Entretoises-Ferr » : coupe type (ee × he), élévation entre poutres.
+     Coupe : x de 0 à ee, y de 0 à he. Long de l'entretoise : z de 0 à Le (entre les nus des poutres de rive). Vérinage sous l'entretoise. */
+  const entretoise = {
+    id: 'entretoise', label: 'Entretoise d’about',
+    fields: [fld('ee', 'Épaisseur', 0.40, 0.2, 1), fld('he', 'Hauteur', 1.70, 0.5, 3), fld('Le', 'Longueur', 9.0, 2, 30)],
+    derive(g) { return Object.assign({}, g, { Bext: g.ee, Hext: g.he }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.ee, 0], [g.ee, g.he], [0, g.he]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cPoutre || 0.03, { ee, he, Le } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const A = (d) => Math.PI * d * d / 4e6, ent = g.ent || 3, R = g.Rv || 1500, Mv = R * ent / 4, z = 0.9 * (he - 0.08), fyd = 435e3;
+      const dI = [16, 20, 25, 32].find((d) => 4 * A(d) * z * fyd >= Mv) || 32, dS = dI >= 25 ? 20 : 16;
+      const dC = 10, mC = encM(dC), mI = encM(dI), mS = encM(dS), x0 = c + mC + mI / 2, x1 = ee - c - mC - mI / 2;
+      const L = r3(Le - 2 * c), yI = c + mC + mI / 2, yS = he - c - mC - mS / 2;
+      mk({ grp: 'ACIERS HORIZONTAUX', role: 'Aciers inférieurs (vérinage, 2 lits)', d: dI, kind: 'filant', esp: r3(x1 - x0), distLen: r3(x1 - x0), mult: 2, y: yI,
+        segs: [{ l: 0.40, a: 90 }, { l: L, a: 0 }, { l: 0.40, a: -90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[x0, yI], [x1, yI]] }, { mode: 'poly', pts: [[x0, yI + 2 * mI], [x1, yI + 2 * mI]] }], tag: 1 }, zon: [[c, r3(Le - c)]] });
+      mk({ grp: 'ACIERS HORIZONTAUX', role: 'Aciers supérieurs', d: dS, kind: 'filant', esp: r3(x1 - x0), distLen: r3(x1 - x0), mult: 1, y: yS,
+        segs: [{ l: 0.40, a: -90 }, { l: L, a: 0 }, { l: 0.40, a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[x0, yS], [x1, yS]] }], tag: -1 }, zon: [[c, r3(Le - c)]] });
+      const yp0 = yI + 2 * mI + 0.15, yp1 = yS - 0.12, np_ = Math.max(1, Math.round((yp1 - yp0) / 0.20) + 1);
+      mk({ grp: 'ACIERS DE PEAU', role: 'Aciers de peau (2 faces)', d: 12, kind: 'filant', esp: r3((yp1 - yp0) / Math.max(1, np_ - 1)), distLen: r3(yp1 - yp0), mult: 2,
+        segs: [{ l: L, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mC + 0.006, yp0], [c + mC + 0.006, yp1]] }, { mode: 'poly', pts: [[ee - c - mC - 0.006, yp0], [ee - c - mC - 0.006, yp1]] }], tag: 1 } });
+      const cad = [[c + mC / 2, c + mC / 2], [ee - c - mC / 2, c + mC / 2], [ee - c - mC / 2, he - c - mC / 2], [c + mC / 2, he - c - mC / 2], [c + mC / 2, c + mC / 2]];
+      mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres', d: dC, kind: 'reparti', esp: 0.15, distLen: L, mult: 1, closed: true,
+        segs: segsOf(cad), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: cad }], tag: { seg: 3, t: 0.5 } }, cad: true });
+      return bars;
+    },
+  };
+
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise };
 
   function defaults(struct) {
     const g = {};

@@ -433,18 +433,28 @@
     const R = F.compute('hourdis', g, { cTab: 0.03 }, {}); R.struct = 'hourdis';
     return { F, R };
   }
+  /* Entretoises d'about des ponts à poutres : entre les poutres de rive, vérinage sous l'entretoise. */
+  function ferrEntretoise(M) {
+    const F = FERRmod(), i = M.sec.info || {}; if (!F || !F.STRUCTURES || !F.STRUCTURES.entretoise || M.T.famille !== 'poutres' || !i.btab) return null;
+    const xs = M.sec.bear.slice().sort((a, b) => a - b), x0 = xs[0] - (i.bt || 0.6) / 2, Le = Math.round((xs[xs.length - 1] - xs[0] + (i.bt || 0.6)) * 1000) / 1000;
+    const qP = ferrPoutre(M), Rv = qP ? qP.R.geom.Ved : 1000;
+    const g = { ee: i.ee || 0.40, he: Math.max(0.6, (i.hb || 1.5) - 0.25), Le, xb: xs.map((x) => Math.round((x - x0) * 1000) / 1000), b0: i.bA || i.b0 || 0.4, ent: i.ent || 3, Rv, nE: 2 * (M.supports.length - 1) };
+    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40 }, {}); R.struct = 'entretoise';
+    return { F, R };
+  }
   function coffrageList(M) {
     const L = [['cof:tablier', C.cofTablier && C.cofTablier(M, 'centr') ? 'Coffrage tablier — travées de rive' : 'Coffrage tablier']];
     if (C.cofTablier && C.cofTablier(M, 'centr')) L.push(['cof:tablier2', 'Coffrage tablier — travées centrales']);
     if (M.supports.some((x) => x.kind === 'pile')) L.push(['cof:piles', 'Coffrage piles']);
     M.supports.filter((x) => x.kind === 'culee').forEach((c) => L.push(['cof:' + c.id, 'Coffrage culée ' + c.id]));
     if (M.T.famille === 'dalle' && FERRmod()) L.push(['cof:ferdalle', 'Ferraillage tablier']);
-    if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab && FERRmod()) L.push(['cof:ferpoutre', 'Ferraillage poutres'], ['cof:ferhourdis', 'Ferraillage hourdis']);
+    if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab && FERRmod()) L.push(['cof:ferpoutre', 'Ferraillage poutres'], ['cof:ferhourdis', 'Ferraillage hourdis'], ['cof:ferentretoise', 'Ferraillage entretoises']);
     return L;
   }
   function coffrageSVG(M, which, opt) {
     opt = opt || {};
     if (which === 'ferdalle') { const q = ferrDalle(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'ferentretoise') { const q = ferrEntretoise(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferhourdis') { const q = ferrHourdis(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferpoutre') { const q = ferrPoutre(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     return withFmt(opt, () => coffrageSVG_(M, which, opt));
@@ -600,8 +610,9 @@
      F : moteur de ferraillage (window.FERR / ferraillage/*.js), R : résultat F.compute('dalot', …). */
   function ferrSheetSVG(M, F, R, opt) { opt = opt || {}; return withFmt(opt, () => ferrSheetSVG_(M, F, R, opt)); }
   function ferrSheetSVG_(M, F, R, opt) {
-    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, POU = R.struct === 'poutre', HOU = R.struct === 'hourdis', DAL = R.struct === 'dalle' || POU || HOU;
-    const nota = HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
+    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, POU = R.struct === 'poutre', HOU = R.struct === 'hourdis', ENT = R.struct === 'entretoise', DAL = R.struct === 'dalle' || POU || HOU || ENT;
+    const nota = ENT ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : 3 cm.', 'Nomenclature pour une entretoise ; ' + g.nE + ' entretoises d’about pour l’ouvrage.',
+      'Aciers inférieurs dimensionnés pour le vérinage du tablier (réaction ELU d’une poutre).', 'Ferraillage à justifier par la note de calcul.'].join('\n') : HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
       'Hourdis coulé en place sur prédalles participantes ; dallette de continuité sur les piles.', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Ferraillage à justifier par la note de calcul (flexion locale de l’hourdis).'].join('\n') : POU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : ' + Math.round((p.cPoutre || 0.03) * 100) + ' cm.',
       'Recouvrements : ' + p.recouv + ' Ø.', 'Nomenclature pour une poutre de ' + fr(g.Lp, 2) + ' m (' + g.nP + ' poutres par travée, ' + g.nT + ' travée(s)).', 'Étriers d’après l’effort tranchant ELU par poutre ; ' + (g.kind === 'PPBA' ? 'aciers principaux d’après le moment ELU par poutre (lits arrêtés sur l’épure).' : 'flexion reprise par la précontrainte (plan de câblage).'), 'Ferraillage à justifier par la note de calcul.'].join('\n') : DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
       'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
@@ -612,7 +623,7 @@
     const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
@@ -644,6 +655,12 @@
     };
     const SC = [10, 20, 25, 50, 75, 100, 125, 150, 200];
     const wv = Math.max(80, xt - X0 - 3 * GAP);
+    if (ENT) {   // entretoise d'about : coupe type, élévation entre poutres
+      putV(view((u) => F.ferraillageScene('entretoise', g, R.bars, p, u), 'COUPE TYPE DE L’ENTRETOISE — FERRAILLAGE'), [X0, Y0, wv * 0.35, 0.55 * AH], [10, 20, 25], 'eC', 'ferrT');
+      putV(view((u) => F.entretoiseElevScene(g, R.bars, u), 'ENTRETOISE — ÉLÉVATION'), [X0 + wv * 0.36, Y0, wv * 0.64, 0.55 * AH], [20, 25, 50, 75, 100], 'eE', 'ferrL');
+      if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
+      return s + '</svg>';
+    }
     if (HOU) {   // hourdis : coupe transversale (avec les poutres), coupe longitudinale (dallettes), vues en plan des nappes
       const SCL = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500], gi = M.sec.info;
       const withBeams = (u) => { const sc = F.ferraillageScene('hourdis', g, R.bars, p, u); (g.xb || []).forEach((x) => { const b2 = gi.btab / 2, e2 = gi.b0 / 2; sc.poly([[x - b2, 0], [x - b2, -gi.etab], [x - e2, -gi.etab - gi.gtab], [x - e2, -0.6]], { color: '#6b7280', w: 0.9 }); sc.poly([[x + b2, 0], [x + b2, -gi.etab], [x + e2, -gi.etab - gi.gtab], [x + e2, -0.6]], { color: '#6b7280', w: 0.9 }); }); return sc; };
@@ -682,5 +699,5 @@
   }
   const R_ = (x, y, w, h, st) => R(x, y, w, h, st);
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, ferrDalle, ferrPoutre, ferrHourdis, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, ferrDalle, ferrPoutre, ferrHourdis, ferrEntretoise, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
 });

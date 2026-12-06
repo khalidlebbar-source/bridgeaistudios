@@ -164,6 +164,7 @@
     if (struct === 'dalle') return { outer: F.STRUCTURES.dalle.outline(g), holes: [] };
     if (struct === 'poutre') return { outer: F.STRUCTURES.poutre.outline(g), holes: [] };
     if (struct === 'hourdis') return { outer: F.STRUCTURES.hourdis.outline(g), holes: [] };
+    if (struct === 'entretoise') return { outer: F.STRUCTURES.entretoise.outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1290,6 +1291,19 @@
     });
     return sc;
   }
+
+  /* Entretoise : élévation entre les poutres (âmes coupées), aciers horizontaux et cadres. */
+  function entretoiseElevScene(g, bars, u) {
+    const sc = new Scene(u), L = g.Le, h = g.he, xb = g.xb || [];
+    sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    xb.forEach((x) => { sc.poly([[x - g.b0 / 2, -0.25], [x + g.b0 / 2, -0.25], [x + g.b0 / 2, h + 0.25], [x - g.b0 / 2, h + 0.25]], { closed: true, fill: '#d9d9d9', w: 0.8 }); sc.line([x, -0.5], [x, h + 0.5], { color: '#d000d0', w: 0.7, dash: '14 3 2 3' }); });
+    for (let k = 0; k < xb.length - 1; k++) { const xm = (xb[k] + xb[k + 1]) / 2; sc.poly([[xm - 0.2, 0], [xm + 0.2, 0], [xm + 0.2, -0.2], [xm - 0.2, -0.2]], { closed: true, fill: '#222', w: 0.4 }); sc.text([xm, -0.35], 'vérin', { h: 8 }); }
+    const cad = bars.find((b) => b.cad);
+    if (cad) { const n = F.barCount(cad); for (let i = 0; i < n; i++) { const z = 0.03 + cad.esp * i; sc.line([z, 0.04], [z, h - 0.04], { color: barColor(cad), w: 0.7, barId: cad.id }); } dalleTag(sc, [L * 0.3, h * 0.5], [L * 0.3 + 0.6, h + 0.4], cad, nbLab(cad), u); }
+    let k = 0;
+    bars.filter((b) => b.zon).forEach((b) => { const y = b.y; sc.line([b.zon[0][0], y], [b.zon[0][1], y], { color: barColor(b), w: 1.8, barId: b.id }); dalleTag(sc, [L * (0.55 + 0.12 * k), y], [L * (0.55 + 0.12 * k) + 0.6, y < h / 2 ? -0.55 : h + 0.4], b, nbLab(b), u); k++; });
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1440,5 +1454,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, barPath, dotPositions, outline };
 });
