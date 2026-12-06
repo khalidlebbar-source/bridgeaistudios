@@ -43,7 +43,20 @@
   /* dessine une scène à la plus grande échelle normalisée qui tient dans le cadre */
   /* mise en page libre : déplacement (dx, dy en mm) et échelle imposée par l'utilisateur, vue par vue */
   /* rotation d'une vue autour de son centre (angle en degrés, sens trigonométrique à l'écran) */
-  const rot = (svg, r, cx, cy) => (r ? `<g class="vrot" transform="rotate(${-r} ${cx.toFixed(2)} ${cy.toFixed(2)})">${svg}</g>` : svg);
+  /* le titre de la vue reste horizontal : il est ramené sous l'emprise de la vue tournée, centré, et contre-tourné */
+  function rot(svg, r, x, y, w, h, vb) {
+    if (!r) return svg;
+    const cx = x + w / 2, cy = y + h / 2, a = r * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const Hr = Math.abs(w * sa) + Math.abs(h * ca), k = w / vb[2];   // hauteur de l'emprise tournée ; mm de planche par unité de la vue
+    let i = 0;
+    svg = svg.replace(/<g class="vtitle" data-a="([-\d.]+) ([-\d.]+)">/g, (m, ax, ay) => {
+      const dx = 0, dy = Hr / 2 + 9 + 16 * i++;                                  // point voulu sur la planche, sous la vue
+      const px = cx + dx * ca - dy * sa, py = cy + dx * sa + dy * ca;          // même point avant la rotation de la vue
+      const ux = vb[0] + (px - x) / k, uy = vb[1] + (py - y) / k;              // dans le repère de la vue
+      return `<g class="vtitle" transform="rotate(${r} ${ux.toFixed(2)} ${uy.toFixed(2)}) translate(${(ux - ax).toFixed(2)} ${(uy - ay).toFixed(2)})">`;
+    });
+    return `<g class="vrot" transform="rotate(${-r} ${cx.toFixed(2)} ${cy.toFixed(2)})">${svg}</g>`;
+  }
   const retitle = (sc, e) => (sc && sc.P ? Object.assign({}, sc, { P: sc.P.map((q) => (q.k === 'title' && q.sub ? Object.assign({}, q, { sub: q.sub.replace(/1\/\d+/, '1/' + e) }) : q)) }) : sc);
   function place(make, box, scales, id, opt, tag) {
     const [bx, by, bw, bh] = box;
@@ -61,7 +74,7 @@
     const w = fit ? wmm : bw, h = fit ? hmm : bh;
     const x = bx + (bw - w) / 2 + (ov.dx || 0), y = by + (bh - h) / 2 + (ov.dy || 0);
     const svg = best.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${best.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${tag}" data-vid="${id}" data-ech="${best.e}"><rect x="${best.vb[0]}" y="${best.vb[1]}" width="${best.vb[2]}" height="${best.vb[3]}" style="fill:transparent;stroke:none"/>`);
-    return { svg: rot(svg, ov.r, x + w / 2, y + h / 2), ech: best.e };
+    return { svg: rot(svg, ov.r, x, y, w, h, best.vb), ech: best.e };
   }
 
   /* élévation et vue en plan : même échelle, abscisses alignées (axe de C0 sur la même verticale) */
@@ -87,7 +100,7 @@
     const out = r.R2.map((q) => {
       const vid = q.tag === 'travees' ? 'zl' : 'zp', o = mise[vid] || {};
       const w = q.w * k, h = q.h * k, x = X0 + (r.A - q.off) * k + (o.dx || 0), y = yc + (o.dy || 0); yc += h + GAP + slack;
-      return rot(q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}" data-vid="${vid}" data-ech="${r.e}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`), o.r, x + w / 2, y + h / 2);
+      return rot(q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}" data-vid="${vid}" data-ech="${r.e}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`), o.r, x, y, w, h, q.vb);
     }).join('');
     return { svg: out, ech: r.e };
   }

@@ -1,7 +1,8 @@
 /* BridgeAI Studios — Bridge Composer : MISE EN PAGE DES PLANCHES (commune à tous les types d'ouvrages).
  * Sur une planche, chaque vue (svg.zone[data-vid]) peut être déplacée à la souris, recevoir une échelle imposée, et être
  * alignée sur une autre (hauts, centres sur une horizontale ou une verticale, bords gauches, même échelle).
- * Les réglages sont rangés dans le projet : S.mise[clé de planche][id de vue] = { dx, dy (mm), e (échelle 1/e) },
+ * Échelle : liste, ou boutons − / + (touches − / +). Rotation : le titre de la vue reste horizontal, sous la vue.
+ * Les réglages sont rangés dans le projet : S.mise[clé de planche][id de vue] = { dx, dy (mm), e (échelle 1/e), r (angle) },
  * et repris par sheet.js (place / placePair) pour l'affichage comme pour les exports SVG, DXF et PDF. */
 (function (root, factory) {
   const api = factory();
@@ -58,7 +59,7 @@
       let h = '<b>Mise en page</b>';
       if (!sel.length) h += '<span>Glissez une vue pour la déplacer · cliquez-la pour la sélectionner (Maj : plusieurs)</span>';
       else {
-        h += `<label>Échelle 1/<select data-mep="ech">${(ECHS.includes(ech) ? ECHS : ECHS.concat(ech).sort((a, c) => a - c)).map((e) => `<option value="${e}"${e === ech ? ' selected' : ''}>${e}</option>`).join('')}</select></label>`;
+        h += `<button type="button" data-mep="ech:-1" title="Réduire : échelle inférieure (touche −)">−</button><label>Échelle 1/<select data-mep="ech">${(ECHS.includes(ech) ? ECHS : ECHS.concat(ech).sort((a, c) => a - c)).map((e) => `<option value="${e}"${e === ech ? ' selected' : ''}>${e}</option>`).join('')}</select></label><button type="button" data-mep="ech:1" title="Agrandir : échelle supérieure (touche +)">+</button>`;
         const r0 = cur(sel[0]).r || 0;
         h += `<span class="sep"></span><button type="button" data-mep="rot:90" title="Tourner de 90° (sens trigonométrique)">⟲ 90°</button><button type="button" data-mep="rot:-90" title="Tourner de 90° (sens horaire)">⟳ 90°</button><label>Angle <input type="number" data-mep="ang" value="${r0}" step="1" style="width:58px"> °</label>`;
         if (sel.length > 1) h += '<span class="sep"></span><button type="button" data-mep="al:top" title="Aligner les hauts sur la première vue choisie">⤒ Hauts</button><button type="button" data-mep="al:cy" title="Centres sur une même horizontale (première vue)">⇹ Horizontale</button><button type="button" data-mep="al:cx" title="Centres sur une même verticale (première vue)">⇅ Verticale</button><button type="button" data-mep="al:left" title="Aligner les bords gauches">⇤ Gauches</button><button type="button" data-mep="al:ech" title="Même échelle que la première vue">= Échelle</button><button type="button" data-mep="al:rot" title="Même angle que la première vue">= Angle</button>';
@@ -72,6 +73,7 @@
       const c = b.dataset.mep;
       if (c === 'on') { on = true; sel = []; bar(); return; }
       if (c === 'off') { on = false; sel = []; bar(); return; }
+      if (c.startsWith('ech:')) { step(+c.slice(4)); return; }
       if (c === 'reset') { sel.forEach((v) => set(v, { dx: 0, dy: 0, e: 0, r: 0 })); o.redraw(); return; }
       if (c.startsWith('rot:')) { const d = +c.slice(4); sel.forEach((v) => { let r = ((cur(v).r || 0) + d) % 360; if (r > 180) r -= 360; if (r <= -180) r += 360; set(v, { r }); }); o.redraw(); return; }
       if (c === 'resetAll') { if (S().mise) delete S().mise[o.key()]; sel = []; o.redraw(); return; }
@@ -89,6 +91,22 @@
         });
         o.redraw();
       }
+    });
+    /* + : agrandir (1/50 → 1/25 …) ; − : réduire (1/50 → 1/75 …), pour chaque vue sélectionnée */
+    function step(d) {
+      if (!sel.length) return;
+      sel.forEach((v) => {
+        const z = zoneOf(v); if (!z) return;
+        const e = +z.dataset.ech, L = ECHS.includes(e) ? ECHS : ECHS.concat(e).sort((a, c) => a - c), i = L.indexOf(e);
+        const n = L[Math.min(L.length - 1, Math.max(0, i - d))]; if (n !== e) set(v, { e: n });
+      });
+      o.redraw();
+    }
+    if (typeof document !== 'undefined') document.addEventListener('keydown', (ev) => {
+      if (!on || !sel.length || !o.isSheet() || ev.ctrlKey || ev.metaKey || ev.altKey) return;
+      if (ev.target.closest && ev.target.closest('input,select,textarea,[contenteditable="true"]')) return;
+      const d = ev.key === '+' || ev.key === 'Add' ? 1 : ev.key === '-' || ev.key === 'Subtract' ? -1 : 0;
+      if (d) { ev.preventDefault(); step(d); }
     });
     o.cont.addEventListener('change', (ev) => { const ip = ev.target.closest('.mepbar input[data-mep="ang"]'); if (!ip) return; let r = (+ip.value || 0) % 360; if (r > 180) r -= 360; if (r <= -180) r += 360; sel.forEach((v) => set(v, { r: +r.toFixed(2) })); o.redraw(); });
     o.cont.addEventListener('change', (ev) => { const sl = ev.target.closest('.mepbar select[data-mep="ech"]'); if (!sl) return; sel.forEach((v) => set(v, { e: +sl.value })); o.redraw(); });

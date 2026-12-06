@@ -1873,9 +1873,11 @@
           T(X(p.p[0]), Y(p.p[1]) - p.dy * kp, p.s, fs, p.anchor, (p.fill ? ` fill="${p.fill}"` : '') + (p.rot ? ` transform="rotate(${p.rot} ${X(p.p[0]).toFixed(2)} ${(Y(p.p[1]) - p.dy * kp).toFixed(2)})"` : '') + (p.bold ? ' font-weight="700"' : '') + (p.lay === 'titre' ? ' fill="#000"' : '') + (p.tag ? ` data-tag="${p.tag}"` : '') + ' data-l="' + p.lay + '"');
         } else if (p.k === 'title') {
           const fs = 7 * kp, x = X(p.p[0]), y = Y(p.p[1]);
+          out.push(`<g class="vtitle" data-a="${x.toFixed(2)} ${y.toFixed(2)}">`);   // groupe repéré : reste horizontal quand la vue est tournée (sheet.js)
           T(x, y, p.s, fs, 'middle', ' data-l="titre"');
           T(x, y + fs * 0.75, p.sub, 3.4 * kp, 'middle', ' data-l="echelle"');
           if (p.sub2) T(x, y + fs * 1.65, p.sub2, 4.6 * kp, 'middle', ' data-l="titre"');
+          out.push('</g>');
         } else if (p.k === 'dim') {
           if (opt.dims === false) return;
           const off = p.off * kp, fs = 2.9 * kp, ah = 1.8 * kp, aw = 0.32 * kp, ov = 1.2 * kp;
