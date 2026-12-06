@@ -631,8 +631,10 @@
   let pcStep = 'gen';   // étape affichée dans la carte
   const pcGrp = {};   // groupe de cotes ouvert, par étape
   let pcMin = false, trvOpen = false;
+  const isMob = () => window.matchMedia && matchMedia('(max-width:760px)').matches;   // téléphone : panneau en tiroir bas, replié au départ
   try { pcMin = !!JSON.parse(localStorage.getItem(UIKEY) || '{}').pcMin; } catch (e) { /* stockage indisponible */ }
-  function pcMinSet(v) { pcMin = v; saveUI('pcMin', v); const pe = $('#pc'); pe.classList.toggle('min', v); const r = $('#pcRail'); if (r) r.hidden = !v || pe.hidden; pe.parentElement.classList.toggle('pcOn', !v && !pe.hidden); if (!v) renderPC(); if (vbBase && !isTable() && view !== '3d') fitView(); }
+  if (isMob()) pcMin = true;
+  function pcMinSet(v) { pcMin = v; if (!isMob()) saveUI('pcMin', v); const pe = $('#pc'); pe.classList.toggle('min', v); const r = $('#pcRail'); if (r) r.hidden = !v || pe.hidden; pe.parentElement.classList.toggle('pcOn', !v && !pe.hidden); if (!v) renderPC(); if (vbBase && !isTable() && view !== '3d') fitView(); }
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   /* familles d'ouvrages (carte du Composer) */
   const FAMS = {
@@ -966,7 +968,7 @@
     const GN = [['ens', 'Ensemble'], ['cof', 'Coffrage'], ['fer', 'Ferraillage'], ['equ', 'Équipements'], ['met', 'Métré'], ['3d', '3D']];
     const cur = V2.find((x) => x[0] === view), gc = cur ? gOf(cur[0], cur[1]) : (isTable() ? null : 'ens'), iC = V2.findIndex((x) => x[0] === view);
     const short = (l, g) => (g === 'ens' ? l.replace(/^Plan d’ensemble(?: — planche )?/, 'Planche ') .replace(/^Planche $/, 'Planche 1') : l.replace(/^(Coffrage|Ferraillage)\s+/i, '').replace(/^./, (c) => c.toUpperCase()));
-    let h = `<span class="nvb"><button class="nva" data-cmd="navStep" data-arg="-1" title="Planche précédente (Page préc.)" aria-label="Planche précédente"${iC <= 0 ? ' disabled' : ''}>‹</button><button class="nvc" data-cmd="navAll" title="Toutes les planches (Ctrl+K)">${iC >= 0 ? iC + 1 : '–'} / ${V2.length} ▾</button><button class="nva" data-cmd="navStep" data-arg="1" title="Planche suivante (Page suiv.)" aria-label="Planche suivante"${iC < 0 || iC >= V2.length - 1 ? ' disabled' : ''}>›</button></span>`;
+    let h = `<span class="nvb"><button class="nva" data-cmd="navStep" data-arg="-1" title="Planche précédente (Page préc.)" aria-label="Planche précédente"${iC <= 0 ? ' disabled' : ''}>‹</button><button class="nvc" data-cmd="navAll" title="Toutes les planches (Ctrl+K)">${iC >= 0 ? iC + 1 : '–'} / ${V2.length} ▾<span class="nvt">${cur ? esc(cur[1]) : ''}</span></button><button class="nva" data-cmd="navStep" data-arg="1" title="Planche suivante (Page suiv.)" aria-label="Planche suivante"${iC < 0 || iC >= V2.length - 1 ? ' disabled' : ''}>›</button></span>`;
     h += '<span class="nvg">' + GN.map(([g, l]) => { const its = V2.filter((x) => gOf(x[0], x[1]) === g); if (!its.length) return ''; return `<button class="gtab${g === gc ? ' on' : ''}" data-cmd="view" data-arg="${g === gc && cur ? cur[0] : its[0][0]}">${l}${its.length > 1 ? `<i>${its.length}</i>` : ''}</button>`; }).join('') + '</span>';
     h += V2.filter((x) => gOf(x[0], x[1]) === gc && V2.filter((y) => gOf(y[0], y[1]) === gc).length > 1).map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}" data-cmd="view" data-arg="${v}" title="${esc(l)}">${esc(short(l, gc))}</button>`).join('');
     h += openT.map((k) => `<span class="dtab tt${view === 't:' + k ? ' on' : ''}" data-cmd="tab" data-arg="${k}" role="button" tabindex="0">${ico(k)}${TABLES[k]}${k === 'msg' && nW ? `<span class="bd">${nW}</span>` : ''}<button class="dx" data-cmd="closeT" data-arg="${k}" title="Fermer" aria-label="Fermer ${TABLES[k]}">×</button></span>`).join('');
@@ -981,7 +983,7 @@
     d = document.createElement('div'); d.id = 'navDlg'; d.className = 'navdlg';
     const gOf = (v, l) => (/^plan/.test(v) ? 'Plans d’ensemble' : v === 'metre' ? 'Métré & estimation' : v === '3d' ? 'Vue 3D' : /^Ferraillage/i.test(l) ? 'Plans de ferraillage' : /^Coffrage/i.test(l) ? 'Plans de coffrage' : 'Équipements & détails');
     const G = {}; NAV.forEach((x, i) => { (G[gOf(x[0], x[1])] = G[gOf(x[0], x[1])] || []).push([x[0], x[1], i]); });
-    d.innerHTML = `<div class="navbox" role="dialog" aria-label="Planches"><input type="search" placeholder="Rechercher une planche…  (↑ ↓ Entrée)" aria-label="Rechercher une planche"><div class="navl">${Object.keys(G).map((g) => `<section><h5>${g}</h5>${G[g].map(([v, l, i]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}"><b>${i + 1}</b>${esc(l)}</button>`).join('')}</section>`).join('')}</div></div>`;
+    d.innerHTML = `<div class="navbox" role="dialog" aria-label="Planches"><div class="navh"><input type="search" placeholder="Rechercher une planche…  (↑ ↓ Entrée)" aria-label="Rechercher une planche"><button type="button" class="navx" aria-label="Fermer">×</button></div><div class="navl">${Object.keys(G).map((g) => `<section><h5>${g}</h5>${G[g].map(([v, l, i]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}"><b>${i + 1}</b>${esc(l)}</button>`).join('')}</section>`).join('')}</div></div>`;
     document.body.appendChild(d);
     const inp = d.querySelector('input'), bts = () => [...d.querySelectorAll('.navl button')].filter((b) => !b.hidden);
     const go = (b) => { d.remove(); if (b) setView(b.dataset.v); };
@@ -989,7 +991,7 @@
     d.addEventListener('keydown', (ev) => { const L = bts(), k = L.findIndex((b) => b.classList.contains('hl'));
       if (ev.key === 'Escape') { ev.stopPropagation(); go(null); } else if (ev.key === 'Enter') { ev.preventDefault(); go(L[k >= 0 ? k : 0]); }
       else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const j = Math.max(0, Math.min(L.length - 1, (k < 0 ? L.findIndex((b) => b.classList.contains('on')) : k) + (ev.key === 'ArrowDown' ? 1 : -1))); L.forEach((b, q) => b.classList.toggle('hl', q === j)); if (L[j]) L[j].scrollIntoView({ block: 'nearest' }); } });
-    d.addEventListener('click', (ev) => { const b = ev.target.closest('.navl button'); if (b) go(b); else if (ev.target === d) go(null); });
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('.navl button'); if (b) go(b); else if (ev.target === d || ev.target.closest('.navx')) go(null); });
     inp.focus();
   }
   function renderView() {
@@ -1334,7 +1336,7 @@
   }
   /* cadrage : la planche se centre dans la zone libre à droite du panneau ouvert, sans être réduite (échelle du cadrage pleine largeur conservée au minimum) */
   function fitVB() {
-    const w = cv.clientWidth, h = cv.clientHeight, p = cv.parentElement.classList.contains('pcOn') && (view.startsWith('plan') || view.startsWith('cof:')) ? $('#pc').offsetWidth : 0;
+    const w = cv.clientWidth, h = cv.clientHeight, p = !isMob() && cv.parentElement.classList.contains('pcOn') && (view.startsWith('plan') || view.startsWith('cof:')) ? $('#pc').offsetWidth : 0;
     if (!vbBase || !w || !h || !p) return vbBase.slice();
     const [X, Y, W, H] = vbBase, sF = Math.min(w / W, h / H), sV = Math.min((w - p) / W, h / H), sc = Math.max(sF, sV);
     const cx = sV >= sF * 0.999 ? p + (w - p) / 2 : Math.min(w / 2 + p / 2, p + W * sc / 2);
@@ -1404,7 +1406,7 @@
     const el = $('#svgHost svg'); if (!el) return;
     const m = el.getScreenCTM();
     drag = { x: ev.clientX, y: ev.clientY, vb: vb ? vb.slice() : null, k: 1 / m.a, moved: false, tag: ev.target.closest && ev.target.closest('[data-tag]'),
-      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3 };
+      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3, t0: Date.now(), touch: ev.pointerType === 'touch' };
     cv.setPointerCapture(ev.pointerId);
   });
   let raf = 0;
@@ -1425,6 +1427,10 @@
   const endDrag = (ev) => {
     if (!drag) return;
     const d = drag; drag = null; cv.classList.remove('drag');
+    if (d.moved && d.touch && ev && ev.clientX != null && (view.startsWith('plan') || view.startsWith('cof:')) && d.vb && vbBase) {   // glissement rapide sur la planche entière : planche suivante / précédente
+      const dx = ev.clientX - d.x, dy = ev.clientY - d.y, f = fitVB();
+      if (Date.now() - d.t0 < 600 && Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && d.vb[2] >= f[2] * 0.97) { vb = f; applyVB(); navStep(dx < 0 ? 1 : -1); return; }
+    }
     if (d.moved) return;
     if (d.tag && d.tag.dataset.tag === 'nota') { closePop(); notaDialog(); return; }
     if (d.tag) select(d.tag.dataset.tag, { reveal: true, keepView: true, at: ev && ev.clientX != null ? { x: ev.clientX, y: ev.clientY } : null });
