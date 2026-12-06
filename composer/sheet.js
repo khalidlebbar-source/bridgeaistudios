@@ -445,7 +445,16 @@
     const env = an && an.pts && !PREC ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
     const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
     g.prec = PREC;
-    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).dalle); R2.struct = 'dalle'; return { F, R: R2 }; }
+    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle';
+    { // bossages d'appui ferraillés (plans KLE OA30, BC Voie Express) : frettes en deux nappes, diffusion, attentes — à la place des frettes forfaitaires
+      const ln = M.supports.flatMap((sp) => sp.lines || []).find((l) => l.app && l.app.a), nB = M.supports.reduce((a, sp) => a + (sp.lines || []).reduce((b, l) => b + (l.nb || M.sec.bear.length), 0), 0);
+      if (ln && F.STRUCTURES.boss && nB > 0) {
+        const Rb = F.compute('boss', { a: ln.app.a / 1000, b: ln.app.b / 1000, n: nB }, R.params, {}), keep = R.bars.filter((b) => !/Frettes des bossages/.test(b.role || '')), ovD = (M.S.ferrOver && M.S.ferrOver.dalle) || {};
+        let n0 = Math.max(0, ...keep.map((b) => +b.id || 0));
+        const add = Rb.bars.map((b) => { const q = Object.assign({}, b, { id: String(++n0), grp: 'BOSSAGES' }); return ovD[q.id] && F.applyOverride ? F.applyOverride(q, ovD[q.id]) : q; });
+        R.bars = keep.concat(add); R.rows = F.computeRows(R.bars, R.params); R.recap = F.recap(R.rows); g.boss = Object.assign({}, Rb.geom, { ids: add.map((b) => b.id) }); R.geom = Object.assign({}, R.geom, { boss: g.boss });
+      }
+    } { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).dalle); R2.struct = 'dalle'; return { F, R: R2 }; }
     return { F, R };
   }
   /* Poutres préfabriquées : géométrie de la poutre de la plus grande travée, efforts ELU par poutre → ferraillage passif proposé. */
@@ -1057,13 +1066,18 @@
       return s + '</svg>';
     }
     if (DAL) {   // tablier en dalle : coupes A-A (travée) et B-B (appui), coupe longitudinale, vues en plan des nappes inf. et sup.
-      const bT = R.bars.filter((b) => !b.chap && !b.about), bA = R.bars.filter((b) => !b.ren && !b.about), wh2 = (wv - 2 * GAP) / 2, SCL = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
-      putV(view((u) => F.ferraillageScene('dalle', g, bT, p, u), 'COUPE EN TRAVÉE A-A — FERRAILLAGE'), [X0, Y0, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dA', 'ferrT');
-      putV(view((u) => F.ferraillageScene('dalle', g, bA, p, u), 'COUPE SUR APPUIS B-B — FERRAILLAGE'), [X0, Y0 + 0.125 * AH, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dB', 'ferrT');
-      putV(view((u) => F.dalleLongiScene(g, R.bars, p, u), 'COUPE LONGITUDINALE — FERRAILLAGE'), [X0, Y0 + 0.25 * AH + GAP, wv, 0.12 * AH], SCL, 'dL', 'ferrL');
-      if (F.dalleEpureScene) putV(view((u) => F.dalleEpureScene(g, R.bars, u), 'ÉPURE D’ARRÊT DES BARRES (MOMENTS ELU, MN·m)'), [X0, Y0 + 0.37 * AH + 2 * GAP, wv, 0.15 * AH], SCL, 'dE', 'ferrL');
-      putV(view((u) => F.dallePlanScene(g, R.bars, 'inf', p, u), 'VUE EN PLAN — NAPPE INFÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.52 * AH + 3 * GAP, wv, 0.24 * AH - 2 * GAP], SCL, 'dI', 'ferrP');
-      putV(view((u) => F.dallePlanScene(g, R.bars, 'sup', p, u), 'VUE EN PLAN — NAPPE SUPÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.76 * AH + 2 * GAP, wv, 0.24 * AH - 2 * GAP], SCL, 'dS', 'ferrP');
+      const nB_ = (b) => !(g.boss && g.boss.ids.includes(b.id)), bT = R.bars.filter((b) => !b.chap && !b.about && nB_(b)), bA = R.bars.filter((b) => !b.ren && !b.about && nB_(b)), wh2 = (wv - 2 * GAP) / 2, SCL = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
+      const k0 = 0.86;   // la dernière rangée reçoit la coupe C-C d'about et les bossages
+      putV(view((u) => F.ferraillageScene('dalle', g, bT, p, u), 'COUPE EN TRAVÉE A-A — FERRAILLAGE'), [X0, Y0, wv / 2 - GAP, 0.17 * AH], [20, 25, 50, 75, 100], 'dA', 'ferrT');
+      putV(view((u) => F.ferraillageScene('dalle', g, bA, p, u), 'COUPE SUR APPUIS B-B — FERRAILLAGE'), [X0 + wv / 2, Y0, wv / 2, 0.17 * AH], [20, 25, 50, 75, 100], 'dB', 'ferrT');
+      putV(view((u) => F.dalleLongiScene(g, R.bars.filter(nB_), p, u), 'COUPE LONGITUDINALE — FERRAILLAGE'), [X0, Y0 + 0.17 * AH + GAP, wv, 0.12 * AH], SCL, 'dL', 'ferrL');
+      if (F.dalleEpureScene) putV(view((u) => F.dalleEpureScene(g, R.bars.filter(nB_), u), 'ÉPURE D’ARRÊT DES BARRES (MOMENTS ELU, MN·m)'), [X0, Y0 + 0.29 * AH + 2 * GAP, wv, 0.14 * AH], SCL, 'dE', 'ferrL');
+      putV(view((u) => F.dallePlanScene(g, R.bars.filter(nB_), 'inf', p, u), 'VUE EN PLAN — NAPPE INFÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.43 * AH + 3 * GAP, wv, 0.215 * AH - 2 * GAP], SCL, 'dI', 'ferrP');
+      putV(view((u) => F.dallePlanScene(g, R.bars.filter(nB_), 'sup', p, u), 'VUE EN PLAN — NAPPE SUPÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.645 * AH + 2 * GAP, wv, 0.215 * AH - 2 * GAP], SCL, 'dS', 'ferrP');
+      const rB = [[(u) => F.dalleAboutScene(g, R.bars, u), 'COUPE C-C — ABOUT (ARMATURES DE FERMETURE)', [10, 20, 25]]];
+      if (g.boss) { const bb = R.bars.filter((b) => g.boss.ids.includes(b.id));
+        rB.push([(u) => F.ferraillageScene('boss', g.boss, bb, p, u), 'BOSSAGES D’APPUI — VUE EN PLAN', [5, 10, 20]], [(u) => F.bossCoupeScene(g.boss, bb, u, 'a'), 'BOSSAGE — COUPE a-a', [5, 10, 20]], [(u) => F.bossCoupeScene(g.boss, bb, u, 'b'), 'BOSSAGE — COUPE b-b', [5, 10, 20]]); }
+      if (F.dalleAboutScene) rB.forEach((v, i) => putV(view(v[0], v[1]), [X0 + i * wv / rB.length, Y0 + k0 * AH + GAP, wv / rB.length - GAP, (1 - k0) * AH - GAP], v[2], 'dX' + i, 'ferrT'));
       if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
       return s + '</svg>';
     }

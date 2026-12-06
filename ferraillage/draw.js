@@ -1460,6 +1460,25 @@
     });
     return sc;
   }
+  /* Dalle — COUPE C-C à l'about : U de fermeture, LST / LIT ancrés, bossage d'appui sous l'about (coupe longitudinale locale). */
+  function dalleAboutScene(g, bars, u) {
+    const sc = new Scene(u), h = g.h || 0.6, Lx = 1.6, c = 0.04;
+    sc.poly([[0, 0], [Lx, 0], [Lx, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    sc.line([Lx, -0.1], [Lx, h + 0.1], { color: DIM, w: 0.5, dash: '4 3' });
+    const xa = 0.45, Bb = (g.boss && g.boss.Bb) || 0.35; sc.poly([[xa - Bb / 2, -0.10], [xa + Bb / 2, -0.10], [xa + Bb / 2, 0], [xa - Bb / 2, 0]], { closed: true, fill: CONCRETE, w: 1, color: INK });
+    sc.poly([[xa - Bb / 2 + 0.03, -0.16], [xa + Bb / 2 - 0.03, -0.16], [xa + Bb / 2 - 0.03, -0.10], [xa - Bb / 2 + 0.03, -0.10]], { closed: true, fill: '#cfcfcf', w: 0.8 });
+    sc.line([xa, -0.35], [xa, h + 0.25], { color: '#d000d0', w: 0.6, dash: '14 3 2 3', layer: 'KLE-Axe' });
+    const U = bars.find((b) => b.about), S1 = bars.find((b) => /^LST1/.test(b.role || '')), I1 = bars.find((b) => /^LIT1/.test(b.role || '')), E = bars.find((b) => /Épingles/.test(b.role || ''));
+    if (S1) sc.line([c, h - c - 0.01], [Lx, h - c - 0.01], { color: barColor(S1), w: 1.4, layer: 'ACIERS', barId: S1.id });
+    if (I1) sc.line([c, c + 0.016], [Lx, c + 0.016], { color: barColor(I1), w: 2.0, layer: 'ACIERS', barId: I1.id });
+    if (U) { const l = (U.segs && U.segs[0] && U.segs[0].l) || 0.6; sc.poly([[c + l, h - c - 0.04], [c, h - c - 0.04], [c, c + 0.05], [c + l, c + 0.05]], { color: barColor(U), w: 1.2, layer: 'ACIERS', barId: U.id }); }
+    if (E) for (let x = 0.25; x < Lx - 0.1; x += 0.4) sc.line([x, c], [x, h - c], { color: barColor(E), w: 0.7, layer: 'ACIERS', barId: E.id });
+    if (U) dalleTag(sc, [c, h * 0.5], [-0.45, h * 0.7], U, nbLab(U), u);
+    if (S1) dalleTag(sc, [Lx * 0.75, h - c - 0.01], [Lx * 0.75 + 0.2, h + 0.3], S1, nbLab(S1), u);
+    if (I1) dalleTag(sc, [Lx * 0.8, c + 0.016], [Lx * 0.8 + 0.2, -0.35], I1, nbLab(I1), u);
+    dim(sc, [Lx, 0], [Lx, h], 'v', Lx + 0.15, h.toFixed(2), {}); dim(sc, [0, h], [xa, h], 'h', h + 0.15, xa.toFixed(2), {});
+    return sc;
+  }
   /* Chevêtre / sommier — VUE EN PLAN (plans KLE) : moitié gauche, aciers supérieurs filants ; moitié droite, cadres et étriers au pas ;
      fûts (tirets) et appareils d'appui. x le long du chevêtre (0 … L), y en largeur (0 … b). */
   function chevPlanScene(g, bars, u) {
@@ -1769,5 +1788,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
 });
