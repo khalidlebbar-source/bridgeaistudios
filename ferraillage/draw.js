@@ -168,7 +168,7 @@
     if (struct === 'dt') return { outer: F.STRUCTURES.dt.outline(g), holes: [] };
     if (struct === 'mr') return { outer: F.STRUCTURES.mr.outline(g), holes: [] };
     if (struct === 'mrV') return { outer: F.STRUCTURES.mr.outlineV(g), holes: [] };
-    if (['pieu', 'fut', 'chev', 'sem', 'gg', 'tete', 'corn'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
+    if (['pieu', 'fut', 'chev', 'sem', 'gg', 'tete', 'corn', 'boss', 'butee'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1360,12 +1360,44 @@
   }
   /* Élévation d'un élément d'appui (pieu, fût, chevêtre / sommier) : contour (ol, en élévation), amorces grisées (ghost),
      barres d'après leur tracé el : lines (polylignes x0,y0,x1,y1,…) et rep (barres répétées, horizontales 'h' ou verticales 'v'). */
+  /* Ajoute à la scène dst le contenu de la scène src décalé de (dx, dy) — vues d'ensemble composées (pile, culée). */
+  function sceneMerge(dst, src, dx, dy) {
+    const sh = (q) => [q[0] + dx, q[1] + dy];
+    src.items.forEach((it) => {
+      const c = Object.assign({}, it);
+      if (it.pts) c.pts = it.pts.map(sh);
+      if (it.holes) c.holes = it.holes.map((h) => h.map(sh));
+      if (it.c) c.c = sh(it.c);
+      if (it.p && it.t === 'text') c.p = sh(it.p);
+      if (it.path) c.path = it.path.map((q) => Array.isArray(q) ? sh(q) : Object.assign({}, q, q.p ? { p: sh(q.p) } : {}));
+      if (it.a && it.b && Array.isArray(it.a)) { c.a = sh(it.a); c.b = sh(it.b); }
+      if (it.t === 'dim') { c.p1 = sh(it.p1); c.p2 = sh(it.p2); c.at = it.at + (it.orient === 'h' ? dy : dx); }
+      dst.items.push(c);
+    });
+    return dst;
+  }
+  /* Élévation d'ensemble : parties [{ ol, bars, dx, dy }] — contours et tracés el décalés, puis dessinés ensemble. */
+  function assembleElev(parts, u, o) {
+    const all = [], sol = [];
+    parts.forEach((pt, i) => {
+      const sh = (P) => P.map((q) => [q[0] + pt.dx, q[1] + pt.dy]);
+      if (i) sol.push(sh(pt.ol));
+      (pt.bars || []).forEach((b) => { if (!b.el) return; const el = {};
+        if (b.el.lines) el.lines = b.el.lines.map((L) => L.map((v, j) => v + (j % 2 ? pt.dy : pt.dx)));
+        if (b.el.rep) el.rep = [].concat(b.el.rep).map((r) => Object.assign({}, r, { x0: r.x0 + pt.dx, x1: r.x1 + pt.dx, y0: r.y0 + pt.dy, y1: r.y1 + pt.dy }));
+        all.push(Object.assign({}, b, { el })); });
+    });
+    const P0 = parts[0], ol0 = P0.ol.map((q) => [q[0] + P0.dx, q[1] + P0.dy]);
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; [ol0].concat(sol).forEach((P) => P.forEach((q) => { x0 = Math.min(x0, q[0]); y0 = Math.min(y0, q[1]); x1 = Math.max(x1, q[0]); y1 = Math.max(y1, q[1]); }));
+    return memberElevScene(ol0, all, u, Object.assign({ solids: sol, bbox: [x0, y0, x1, y1] }, o || {}));
+  }
   function memberElevScene(ol, bars, u, o) {
     o = o || {};
     const sc = new Scene(u);
     const T = o.top, topAt = (x) => { if (!T) return Infinity; for (let i = 1; i < T.length; i++) if (x <= T[i][0] + 1e-9) { const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) || 1); } return T[T.length - 1][1]; };
     const xMaxAt = (y, x0, x1) => { if (!T) return x1; if (topAt(x1) >= y) return x1; let lo = x0, hi = x1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (topAt(m) >= y) lo = m; else hi = m; } return lo; }, cT = o.cTop || 0.04;
     (o.ghost || []).forEach((P) => sc.poly(P, { closed: true, fill: '#e6e6e6', w: 0.8, layer: 'KLE-Contour' }));
+    (o.solids || []).forEach((P) => sc.poly(P, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' }));
     sc.poly(ol, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
     (o.axes || []).forEach(([a, b]) => sc.line(a, b, { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' }));
     let k = 0;
@@ -1379,7 +1411,7 @@
         for (let i = 0; i < n; i++) { if (r.dir === 'h') { const y = r.y0 + i * r.step, xe = xMaxAt(y + cT, r.x0, r.x1); if (xe > r.x0) sc.line([r.x0, y], [xe, y], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } else { const x = r.x0 + i * r.step, ye = Math.min(r.y1, topAt(x) - cT); if (ye > r.y0) sc.line([x, r.y0], [x, ye], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } }
         if (!at) { const t = 0.15 + 0.14 * (k % 6); at = r.dir === 'h' ? [(r.x0 + r.x1) / 2, r.y0 + (r.y1 - r.y0) * t] : [r.x0 + (r.x1 - r.x0) * t, (r.y0 + r.y1) / 2]; }
       });
-      if (at) { const side = o.tagSide || 1, bx = o.bbox || [0, 0, 1, 1], to = o.vertical ? [side > 0 ? bx[2] + 0.5 : bx[0] - 0.5, at[1] + (k % 2 ? 0.15 : -0.15)] : [at[0] + 0.4, bx[3] + 0.45 + 0.25 * (k % 2)]; dalleTag(sc, at, to, b, nbLab(b), u); k++; }
+      if (at && !b.noTag) { const side = o.tagSide || 1, bx = o.bbox || [0, 0, 1, 1], to = o.vertical ? [side > 0 ? bx[2] + 0.5 : bx[0] - 0.5, at[1] + (k % 2 ? 0.15 : -0.15)] : [at[0] + 0.4, bx[3] + 0.45 + 0.25 * (k % 2)]; dalleTag(sc, at, to, b, nbLab(b), u); k++; }
     });
     return sc;
   }
@@ -1644,5 +1676,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, barPath, dotPositions, outline };
 });

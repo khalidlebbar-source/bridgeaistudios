@@ -495,7 +495,7 @@
     comps.forEach((c) => {
       const R = F.compute(c.struct, c.g, Object.assign({ norme: M.S.normeBA }, c.params || {}), {});
       const map = {}; R.bars.forEach((b) => { map[b.id] = String(++n0); });
-      c.bars = R.bars.map((b) => { const q = F.applyOverride(Object.assign({}, b, { id: map[b.id], grp: c.grp, role: (b.grp ? b.grp.charAt(0) + b.grp.slice(1).toLowerCase() + ' — ' : '') + b.role, mult: (b.mult || 1) * (c.mult || 1) }), ov[map[b.id]]); return q; });
+      c.bars = R.bars.map((b) => { const q = F.applyOverride(Object.assign({}, b, { id: map[b.id], grp: c.grpOf ? c.grpOf(b) : c.grp, role: (b.grp ? b.grp.charAt(0) + b.grp.slice(1).toLowerCase() + ' — ' : '') + b.role, mult: (b.mult || 1) * (c.mult || 1) }), ov[map[b.id]]); return q; });
       c.geom = R.geom; c.params = R.params; all.push(...c.bars);
     });
     const R = { bars: all, params: p, geom: { comps }, struct: 'multi', key, comps };
@@ -510,15 +510,23 @@
     if (!(f.B > 0)) return null;
     return { grp: 'SEMELLE', struct: 'sem', g: { B: f.B, L: f.L, e: f.e, Ned: (sp.elu || 0) * 1.1, D, s: 2.7, cols: xs }, mult: 1, params: { cSem: 0.05 } };
   }
+  const appComps = (sp, M) => {   // bossages (un par appareil) et butées transversales (2 par appui)
+    const L = (sp.lines || []).find((ln) => ln.app && ln.app.a), nb = (sp.lines || []).reduce((a, ln) => a + (ln.nb || M.sec.bear.length), 0);
+    const out = [{ grp: 'BUTÉES', struct: 'butee', g: { lb: 0.80, bb: 0.60, hb: 0.60, n: 2 }, mult: 1 }];
+    if (L) out.push({ grp: 'BOSSAGES ET DIFFUSION', struct: 'boss', g: { a: L.app.a / 1000, b: L.app.b / 1000, n: nb }, mult: 1 });
+    return out;
+  };
   function ferrPiles(M) {
     const F = FERRmod(), sp = pileRef(M); if (!F || !F.STRUCTURES || !F.STRUCTURES.chev || !sp || !sp.geo) return null;
     const G = sp.geo, ch = G.ch, fu = G.fut; if (!ch || !fu || !(ch.L > 0)) return null;
     const L = ch.L, xs = (fu.pos || fu.xl || [0]).map((x) => Math.round((x + L / 2) * 1000) / 1000), xa = M.sec.bear.map((x) => Math.round((x + L / 2) * 1000) / 1000), R = reacApp(sp);
     const circ = fu.D > 0 && fu.sec !== 'rect', nF = fu.n || 1;   // colonnes circulaires ; sinon fût rectangulaire (voile, marteau, V / Y) : D = épaisseur, b = longueur
     const gF = circ ? { D: fu.D, H: fu.H || G.H } : { D: fu.e || fu.a || fu.D || fu.b || 1, b: fu.L || fu.bb || fu.b || fu.bw || 1, rect: true, H: fu.H || G.H };
-    const comps = [{ grp: 'CHEVÊTRE', struct: 'chev', g: { b: ch.b, h: ch.h, L, xs, xa, R }, mult: 1 },
-      { grp: circ ? 'FÛTS' : 'FÛT', struct: 'fut', g: Object.assign(gF, { Ned: (sp.elu || 0) / Math.max(1, nF) }), mult: nF }];
-    const sc = semComp(F, sp, circ ? fu.D : 1.2, xs); if (sc) comps.push(sc);
+    const comps = [];
+    const sc = semComp(F, sp, circ ? fu.D : 1.2, xs); if (sc) comps.push(sc);   // ordre des plans KLE : semelle, fût, chevêtre, butées, bossages
+    comps.push({ grp: circ ? 'FÛTS' : 'FÛT', struct: 'fut', g: Object.assign(gF, { Ned: (sp.elu || 0) / Math.max(1, nF) }), mult: nF },
+      { grp: 'CHEVÊTRE', struct: 'chev', g: { b: ch.b, h: ch.h, L, xs, xa, R }, mult: 1 });
+    appComps(sp, M).forEach((q) => comps.push(q));
     const nP = M.supports.filter((x) => x.kind === 'pile').length;
     const Rr = multiR(F, 'piles', comps, M, nP); Rr.title = 'PILES — FERRAILLAGE'; Rr.sp = sp; return { F, R: Rr };
   }
@@ -526,11 +534,13 @@
     const F = FERRmod(), sp = M.supports.find((x) => x.kind === 'culee'); if (!F || !F.STRUCTURES || !F.STRUCTURES.gg || !sp || !sp.geo) return null;
     const G = sp.geo, so = G.sommier, co = G.colonnes; if (!so || !(so.L > 0)) return null;
     const L = so.L, xs = co && co.pos ? co.pos.map((x) => Math.round((x + L / 2) * 1000) / 1000) : [L / 2], xa = M.sec.bear.map((x) => Math.round((x + L / 2) * 1000) / 1000), R = reacApp(sp);
-    const comps = [{ grp: 'SOMMIER', struct: 'chev', g: { b: so.b, h: so.h, L, xs, xa, R }, mult: 1 },
-      { grp: 'GARDE-GRÈVE', struct: 'gg', g: { egg: G.egg || 0.30, hgg: G.hgg || 1.5, Lgg: L, dDT: (G.dt && G.dt.e) || 0.30 }, mult: 1 }];
+    const comps = [];
+    { const sc0 = semComp(F, sp, (co && co.D) || 1.2, xs); if (sc0) comps.push(sc0); }   // ordre des plans KLE : semelle, fût, sommier, garde-grève, corbeau, butées, bossages
+    const comps2 = [{ grp: 'SOMMIER', struct: 'chev', g: { b: so.b, h: so.h, L, xs, xa, R }, mult: 1 },
+      { grp: 'GARDE-GRÈVE', grpOf: (b) => (b.grp === 'CORBEAU' ? 'CORBEAU' : 'GARDE-GRÈVE'), struct: 'gg', g: { egg: G.egg || 0.30, hgg: G.hgg || 1.5, Lgg: L, dDT: (G.dt && G.dt.e) || 0.30 }, mult: 1 }];
     if (co && co.n) comps.push({ grp: 'COLONNES', struct: 'fut', g: co.section === 'rect' ? { D: co.b || co.D, b: co.D || co.b, rect: true, H: co.H || 4, Ned: (sp.elu || 0) / co.n } : { D: co.D || co.b, H: co.H || 4, Ned: (sp.elu || 0) / co.n }, mult: co.n });
     else if (G.mur && G.mur.H > 0.3) comps.push({ grp: 'MUR DE FRONT', struct: 'fut', g: { D: G.mur.e, b: G.mur.L || L, rect: true, H: G.mur.H, Ned: sp.elu || 0 }, mult: 1 });
-    const sc = semComp(F, sp, (co && co.D) || 1.2, xs); if (sc) comps.push(sc);
+    comps2.forEach((q) => comps.push(q)); appComps(sp, M).forEach((q) => comps.push(q));
     const nC = M.supports.filter((x) => x.kind === 'culee').length;
     const Rr = multiR(F, 'culees', comps, M, nC); Rr.title = 'CULÉES — FERRAILLAGE'; Rr.sp = sp; return { F, R: Rr };
   }
@@ -861,6 +871,37 @@
       putV(view((u) => F.memberElevScene([[0, 0], [La, 0], [La, H2], [0, H1]], R.bars.filter((b) => b.grp === 'VOILES'), u, { bbox: [0, 0, La, H1], top: [[0, H1], [La, H2]], ghost: [[[-0.5, 0], [0, 0], [0, H1 + 0.2], [-0.5, H1 + 0.2]]] }), 'VOILE — ÉLÉVATION'), [X0 + wv * 0.5, Y0, wv * 0.5, yN - Y0 - GAP], [20, 25, 50], 'hV', 'ferrL');
       putV(view((u) => F.semPlanScene({ B: W, L: La, cols: [] }, R.bars, u), 'RADIER — NAPPES SUPÉRIEURE ET INFÉRIEURE (VUE EN PLAN)'), [X0, yN, wB * 0.5 - GAP, hB], [20, 25, 50], 'hR', 'ferrP');
       if (g.hp > 0) putV(view((u) => F.memberElevScene([[0, -g.hp], [W, -g.hp], [W, er], [0, er]], R.bars.filter((b) => b.elP).map((b) => Object.assign({}, b, { el: b.elP })), u, { bbox: [0, -g.hp, W, er] }), 'PARAFOUILLE — ÉLÉVATION'), [X0 + wB * 0.5, yN, wB * 0.5, hB], [20, 25, 50], 'hP', 'ferrL');
+      if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
+      return s + '</svg>';
+    }
+    if (MUL && (R.key === 'piles' || R.key === 'culees')) {   // plans KLE : coupes d'ensemble transversale et longitudinale, fût, semelle, bossages, butées
+      const by = (st) => R.comps.find((c) => c.struct === st), cS = by('sem'), cF = by('fut'), cC = by('chev'), cG = by('gg'), cB = by('boss'), cT = by('butee');
+      const e = cS ? cS.geom.e : 0, H = cF ? cF.geom.H : 0, Lc = cC.geom.L, hC = cC.geom.h, bC = cC.geom.b, D = cF ? cF.geom.D : 0, nm = R.key === 'piles' ? 'PILE' : 'CULÉE';
+      const rect = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
+      const trans = (u) => {
+        const parts = [{ ol: rect(Lc, hC), bars: cC.bars.map((b) => Object.assign({}, b, { noTag: true })), dx: 0, dy: e + H }];
+        if (cF) (cC.geom.xs || [Lc / 2]).forEach((x, i) => parts.push({ ol: rect(D, H), bars: cF.bars.map((b) => Object.assign({}, b, { noTag: i > 0 })), dx: x - D / 2, dy: e }));
+        if (cS) parts.push({ ol: rect(cS.geom.L, e), bars: cS.bars.map((b) => Object.assign({}, b, { noTag: true })), dx: (Lc - cS.geom.L) / 2, dy: 0 });
+        if (cG) parts.push({ ol: rect(Lc, cG.geom.hgg), bars: [], dx: 0, dy: e + H + hC });
+        return F.assembleElev(parts, u, { axes: (cC.geom.xa || []).map((x) => [[x, e + H + hC + 0.3], [x, e + H + hC - 0.3]]) });
+      };
+      const longi = (u) => {
+        const B = cS ? cS.geom.B : Math.max(bC, D) + 1, sc = cS ? F.ferraillageScene('sem', cS.geom, cS.bars, cS.params, u) : new F.Scene(u);
+        if (cF) F.sceneMerge(sc, F.memberElevScene(rect(D, H), cF.bars, u, { bbox: [0, 0, D, H], vertical: true }), B / 2 - D / 2, e);
+        F.sceneMerge(sc, F.ferraillageScene('chev', cC.geom, cC.bars, cC.params, u), B / 2 - bC / 2, e + H);
+        if (cG) F.sceneMerge(sc, F.ferraillageScene('gg', cG.geom, cG.bars, cG.params, u), B / 2 + bC / 2 - cG.geom.egg, e + H + hC);
+        return sc;
+      };
+      putV(view(trans, nm + ' — COUPE TRANSVERSALE'), [X0, Y0, wv, yN - Y0 - GAP], [25, 50, 75, 100], 'mv0', 'ferrL');
+      const VB = [[longi, nm + ' — COUPE LONGITUDINALE', [20, 25, 50, 75], 'ferrT']];
+      if (cF) VB.push([(u) => F.ferraillageScene('fut', cF.geom, cF.bars, cF.params, u), (R.key === 'piles' ? 'FÛT' : 'COLONNES') + ' — COUPE TYPE', [10, 20, 25], 'ferrT']);
+      if (cS) VB.push([(u) => F.semPlanScene(Object.assign({}, cS.geom, { cols: cS.g.cols, D: cS.g.D }), cS.bars, u), 'SEMELLE — VUE EN PLAN', [50, 75, 100], 'ferrP']);
+      if (cB) VB.push([(u) => F.ferraillageScene('boss', cB.geom, cB.bars, cB.params, u), 'DÉTAILS DES BOSSAGES — VUE EN PLAN', [5, 10, 20], 'ferrT']);
+      if (cT) VB.push([(u) => F.ferraillageScene('butee', cT.geom, cT.bars, cT.params, u), 'BUTÉE — COUPE', [10, 20, 25], 'ferrT']);
+      const r1 = VB.slice(0, 3), r2 = VB.slice(3), h1 = r2.length ? hB * 0.62 : hB;
+      const wts = [0.45, 0.2, 0.35].slice(0, r1.length), tw = wts.reduce((a, b) => a + b, 0); let xx = X0;
+      r1.forEach((v, i) => { const w = wB * wts[i] / tw; putV(view(v[0], v[1]), [xx, yN, w - GAP, h1 - GAP], v[2], 'mv' + (i + 1), v[3]); xx += w; });
+      r2.forEach((v, i) => { const w = wB / r2.length; putV(view(v[0], v[1]), [X0 + i * w, yN + h1, w - GAP, hB - h1], v[2], 'mv' + (i + 4), v[3]); });
       if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
       return s + '</svg>';
     }

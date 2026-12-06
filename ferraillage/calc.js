@@ -1437,12 +1437,12 @@
         segs: [{ l: lr, a: 90 }, { l: r3(B - 2 * c), a: 0 }, { l: lr, a: -90 }].map((x, i) => (i === 0 ? { l: x.l, a: -90 } : i === 2 ? { l: x.l, a: 90 } : x)), hooks: [0, 0], sides: [1, -1],
         place: { items: [{ pts: [[c, yT + lr], [c, yT], [B - c, yT], [B - c, yT + lr]] }], tag: { seg: 1, t: 0.3 } }, plan: { dir: 'T', y: 'inf' } });
       mk({ grp: 'NAPPE INFÉRIEURE', role: 'Nappe inférieure longitudinale', d: Lg.d, kind: 'reparti', esp: Lg.e, distLen: r3(B - 2 * c), mult: 1,
-        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + 0.03, yL], [B - c - mT - 0.03, yL]] }], tag: 1 }, plan: { dir: 'L', y: 'inf' } });
+        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + 0.03, yL], [B - c - mT - 0.03, yL]] }], tag: 1 }, plan: { dir: 'L', y: 'inf' }, el: { lines: [[c, r3(c + mT + mL / 2), r3(L - c), r3(c + mT + mL / 2)]] } });
       const dSs = 12, mS = encM(dSs), yS = e - c - mS / 2;
       mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure transversale', d: dSs, kind: 'reparti', esp: 0.20, distLen: r3(L - 2 * c), mult: 1,
         segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yS], [B - c, yS]] }], tag: { seg: 0, t: 0.7 } }, plan: { dir: 'T', y: 'sup' } });
       mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure longitudinale', d: dSs, kind: 'reparti', esp: 0.20, distLen: r3(B - 2 * c), mult: 1,
-        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, yS - mS], [B - c - 0.05, yS - mS]] }], tag: -1 }, plan: { dir: 'L', y: 'sup' } });
+        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, yS - mS], [B - c - 0.05, yS - mS]] }], tag: -1 }, plan: { dir: 'L', y: 'sup' }, el: { lines: [[c, r3(e - c - 0.02), r3(L - c), r3(e - c - 0.02)]] } });
       mk({ grp: 'CHAISES', role: 'Chaises de support de la nappe supérieure (1 / m²)', d: 12, kind: 'densite', esp: 1, area: r3(B * L), mult: 1,
         segs: [{ l: 0.30, a: 0 }, { l: r3(e - 2 * c - 0.06), a: 90 }, { l: 0.30, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
       return bars;
@@ -1480,6 +1480,46 @@
     },
   };
   const fr1 = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  /* Bossages d'appui (ferraillage, plans KLE « Détails des bossages sur piles / culées ») : frettes en deux nappes croisées, attentes DX ;
+     vue en plan : x de 0 à Bb (côté b de l'appareil + 0,10), y de 0 à Ab. n : nombre d'appareils (bossages). */
+  const boss = {
+    id: 'boss', label: 'Bossages d’appui',
+    fields: [fld('a', 'Appareil a (m)', 0.30, 0.1, 1), fld('b', 'Appareil b (m)', 0.40, 0.1, 1.2), fld('n', 'Nombre de bossages', 4, 1, 40, 1)],
+    derive(g) { const Ab = r3(g.a + 0.10), Bb = r3(g.b + 0.10); return Object.assign({}, g, { Ab, Bb, Bext: Bb, Hext: Ab }); },
+    validate() { return []; },
+    outline(g) { const d = this.derive(g); return [[0, 0], [d.Bb, 0], [d.Bb, d.Ab], [0, d.Ab]]; },
+    propose(g0) {
+      const g = this.derive(g0), c = 0.025, { Ab, Bb } = g, bars = []; let id = 0, n = g.n || 1;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const nx = Math.max(2, Math.floor((Bb - 2 * c) / 0.07) + 1), ny = Math.max(2, Math.floor((Ab - 2 * c) / 0.07) + 1);
+      mk({ grp: 'BOSSAGES', role: 'Frettes (2 nappes) — sens a', d: 10, kind: 'reparti', esp: r3((Bb - 2 * c) / (nx - 1)), distLen: r3(Bb - 2 * c), mult: 2 * n, segs: [{ l: r3(Ab - 2 * c), a: 90 }], hooks: [0, 0], sides: [1, -1],
+        place: { items: Array.from({ length: nx }, (_, i) => ({ pts: [[r3(c + i * (Bb - 2 * c) / (nx - 1)), c], [r3(c + i * (Bb - 2 * c) / (nx - 1)), r3(Ab - c)]] })), tag: { seg: 0, t: 0.5 } } });
+      mk({ grp: 'BOSSAGES', role: 'Frettes (2 nappes) — sens b', d: 10, kind: 'reparti', esp: r3((Ab - 2 * c) / (ny - 1)), distLen: r3(Ab - 2 * c), mult: 2 * n, segs: [{ l: r3(Bb - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1],
+        place: { items: Array.from({ length: ny }, (_, i) => ({ pts: [[c, r3(c + i * (Ab - 2 * c) / (ny - 1))], [r3(Bb - c), r3(c + i * (Ab - 2 * c) / (ny - 1))]] })), tag: { seg: 0, t: 0.3 } } });
+      mk({ grp: 'BOSSAGES', role: 'Attentes de liaison DX10 (bossage / appui)', d: 10, type: 'DX', kind: 'unite', count: 4, mult: n, segs: [{ l: 0.30, a: 90 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      mk({ grp: 'DIFFUSION', role: 'Armatures de diffusion sous appareil (U)', d: 12, kind: 'unite', count: 6, mult: n, segs: [{ l: 0.40, a: -90 }, { l: r3(Bb + 0.30), a: 0 }, { l: 0.40, a: 90 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      return bars;
+    },
+  };
+  /* Butées transversales (anti-soulèvement / anti-séisme) en tête d'appui : cadres et U d'ancrage. */
+  const butee = {
+    id: 'butee', label: 'Butées',
+    fields: [fld('lb', 'Longueur', 0.80, 0.3, 2), fld('bb', 'Largeur', 0.60, 0.3, 2), fld('hb', 'Hauteur', 0.60, 0.3, 2), fld('n', 'Nombre', 2, 1, 10, 1)],
+    derive(g) { return Object.assign({}, g, { Bext: g.lb, Hext: g.hb }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.lb, 0], [g.lb, g.hb], [0, g.hb]]; },
+    propose(g0) {
+      const g = this.derive(g0), c = 0.04, { lb, bb, hb } = g, bars = []; let id = 0, n = g.n || 2;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const U = [[c, r3(-0.50)], [c, r3(hb - c)], [r3(lb - c), r3(hb - c)], [r3(lb - c), -0.50]];
+      mk({ grp: 'BUTÉES', role: 'U d’ancrage (attentes dans le chevêtre)', d: 16, kind: 'unite', count: Math.max(2, Math.round(bb / 0.15)), mult: n, segs: segsOf(U), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: U }], tag: { seg: 1, t: 0.5 } } });
+      const cad = [[c, c], [r3(lb - c), c], [r3(lb - c), r3(hb - c)], [c, r3(hb - c)], [c, c]];
+      mk({ grp: 'BUTÉES', role: 'Cadres horizontaux e=0.10', d: 10, kind: 'unite', count: Math.max(2, Math.floor((hb - 2 * c) / 0.10) + 1), mult: n, segs: segsOf([[0, 0], [r3(lb - 2 * c), 0], [r3(lb - 2 * c), r3(bb - 2 * c)], [0, r3(bb - 2 * c)], [0, 0]]), hooks: [135, 135], sides: [1, -1], closed: true, place: {} });
+      void cad;
+      return bars;
+    },
+  };
+
   /* Corniche préfabriquée (plan KLE « CORNICHE & GC ») : élément de longueur Le ; coupe x (0 : parement extérieur) / y (0 : sous-face de la goutte d'eau). */
   const corn = {
     id: 'corn', label: 'Corniche préfabriquée',
@@ -1554,7 +1594,7 @@
   };
 
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg, tete, corn };
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg, tete, corn, boss, butee };
 
   function defaults(struct) {
     const g = {};
