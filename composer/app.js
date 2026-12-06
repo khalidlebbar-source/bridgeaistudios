@@ -1014,9 +1014,62 @@
     vbBase = nb; lastVB = view;
     if (keep) applyVB(); else vb = vbBase.slice();
     applySel();
-    mepBar();
+    mepBar(); ferrEdUI();
     $('#vinfo').textContent = view.startsWith('cof:') ? 'Plan de coffrage · cliquez une vue pour modifier l’élément' : view.startsWith('plan') ? 'Plan d’ensemble · cliquez une vue ou un élément pour le modifier'
       : ({ elev: 'Coupe longitudinale', vplan: 'Vue en plan', sec: 'Coupe transversale' })[view] + ' · plan DXF 1/' + scene.ech + ' · molette : zoom · glisser : déplacer';
+  }
+  /* ───────── Modifier les aciers des planches de ferraillage des tabliers : Ø et espacement, repère par repère ─────────
+     les valeurs saisies sont rangées dans S.ferrOver[planche][repère] = { d, esp } et reprises par toutes les vues (planche, nomenclature, 3D) */
+  const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'] };
+  const F_DIAMS = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
+  let ferrEdOpen = false;
+  function ferrEdUI() {
+    let btn = $('#ferrEdBtn'), pn = $('#ferrEd');
+    if (!btn) {
+      btn = document.createElement('button'); btn.id = 'ferrEdBtn'; btn.type = 'button'; btn.className = 'ferrEdBtn'; btn.textContent = '✎ Modifier les aciers (Ø, espacement)';
+      pn = document.createElement('div'); pn.id = 'ferrEd'; pn.className = 'ferrEd'; pn.hidden = true;
+      cv.append(btn, pn);
+      [btn, pn].forEach((el) => ['pointerdown', 'mousedown', 'wheel', 'dblclick', 'touchstart'].forEach((ev) => el.addEventListener(ev, (e) => e.stopPropagation(), { passive: true })));
+      pn.style.cursor = 'default'; pn.style.userSelect = 'text';
+      btn.onclick = () => { ferrEdOpen = !ferrEdOpen; ferrEdUI(); };
+      pn.onchange = (e) => {
+        const fv = FER_V[view], t = e.target, id = t.dataset.id; if (!fv || !id) return;
+        const k = fv[0]; S.ferrOver = S.ferrOver || {}; const m = S.ferrOver[k] = S.ferrOver[k] || {}, o = m[id] = Object.assign({}, m[id]);
+        if (t.dataset.f === 'd') o.d = +t.value;
+        if (t.dataset.f === 'esp') { const v = parseFloat(String(t.value).replace(',', '.')); if (v > 4 && v <= 200) o.esp = v / 100; else delete o.esp; }
+        const p0 = (t.dataset.p0 || '').split('|');
+        if (o.d && String(o.d) === p0[0]) delete o.d;
+        if (o.esp && Math.abs(o.esp * 100 - +p0[1]) < 0.01) delete o.esp;
+        if (!o.d && !o.esp) delete m[id];
+        recompute();
+      };
+      pn.onclick = (e) => {
+        const b = e.target.closest('button'); if (!b) return; const fv = FER_V[view];
+        if (b.dataset.a === 'close') { ferrEdOpen = false; ferrEdUI(); }
+        if (b.dataset.a === 'reset' && fv && S.ferrOver) { delete S.ferrOver[fv[0]]; recompute(); }
+      };
+    }
+    const fv = FER_V[view];
+    btn.hidden = !fv; btn.classList.toggle('on', ferrEdOpen);
+    pn.hidden = !fv || !ferrEdOpen;
+    if (!fv || !ferrEdOpen || !C[fv[1]]) return;
+    let q = null, q0 = null; const keep = M.S.ferrOver;
+    try { q = C[fv[1]](M); M.S.ferrOver = {}; q0 = C[fv[1]](M); } catch (err) { console.error(err); } finally { M.S.ferrOver = keep; }
+    if (!q || !q0) { pn.innerHTML = '<p>Ferraillage indisponible pour ce tablier.</p>'; return; }
+    const ov = (S.ferrOver || {})[fv[0]] || {}, cm = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',');
+    const nOf = (id) => q.R.rows.filter((r) => r.barId === id).reduce((a, r) => Math.max(a, r.parElem), 0);
+    const rowsH = q.R.bars.map((b) => {
+      const b0 = q0.R.bars.find((x) => x.id === b.id) || b, mod = !!ov[b.id], espOk = b.kind !== 'densite' && b.esp > 0 && !(b.kind === 'filant' && b.esp >= b.distLen - 1e-6);
+      const p0 = b0.d + '|' + (b0.esp > 0 ? Math.round(b0.esp * 1000) / 10 : '');
+      return `<tr${mod ? ' class="mod"' : ''}><td class="n">${esc(b.id)}</td><td class="g" title="${esc(b.grp || '')}">${esc(b.grp || '')}</td><td class="r" title="${esc(b.role || '')}">${esc(b.role || '')}</td>`
+        + `<td><select data-id="${esc(b.id)}" data-f="d" data-p0="${p0}" aria-label="Diamètre du repère ${esc(b.id)}">${F_DIAMS.map((d) => `<option value="${d}"${d === b.d ? ' selected' : ''}>HA${d}</option>`).join('')}</select></td>`
+        + `<td>${espOk ? `<input data-id="${esc(b.id)}" data-f="esp" data-p0="${p0}" inputmode="decimal" value="${cm(b.esp)}" aria-label="Espacement du repère ${esc(b.id)} en cm">` : '<span class="na">—</span>'}</td>`
+        + `<td class="nb">${nOf(b.id) || ''}</td><td class="pr">HA${b0.d}${b0.esp > 0 && espOk ? ' e' + cm(b0.esp) : ''}</td></tr>`;
+    }).join('');
+    const tot = q.R.rows.reduce((a, r) => a + r.masse, 0), tot0 = q0.R.rows.reduce((a, r) => a + r.masse, 0);
+    pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
+      + `<div class="fb"><table><thead><tr><th>N°</th><th>Groupe</th><th>Repère</th><th>Ø</th><th>Esp. (cm)</th><th>Nb</th><th>Proposé</th></tr></thead><tbody>${rowsH}</tbody></table></div>`
+      + `<p class="fn">Les modifications sont reprises par la planche, la nomenclature, le récapitulatif et la vue 3D. Le calcul reste à justifier avec les valeurs retenues.</p>`;
   }
   /* séquence animée de la construction : les phases apparaissent une à une, caméra fixe */
   let seq = null, seqSpeed = 1;

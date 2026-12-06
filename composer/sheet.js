@@ -416,7 +416,7 @@
     const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
     const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
     const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
-    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrTab && M.S.ferrTab.over) || {}); R.struct = 'dalle';
+    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle';
     return { F, R };
   }
   /* Poutres préfabriquées : géométrie de la poutre de la plus grande travée, efforts ELU par poutre → ferraillage passif proposé. */
@@ -430,7 +430,7 @@
     const sp = an && an.spans ? an.spans[best.k] || an.spans[0] : null, Med = sp ? Math.abs(sp.Melu || 0) * kR : 0;
     const Ved = an && an.pts ? an.pts.reduce((m, q) => Math.max(m, Math.abs(q.VeluMax || 0), Math.abs(q.VeluMin || 0)), 0) * kR : 0;
     const g = { kind: S.tablier.type === 'PPBA' ? 'PPBA' : S.tablier.type, btab: i.btab, etab: i.etab, gtab: i.gtab, b0: i.b0, bt: i.bt, ht: i.ht, gs: i.gs, hb: i.hb, eh: i.eh, Lp: Math.round(best.L * 1000) / 1000, ap: best.ap, Med, Ved, nP: n, nT: sups.length - 1 };
-    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, {}); R.struct = 'poutre';   // barres de poutre livrées sur commande, sans recouvrement
+    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.poutre) || {}); R.struct = 'poutre';   // barres de poutre livrées sur commande, sans recouvrement
     return { F, R };
   }
   /* Hourdis des ponts à poutres : largeur, épaisseur, axes des poutres, appuis → ferraillage de l'hourdis et de la dallette de continuité. */
@@ -438,7 +438,7 @@
     const F = FERRmod(), i = M.sec.info || {}; if (!F || !F.STRUCTURES || !F.STRUCTURES.hourdis || M.T.famille !== 'poutres' || !i.btab) return null;
     const S = M.S, sups = M.supports.slice().sort((a, b) => a.x - b.x), dab = S.tablier.dab > 0 ? S.tablier.dab : 0.6, x0 = sups[0].x - dab, x1 = sups[sups.length - 1].x + dab;
     const g = { W: M.W, eh: i.eh, L: Math.round((x1 - x0) * 1000) / 1000, xb: M.sec.bear.map((x) => x + M.W / 2), btab: i.btab, hb: i.hb, b0: i.b0, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })) };
-    const R = F.compute('hourdis', g, { cTab: 0.03, norme: M.S.normeBA }, {}); R.struct = 'hourdis';
+    const R = F.compute('hourdis', g, { cTab: 0.03, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.hourdis) || {}); R.struct = 'hourdis';
     return { F, R };
   }
   /* Entretoises d'about des ponts à poutres : entre les poutres de rive, vérinage sous l'entretoise. */
@@ -447,7 +447,7 @@
     const xs = M.sec.bear.slice().sort((a, b) => a - b), x0 = xs[0] - (i.bt || 0.6) / 2, Le = Math.round((xs[xs.length - 1] - xs[0] + (i.bt || 0.6)) * 1000) / 1000;
     const qP = ferrPoutre(M), Rv = qP ? qP.R.geom.Ved : 1000;
     const g = { ee: i.ee || 0.40, he: Math.max(0.6, (i.hb || 1.5) - 0.25), Le, xb: xs.map((x) => Math.round((x - x0) * 1000) / 1000), b0: i.bA || i.b0 || 0.4, ent: i.ent || 3, Rv, nE: 2 * (M.supports.length - 1) };
-    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, {}); R.struct = 'entretoise';
+    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.entretoise) || {}); R.struct = 'entretoise';
     return { F, R };
   }
   function coffrageList(M) {

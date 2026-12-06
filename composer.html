@@ -248,6 +248,17 @@ table.pg{width:100%;border-collapse:collapse;table-layout:fixed}
 .ph3 .ph3row .sw{width:16px;height:16px;border-radius:3px;flex:none;display:grid;place-items:center;font-size:9.5px;color:rgba(0,0,0,.55);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}
 .ph3 .ph3row.off .sw{opacity:.35}
 .ph3 .ph3row .lb{flex:1;min-width:0;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ferrEdBtn{position:absolute;right:12px;top:8px;z-index:6;border:1px solid #b5cdf3;background:#fff;border-radius:7px;padding:5px 10px;font:12.5px system-ui,sans-serif;color:#1f5fd1;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.08)}
+.ferrEdBtn:hover,.ferrEdBtn.on{background:#1f5fd1;color:#fff}
+.ferrEd{position:absolute;right:12px;top:44px;z-index:6;width:min(640px,calc(100% - 24px));max-height:calc(100% - 60px);display:flex;flex-direction:column;background:#fff;border:1px solid #d5dbe4;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);font:12px system-ui,sans-serif;color:#1b2230}
+.ferrEd[hidden]{display:none}
+.ferrEd .fh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #e6eaf0}.ferrEd .fh span{flex:1;color:#6b7383}
+.ferrEd .fh button{border:1px solid #d5dbe4;background:#fff;border-radius:6px;padding:3px 8px;font:inherit;cursor:pointer}.ferrEd .fh button:hover{border-color:#1f5fd1}
+.ferrEd .fb{overflow:auto}.ferrEd table{border-collapse:collapse;width:100%}.ferrEd th{position:sticky;top:0;background:#f4f6fa;text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid #e1e6ee}
+.ferrEd td{padding:3px 6px;border-bottom:1px solid #f0f2f6;vertical-align:middle}.ferrEd td.r,.ferrEd td.g{max-width:170px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ferrEd td.g{max-width:90px;color:#6b7383}
+.ferrEd td.n,.ferrEd td.nb{text-align:right;font-variant-numeric:tabular-nums}.ferrEd td.pr{color:#8a93a3;white-space:nowrap}.ferrEd tr.mod td{background:#e8f0fd}.ferrEd tr.mod td.n{font-weight:700}
+.ferrEd select,.ferrEd input{font:inherit;padding:2px 4px;border:1px solid #cfd6e1;border-radius:5px}.ferrEd input{width:58px;text-align:right}.ferrEd .na{color:#aab1bd}
+.ferrEd .fn{margin:0;padding:7px 10px;color:#6b7383;border-top:1px solid #e6eaf0}
 .ph3 .p3f::before{display:none}
 .ph3 .ph3frow{display:flex;align-items:center;gap:6px;padding:2px 4px;font-size:11.8px}
 .ph3 .ph3frow .lb{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -673,16 +684,16 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <input type="file" id="fCart" accept=".svg,.png,.jpg,.jpeg,.webp,image/svg+xml,image/png,image/jpeg,image/webp" class="sr">
 <div id="print" aria-hidden="true"></div>
 
-<script src="composer/calc.js?v=52"></script>
+<script src="composer/calc.js?v=53"></script>
 <script src="composer/draw.js?v=b20261206"></script>
-<script src="composer/sheet.js?v=v20261206"></script>
+<script src="composer/sheet.js?v=w20261206"></script>
 <script src="composer/dxf.js?v=16"></script>
 <script src="composer/xlsx.js?v=2"></script>
 <script src="composer/ifc.js?v=1"></script>
 <script src="composer/hades.js?v=1"></script>
 <script src="composer/view3d.js?v=44"></script>
 <script src="composer/cadre.js?v=c20261206"></script>
-<script src="ferraillage/calc.js?v=k20261206"></script>
+<script src="ferraillage/calc.js?v=n20261206"></script>
 <script src="ferraillage/draw.js?v=x20261206"></script>
 <script src="composer/analysis.js?v=13"></script>
 <script src="composer/diag.js?v=13"></script>
@@ -692,6 +703,6 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/wizard.js?v=16"></script>
 <script src="composer/vitrine.js?v=8"></script>
 <script src="composer/mep.js?v=k20261206"></script>
-<script src="composer/app.js?v=g20261206"></script>
+<script src="composer/app.js?v=i20261206"></script>
 </body>
 </html>

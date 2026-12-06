@@ -202,6 +202,11 @@
     { const c = S.cartouche || {}; out.cartouche = { orient: c.orient === 'h' ? 'h' : 'v', img: typeof c.img === 'string' && /^data:image\/(svg\+xml|png|jpe?g|webp);base64,/.test(c.img) && c.img.length < 3e6 ? c.img : '', nom: typeof c.nom === 'string' ? c.nom.slice(0, 120) : '' }; }
     out.usage = out.usage === 'rail' ? 'rail' : 'route';
     out.reglement = out.reglement === 'F61' ? 'F61' : 'EC';
+    { const fo = {}, src = out.ferrOver && typeof out.ferrOver === 'object' ? out.ferrOver : {};   // aciers modifiés par l'utilisateur (Ø, espacement) par planche de ferraillage
+      ['dalle', 'poutre', 'hourdis', 'entretoise'].forEach((k) => { const m = src[k]; if (!m || typeof m !== 'object') return; const q = {};
+        Object.keys(m).slice(0, 200).forEach((id) => { const o = m[id] || {}, d = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40].includes(+o.d) ? +o.d : 0, e = +o.esp > 0.04 && +o.esp <= 2 ? Math.round(+o.esp * 1000) / 1000 : 0; if (d || e) q[String(id).slice(0, 8)] = Object.assign({}, d ? { d } : {}, e ? { esp: e } : {}); });
+        if (Object.keys(q).length) fo[k] = q; });
+      out.ferrOver = fo; }
     out.normeBA = out.normeBA === 'BAEL' || out.normeBA === 'EC2' ? out.normeBA : (out.reglement === 'F61' ? 'BAEL' : 'EC2');   // mandrins, crochets des plans de ferraillage
     out.classe = clamp(Math.round(num(out.classe, 1)), 1, 3);
     out.alpha = clamp(num(out.alpha, 1.33), 0.75, 1.46);
