@@ -39,7 +39,7 @@
      points) et au placement (enrobage au nu extérieur, imbrication des nappes, tangences). Longueurs
      développées, mandrins et masses restent au Ø nominal. */
   const ENCOMBREMENT = { 6: 8, 8: 10, 10: 12, 12: 14, 14: 17, 16: 19, 20: 24, 25: 30, 32: 38, 40: 48 };
-  const COULEUR_ACI = { 6: 1, 8: 2, 10: 3, 12: 4, 14: 5, 16: 6, 20: 7, 25: 8, 32: 9, 40: 10 };
+  const COULEUR_ACI = { 6: 1, 8: 30, 10: 3, 12: 4, 14: 5, 16: 6, 20: 7, 25: 8, 32: 9, 40: 10 };
   const encM = (d) => (ENCOMBREMENT[d] || Math.round(1.2 * d)) / 1000;
 
   const DEFAULT_PARAMS = {
@@ -897,7 +897,137 @@
     },
   };
 
-  const STRUCTURES = { murT, dalot };
+  /* Tablier en dalle (PSI-DA, ponts-dalles BA) — ferraillage façon plans KLE (OA30 Taounate, BC Voie Express, OA6).
+     Coupe transversale : x depuis le bord gauche de l'encorbellement (0 → W), y depuis l'intrados de la nervure (0 → h).
+     Longitudinalement : z depuis l'about gauche du tablier (0 → L). Le dimensionnement vient de l'enveloppe ELU des moments
+     (g.env = [{ z, inf, sup }] : sections d'acier requises, m², pour toute la largeur), calculée par le Composer.
+     Aciers : LST1 filants supérieurs continus · LST2… chapeaux sur appuis · LIT1 filants inférieurs continus · LIT2… renforts
+     en travée (alternés avec LIT1) · armatures transversales sup. (U fermant les encorbellements) et inf. (U suivant les flancs) ·
+     filants d'encorbellement · épingles · U de fermeture des abouts · frettes des bossages d'appui. */
+  const dalle = {
+    id: 'dalle',
+    label: 'Tablier en dalle (PSI-DA)',
+    fields: [
+      fld('W', 'Largeur du tablier W', 10.50, 4, 30), fld('h', 'Épaisseur de la nervure h', 0.70, 0.3, 1.6),
+      fld('lc', 'Encorbellement lc', 1.60, 0, 4), fld('et', 'Épaisseur en bout d’encorbellement', 0.20, 0.15, 0.5),
+      fld('er', 'Épaisseur à l’enracinement', 0.35, 0.2, 0.9), fld('dn', 'Fruit des flancs de nervure', 0.15, 0, 0.6),
+      fld('L', 'Longueur du tablier L', 47.0, 5, 200, 0.05),
+    ],
+    derive(g) {
+      const lc = Math.max(0, g.lc || 0), dn = lc > 0 ? Math.max(0, g.dn || 0) : 0;
+      const Bb = r3(g.W - 2 * lc - 2 * dn);
+      return Object.assign({}, g, { lc, dn, Bb, Bext: g.W, Hext: g.h, xb0: r3(lc + dn), xb1: r3(g.W - lc - dn) });
+    },
+    validate(g) { const e = []; if (!(g.W > 2 * (g.lc || 0) + 1)) e.push('Encorbellements trop larges pour la largeur du tablier.'); if (!(g.er < g.h)) e.push('L’épaisseur à l’enracinement doit être inférieure à celle de la nervure.'); return e; },
+    outline(g) {
+      const { W, h, lc, et, er, dn } = this.derive(g);
+      return lc > 0 ? [[0, h], [0, h - et], [lc, h - er], [lc + dn, 0], [W - lc - dn, 0], [W - lc, h - er], [W, h - et], [W, h]] : [[0, 0], [W, 0], [W, h], [0, h]];
+    },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cTab || 0.04;
+      const { W, h, lc, et, er, dn, L, Bb } = g, env = (g.env || []).slice().sort((a, b) => a.z - b.z);
+      const sups = (g.sups || []).slice().sort((a, b) => a.z - b.z), spans = [];
+      for (let i = 0; i < sups.length - 1; i++) spans.push({ i, z0: sups[i].z, z1: sups[i + 1].z, a: sups[i].id, b: sups[i + 1].id });
+      const A = (d) => Math.PI * d * d / 4e6, nb = (w, e) => Math.floor(w / e + 1e-9) + 1, bars = [];
+      let id = 0; const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const ov = (k, d) => (dMap && dMap[String(k)]) || d;
+      const maxOf = (k, z0, z1) => env.filter((q) => q.z >= z0 - 1e-6 && q.z <= z1 + 1e-6).reduce((m, q) => Math.max(m, q[k] || 0), 0);
+      // zone où le besoin dépasse une capacité : [za, zb] ∩ [z0, z1]
+      const zone = (k, cap, z0, z1) => { const pts = env.filter((q) => q.z >= z0 - 1e-6 && q.z <= z1 + 1e-6 && (q[k] || 0) > cap); return pts.length ? [pts[0].z, pts[pts.length - 1].z] : null; };
+      // ── nappe inférieure longitudinale ──
+      const wB = r3(Bb - 2 * c), AinfMax = maxOf('inf', 0, L);
+      let dI = 32, eI = 0.15; for (const d of [16, 20, 25, 32]) { if (nb(wB, 0.15) * A(d) >= AinfMax) { dI = d; break; } }
+      if (nb(wB, 0.15) * A(dI) < AinfMax) { eI = 0.10; dI = [25, 32, 40].find((d) => nb(wB, 0.10) * A(d) >= AinfMax) || 40; }
+      dI = ov(3, dI);
+      const e1 = 2 * eI, n1 = nb(wB, e1), cap1 = n1 * A(dI), mI = encM(dI);
+      const yLI = c + mI / 2;
+      // ── nappe supérieure longitudinale ──
+      const wT = r3(W - 2 * c), dS1 = ov(1, 16), nS1 = nb(wT, 0.15), capS1 = nS1 * A(dS1), mS = encM(dS1);
+      const ySL = h - c - mS / 2;
+      // ── transversales ──
+      const AperI = AinfMax / Math.max(1, wB), AperS = maxOf('sup', 0, L) / Math.max(1, wT);
+      const dTI = ov(6, [12, 14, 16, 20].find((d) => A(d) / 0.15 >= 0.25 * AperI) || 20);
+      const dTS = ov(5, Math.max(14, [12, 14, 16, 20].find((d) => A(d) / 0.15 >= 0.25 * AperS) || 20));
+      const mTI = encM(dTI), mTS = encM(dTS);
+      const yTI = c + mI + mTI / 2, yTS = h - c - mS - mTS / 2;
+      const zA = c, zB = r3(L - c), Lb = r3(zB - zA);
+      // 1 — LST1 : filants supérieurs continus sur toute la largeur
+      mk({ grp: 'LST', role: 'LST1 — filants supérieurs continus', d: dS1, kind: 'filant', esp: 0.15, distLen: wT, mult: 1,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c, ySL], [W - c, ySL]] }], tag: -1 }, zon: [[zA, zB]], nappe: 'sup', y: ySL });
+      // 2… — chapeaux sur appuis (alternés avec LST1, sur la largeur de la nervure)
+      const wNt = r3(W - 2 * lc - 2 * c), chap = [];
+      sups.forEach((sp, j) => {
+        if (j === 0 || j === sups.length - 1) return;
+        const Asup = maxOf('sup', sp.z - 0.5 * (sp.z - sups[j - 1].z), sp.z + 0.5 * (sups[j + 1].z - sp.z));
+        if (!(Asup > capS1)) return;
+        let d2 = 16; for (const d of [16, 20, 25, 32]) { d2 = d; if (capS1 + nb(wNt - 0.15, 0.15) * A(d) >= Asup) break; }
+        const zn = zone('sup', capS1, sups[j - 1].z, sups[j + 1].z) || [sp.z - 1, sp.z + 1], la = 0.9 * (h - c) + 40 * d2 / 1000;
+        const za = Math.max(zA, zn[0] - la), zb = Math.min(zB, zn[1] + la);
+        chap.push({ sp, d: d2, za: r3(za), zb: r3(zb) });
+      });
+      chap.forEach((q) => {
+        const same = bars.find((b) => b.chap && b.d === q.d && Math.abs(b.segs[0].l - r3(q.zb - q.za)) < 0.01);
+        if (same) { same.mult++; same.zon.push([q.za, q.zb]); same.role += ', ' + q.sp.id; return; }
+        mk({ grp: 'LST', chap: true, role: 'Chapeaux sur appui ' + q.sp.id, d: ov(id + 1, q.d), kind: 'filant', esp: 0.15, distLen: r3(wNt - 0.15), mult: 1,
+          segs: [{ l: r3(q.zb - q.za), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[lc + c + 0.075, ySL], [W - lc - c - 0.075, ySL]] }], tag: -1 }, zon: [[q.za, q.zb]], nappe: 'sup', y: ySL });
+      });
+      // LIT1 : filants inférieurs continus (un sur deux)
+      const xI0 = lc + dn + c, xI1 = W - lc - dn - c;
+      mk({ grp: 'LIT', role: 'LIT1 — filants inférieurs continus', d: dI, kind: 'filant', esp: e1, distLen: wB, mult: 1,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xI0, yLI], [xI1, yLI]] }], tag: 1 }, zon: [[zA, zB]], nappe: 'inf', y: yLI });
+      // LIT2… : renforts en travée (alternés)
+      spans.forEach((sp) => {
+        const zn = zone('inf', cap1, sp.z0, sp.z1); if (!zn) return;
+        const la = 0.9 * (h - c) + 40 * dI / 1000, za = r3(Math.max(zA, zn[0] - la)), zb = r3(Math.min(zB, zn[1] + la));
+        const same = bars.find((b) => b.ren && Math.abs(b.segs[0].l - r3(zb - za)) < 0.01);
+        if (same) { same.mult++; same.zon.push([za, zb]); same.role += ', ' + sp.a + '-' + sp.b; return; }
+        mk({ grp: 'LIT', ren: true, role: 'Renforts inférieurs travée ' + sp.a + '-' + sp.b, d: dI, kind: 'filant', esp: e1, distLen: r3(wB - e1), mult: 1,
+          segs: [{ l: r3(zb - za), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xI0 + e1 / 2, yLI], [xI1 - e1 / 2, yLI]] }], tag: 1 }, zon: [[za, zb]], nappe: 'inf', y: yLI });
+      });
+      // armatures transversales supérieures : U, retours dans les bouts d'encorbellement
+      const yTipS = h - et + c + mTS / 2, xS = c + mTS / 2;
+      const pTS = lc > 0 ? [[xS, yTipS], [xS, yTS], [W - xS, yTS], [W - xS, yTipS]] : [[xS, yTS], [W - xS, yTS]];
+      mk({ grp: 'ARM. TRANS. SUP', role: 'Armatures transversales supérieures (U fermant les encorbellements)', d: dTS, kind: 'reparti', esp: 0.15, distLen: Lb, mult: 1,
+        segs: segsOf(pTS), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: pTS }], tag: { seg: lc > 0 ? 1 : 0, t: 0.3 } }, nappe: 'sup', trans: true });
+      // armatures transversales inférieures : U suivant les flancs de la nervure
+      const off = c + mTI / 2, fl = (x0, y0, x1, y1, sg) => { const v = [x1 - x0, y1 - y0], l = Math.hypot(v[0], v[1]), n = [-v[1] / l * sg, v[0] / l * sg]; return [[x0 + n[0] * off, y0 + n[1] * off], [x1 + n[0] * off, y1 + n[1] * off]]; };
+      let pTI;
+      if (lc > 0) {
+        const fL = fl(lc, h - er, lc + dn, 0, 1), fR = fl(W - lc - dn, 0, W - lc, h - er, 1);
+        const yb = yTI, xl = fL[0][0] + (fL[1][0] - fL[0][0]) * ((yb - fL[0][1]) / (fL[1][1] - fL[0][1] || 1)), xr = fR[0][0] + (fR[1][0] - fR[0][0]) * ((yb - fR[0][1]) / (fR[1][1] - fR[0][1] || 1));
+        const yUp = h - er - c;
+        const xlU = fL[0][0] + (fL[1][0] - fL[0][0]) * ((yUp - fL[0][1]) / (fL[1][1] - fL[0][1] || 1)), xrU = fR[0][0] + (fR[1][0] - fR[0][0]) * ((yUp - fR[0][1]) / (fR[1][1] - fR[0][1] || 1));
+        pTI = [[xlU, yUp], [xl, yb], [xr, yb], [xrU, yUp]];
+      } else pTI = [[c, yTI], [W - c, yTI]];
+      mk({ grp: 'ARM. TRANS. INF', role: 'Armatures transversales inférieures (U suivant les flancs)', d: dTI, kind: 'reparti', esp: 0.15, distLen: Lb, mult: 1,
+        segs: segsOf(pTI), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: pTI }], tag: { seg: 1, t: 0.7 } }, nappe: 'inf', trans: true });
+      // filants inférieurs des encorbellements
+      if (lc > 0.3) {
+        const dF = 10, mF = encM(dF), yAt = (x) => h - et - (er - et) * x / lc + c + mF / 2;
+        const xa = c + 0.10, xb = lc - 0.10, n = nb(xb - xa, 0.20);
+        mk({ grp: 'FILANTS ENCORB.', role: 'Filants inférieurs des encorbellements', d: ov(id + 1, dF), kind: 'filant', esp: 0.20, distLen: r3(xb - xa), mult: 2,
+          segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xa, yAt(xa)], [xb, yAt(xb)]] }, { mode: 'poly', pts: [[W - xa, yAt(xa)], [W - xb, yAt(xb)]] }], tag: 1 }, zon: [[zA, zB]], nappe: 'enc', n });
+      }
+      // épingles (maintien des nappes) dans la nervure
+      const ya = c, yb2 = h - c, xsE = [0.25, 0.5, 0.75].map((t) => lc + dn + Bb * t);
+      mk({ grp: 'CADRES ET ETRIERS', role: 'Épingles de la nervure', d: 10, kind: 'densite', esp: 4, area: r3((W - 2 * lc) * L), mult: 1, maintien: 'epingle',
+        segs: [{ l: r3(yb2 - ya), a: 90 }], hooks: [135, 135], sides: [1, -1], place: { items: xsE.map((x) => ({ pts: [[x, ya], [x, yb2]], hs: [1, -1] })), tag: { seg: 0, t: 0.5 } } });
+      // U de fermeture des abouts (vus en coupe longitudinale)
+      const dU = 12, lb = r3(Math.min(p.recouv * dU / 1000, L / 4));
+      mk({ grp: 'ARMATURES DE FERMETURE', role: 'U de fermeture des abouts', d: dU, kind: 'reparti', esp: 0.15, distLen: r3(W - 2 * c), mult: 2,
+        segs: [{ l: lb, a: 180 }, { l: r3(h - 2 * c), a: -90 }, { l: lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, about: lb });
+      // bossages d'appui : frettes en deux nappes croisées
+      const nApp = Math.max(0, g.nApp || 0);
+      if (nApp > 0) {
+        const bB = g.bBoss || 0.80;
+        mk({ grp: 'BOSSAGES', role: 'Frettes des bossages d’appui (2 nappes croisées)', d: 10, kind: 'unite', count: 4 * nb(bB - 2 * 0.03, 0.10), mult: nApp,
+          segs: [{ l: r3(bB - 0.06), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      }
+      return bars;
+    },
+  };
+
+  const STRUCTURES = { murT, dalot, dalle };
 
   function defaults(struct) {
     const g = {};

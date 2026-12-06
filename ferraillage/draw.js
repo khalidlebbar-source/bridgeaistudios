@@ -17,7 +17,7 @@
   /* Code couleur ADFER de KLE : la couleur dépend du diamètre (barres et points d'un repère). ACI dans le DXF ;
      à l'écran, RVB des ACI rendus lisibles sur fond clair (jaune, vert, cyan, magenta foncés ; ACI 7 en noir). */
   const RED = '#e0302a', ZIG = '#a3a01c';
-  const ACI_WEB = { 1: '#ff0000', 2: '#c9a800', 3: '#1fb41f', 4: '#00a8c8', 5: '#0000ff', 6: '#d000d0', 7: '#1a1a1a', 8: '#808080', 9: '#9a9a9a', 10: '#e03030' };
+  const ACI_WEB = { 1: '#ff0000', 2: '#c9a800', 3: '#1fb41f', 4: '#00a8c8', 5: '#0000ff', 6: '#d000d0', 7: '#1a1a1a', 8: '#808080', 9: '#9a9a9a', 10: '#e03030', 30: '#e07800' };   // HA8 : orange (ACI 30) — jamais de jaune sur les plans KLE
   const aciOf = (d) => F.COULEUR_ACI[d] || 7;
   function barColor(bar) { return ACI_WEB[aciOf(bar.d)]; }
   const vsub = (a, b) => [a[0] - b[0], a[1] - b[1]], vadd = (a, b) => [a[0] + b[0], a[1] + b[1]], vmul = (a, k) => [a[0] * k, a[1] * k];
@@ -161,6 +161,7 @@
   /* ───────── Contours ───────── */
   function outline(struct, g) {
     if (struct === 'murT') return { outer: F.STRUCTURES.murT.outline(g).outer, holes: [] };
+    if (struct === 'dalle') return { outer: F.STRUCTURES.dalle.outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1141,13 +1142,13 @@
     // lignes
     const rowH = (r) => ((r.shape && r.shape.segs && r.shape.segs.length >= 3) ? 3.6 : 2.3) * n;
     const y0 = y; let g0 = y, gname = rows.length && o.grp ? o.grp(rows[0]) : '', out = '';
-    const flush = (yy) => { if (!gname) return; out += Ln(xs[0], g0, xs[1], g0, 0.35) + T(0, 0, String(gname).toUpperCase(), n * 0.8, 'middle', false, ` transform="translate(${(xs[0] + 1.25 * n).toFixed(2)} ${((g0 + yy) / 2).toFixed(2)}) rotate(-90)"`) + Ln(xs[0], yy, xs[1], yy, 0.35); };
+    const flush = (yy) => { if (!gname) return; const gl = String(gname).toUpperCase(), fsG = Math.min(n * 0.8, Math.max(n * 0.42, (yy - g0 - 0.6 * n) / (gl.length * 0.62 / 0.716))); out += Ln(xs[0], g0, xs[1], g0, 0.35) + T(0, 0, gl, fsG, 'middle', false, ` transform="translate(${(xs[0] + 1.25 * n).toFixed(2)} ${((g0 + yy) / 2).toFixed(2)}) rotate(-90)"`) + Ln(xs[0], yy, xs[1], yy, 0.35); };
     rows.forEach((r, k) => {
       const gn = o.grp ? o.grp(r) : '';
       if (gn !== gname) { flush(y); g0 = y; gname = gn; }
       const h = rowH(r), yc = y + h / 2 + n * 0.36, dens = r.kind === 'densite';
       const bends = (r.shape.segs || []).length > 1 || (r.shape.hooks || []).some((q) => q);
-      const cells = [null, r.id, r.type || 'HA', r.d, r.n, (r.mult || 1) * (r.nbElem || 1), r.total, dens ? '' : f3(r.esp), f3(r.L) + (dens ? '*' : ''), null, bends ? (r.D * 100).toFixed(1) : '', f3(r.Ltot), ''];
+      const cells = [null, r.id, r.type || 'HA', r.d, r.n, (r.mult || 1) * (r.nbElem || 1), r.total, dens || !(r.esp > 0) || r.kind === 'unite' ? '' : f3(r.esp), f3(r.L) + (dens ? '*' : ''), null, bends ? (r.D * 100).toFixed(1) : '', f3(r.Ltot), ''];
       cells.forEach((c, i) => { if (c == null || c === '') return; const fs = i === 10 ? n * 0.6 : n * 0.9; s += T(xs[i] + W_[i][1] * n / 2, y + h / 2 + fs * 0.36, c, fs); });
       // croquis de façonnage (noir, cotes en mètres)
       const cw = W_[9][1] * n - 1.2 * n, ch = h - 0.5 * n, vw = 150, vh = 150 * ch / cw;
@@ -1184,6 +1185,85 @@
       + T(W - n, y + fh2 / 2 + n * 0.3, 'Masse totale : ' + rec.total.toFixed(1) + ' kg' + (o.blocs > 1 ? ' (' + o.blocs + ' plots)' : ''), n * 0.8, 'end');
     y += fh2;
     return { svg: `<g font-family="'Arial Narrow', Arial, sans-serif">${s}</g>`, w: W, h: y };
+  }
+
+  /* ───────── Tablier en dalle : coupe longitudinale ferraillée et vues en plan des nappes (plans KLE OA30 / BC Voie Express) ─────────
+     z le long du tablier (0 → L), y vertical (coupe) ou transversal (plan). Repères : bulle + « n HAØ ». */
+  function dalleTag(sc, at, to, bar, lab, u) {
+    const col = barColor(bar), R = 9 * u;
+    sc.line(at, to, { color: col, w: 0.7, layer: 'KLE-Repere' });
+    sc.circle(to, R, { color: '#c00000', w: 0.9, layer: 'KLE-Repere' });
+    sc.text(to, bar.id, { h: 10, color: '#c00000', layer: 'KLE-Repere' });
+    if (lab) sc.text([to[0] + R + 2 * u, to[1] + 1.5 * u], lab, { h: 9.5, anchor: 'start', color: INK, layer: 'KLE-Repere' });
+  }
+  const nbLab = (bar) => { const n = F.barCount(bar) * (bar.mult || 1); return (bar.kind === 'densite' ? '' : n) + 'HA' + bar.d + (bar.kind === 'reparti' || bar.kind === 'filant' ? ' e=' + F.fmtCote(bar.esp) : ''); };
+  function piecesOf(bar, params) {
+    const p = Object.assign({}, F.DEFAULT_PARAMS, params), sh = { segs: bar.segs, hooks: [0, 0], sides: [1, -1] };
+    const pcs = F.splitShape(sh, bar.d, p), l0 = p.recouv * bar.d / 1000;
+    if (pcs.length < 2) return [[0, bar.segs[0].l]];
+    let z = 0; return pcs.map((pc, k) => { const a = z, b = z + pc.dev.L; z = b - l0; return [a, Math.min(b, bar.segs[0].l)]; void k; });
+  }
+  function dalleLongiScene(g, bars, params, u) {
+    const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
+    sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    if (g.lc > 0) sc.line([0, h - g.er], [L, h - g.er], { color: DIM, w: 0.7, dash: '6 4', layer: 'KLE-Contour' });
+    sups.forEach((sp) => {
+      sc.line([sp.z, -1.0], [sp.z, h + 0.6], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' });
+      sc.poly([[sp.z - 0.30, 0], [sp.z + 0.30, 0], [sp.z + 0.30, -0.10], [sp.z - 0.30, -0.10]], { closed: true, fill: '#c8c8c8', w: 0.7 });
+      sc.circle([sp.z, -1.0 - 10 * u], 10 * u, { color: '#e8590c', w: 1 }); sc.text([sp.z, -1.0 - 10 * u], sp.id, { h: 9.5, color: '#e8590c' });
+    });
+    let k = 0;
+    bars.forEach((bar) => {
+      if (!bar.zon || !(bar.nappe === 'sup' || bar.nappe === 'inf')) return;
+      const col = barColor(bar), w = bar.d >= 25 ? 2.2 : 1.6, dy = (bar.chap || bar.ren) ? (bar.nappe === 'sup' ? -1 : 1) * 2.2 * F.encM(bar.d) : 0;
+      bar.zon.forEach(([za, zb], j) => {
+        const sub = [[za, za + bar.segs[0].l]], pcs = piecesOf(bar, params);
+        pcs.forEach(([a, b], q) => { const y = bar.y + dy + (pcs.length > 1 ? (q % 2 ? 1 : -1) * 0.6 * F.encM(bar.d) : 0); sc.line([za + a, y], [za + Math.min(b, zb - za), y], { color: col, w, cap: 'butt', layer: 'ACIERS', barId: bar.id, minPx: 1.4 }); });
+        void sub;
+        if (j === 0) {
+          const zt = za + (zb - za) * (0.18 + 0.12 * (k % 4)), y = bar.y + dy, to = [zt + 0.8, bar.nappe === 'sup' ? h + 0.55 + 0.32 * (k % 3) : -0.55 - 0.32 * (k % 3)];
+          dalleTag(sc, [zt, y], to, bar, nbLab(bar), u); k++;
+        }
+        if (bar.chap || bar.ren) [za, zb].forEach((zz) => sc.text([zz, bar.nappe === 'sup' ? h + 0.12 : -0.12], 'X=' + F.fmtCote(zz), { h: 8, rot: 90, anchor: bar.nappe === 'sup' ? 'start' : 'end', color: '#c00000' }));
+      });
+    });
+    const U = bars.find((b) => b.about);
+    if (U) {
+      const c = 0.04, m = F.encM(U.d), lb = U.about, col = barColor(U);
+      [[c + m / 2, 1], [L - c - m / 2, -1]].forEach(([z, sg], j) => {
+        sc.poly([[z + sg * lb, h - c - m / 2 - 0.05], [z, h - c - m / 2 - 0.05], [z, c + m / 2 + 0.05], [z + sg * lb, c + m / 2 + 0.05]], { color: col, w: 1.6, layer: 'ACIERS', barId: U.id });
+        if (!j) dalleTag(sc, [z, h / 2], [z - 1.2, h / 2], U, nbLab(U), u);
+      });
+    }
+    return sc;
+  }
+  function dallePlanScene(g, bars, nappe, params, u) {
+    const sc = new Scene(u), L = g.L, W = g.W, ym = W / 2, sups = g.sups || [];
+    sc.poly([[0, 0], [L, 0], [L, W], [0, W]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    const edges = nappe === 'inf' ? [g.lc, g.lc + g.dn, W - g.lc - g.dn, W - g.lc] : [g.lc, W - g.lc];
+    if (g.lc > 0) edges.forEach((y) => sc.line([0, y], [L, y], { color: DIM, w: 0.6, dash: '6 4', layer: 'KLE-Contour' }));
+    sc.line([-0.8, ym], [L + 0.8, ym], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' });
+    sups.forEach((sp) => {
+      sc.line([sp.z, -0.8], [sp.z, W + 0.8], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' });
+      sc.circle([sp.z, W + 0.8 + 10 * u], 10 * u, { color: '#e8590c', w: 1 }); sc.text([sp.z, W + 0.8 + 10 * u], sp.id, { h: 9.5, color: '#e8590c' });
+    });
+    // moitié haute : aciers longitudinaux de la nappe ; moitié basse : aciers transversaux
+    let k = 0;
+    bars.forEach((bar) => {
+      if (!(bar.nappe === nappe || (nappe === 'inf' && bar.nappe === 'enc')) || bar.trans || !bar.zon) return;
+      const col = barColor(bar), ys = dotPositions(bar).flat().map((q) => q[0]).filter((y) => y >= ym - 1e-6);
+      bar.zon.forEach(([za, zb], j) => {
+        ys.forEach((y) => sc.line([za, y], [zb, y], { color: col, w: bar.d >= 25 ? 1.3 : 1.0, cap: 'butt', layer: 'ACIERS', barId: bar.id, minPx: 0.8 }));
+        if (j === 0 && ys.length) { const z = za + (zb - za) * (0.25 + 0.15 * (k % 4)), y = ys[Math.floor(ys.length / 2)]; dalleTag(sc, [z, y], [z + 1.0, W + 0.35 + 0.35 * (k % 2)], bar, nbLab(bar), u); k++; }
+      });
+    });
+    bars.forEach((bar) => {
+      if (bar.nappe !== nappe || !bar.trans) return;
+      const col = barColor(bar), c = 0.04, n = F.barCount(bar);
+      for (let i = 0; i < n; i++) { const z = c + bar.esp * i; if (z > L - c) break; sc.line([z, c], [z, ym], { color: col, w: 0.6, cap: 'butt', layer: 'ACIERS', barId: bar.id, minPx: 0.6 }); }
+      const z = L * 0.38; dalleTag(sc, [z, ym * 0.45], [z + 1.0, -0.45], bar, nbLab(bar), u);
+    });
+    return sc;
   }
 
   /* ───────── Coupe longitudinale A-A de la semelle (mur) ─────────
@@ -1273,5 +1353,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, barPath, dotPositions, outline };
 });

@@ -395,14 +395,35 @@
     return s + '</g>';
   }
 
+  /* Moteur de ferraillage (FERR) : navigateur (window.FERR) ou Node (modules du dossier ferraillage). */
+  const FERRmod = () => {
+    if (typeof self !== 'undefined' && self.FERR && self.FERR.nomenKLE) return self.FERR;
+    try { return Object.assign({}, require('../ferraillage/calc.js'), require('../ferraillage/draw.js')); } catch (e) { return null; }
+  };
+  /* Tablier en dalle : géométrie de la coupe, appuis et enveloppe ELU des moments → ferraillage proposé (repères, nomenclature). */
+  function ferrDalle(M) {
+    const F = FERRmod(); if (!F || !F.STRUCTURES || !F.STRUCTURES.dalle || M.T.famille !== 'dalle' || !M.sec.info || M.sec.info.Bn == null) return null;
+    const i = M.sec.info, PO = M.S.tablier.p || {}, dbt = PO.dbt > 0 ? PO.dbt : 0.50, sups = M.supports.slice().sort((a, b) => a.x - b.x), x0 = sups[0].x - dbt, x1 = sups[sups.length - 1].x + dbt;
+    let an = M.an; if (!an && C.analyse) { try { an = C.analyse(M); } catch (e) { an = null; } }
+    const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
+    const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
+    const g = { W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
+    const R = F.compute('dalle', g, { cTab: 0.04 }, (M.S.ferrTab && M.S.ferrTab.over) || {}); R.struct = 'dalle';
+    return { F, R };
+  }
   function coffrageList(M) {
     const L = [['cof:tablier', C.cofTablier && C.cofTablier(M, 'centr') ? 'Coffrage tablier — travées de rive' : 'Coffrage tablier']];
     if (C.cofTablier && C.cofTablier(M, 'centr')) L.push(['cof:tablier2', 'Coffrage tablier — travées centrales']);
     if (M.supports.some((x) => x.kind === 'pile')) L.push(['cof:piles', 'Coffrage piles']);
     M.supports.filter((x) => x.kind === 'culee').forEach((c) => L.push(['cof:' + c.id, 'Coffrage culée ' + c.id]));
+    if (M.T.famille === 'dalle' && FERRmod()) L.push(['cof:ferdalle', 'Ferraillage tablier']);
     return L;
   }
-  function coffrageSVG(M, which, opt) { opt = opt || {}; return withFmt(opt, () => coffrageSVG_(M, which, opt)); }
+  function coffrageSVG(M, which, opt) {
+    opt = opt || {};
+    if (which === 'ferdalle') { const q = ferrDalle(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    return withFmt(opt, () => coffrageSVG_(M, which, opt));
+  }
   function coffrageSVG_(M, which, opt) {
     opt = opt || {};
     const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297];
@@ -554,8 +575,9 @@
      F : moteur de ferraillage (window.FERR / ferraillage/*.js), R : résultat F.compute('dalot', …). */
   function ferrSheetSVG(M, F, R, opt) { opt = opt || {}; return withFmt(opt, () => ferrSheetSVG_(M, F, R, opt)); }
   function ferrSheetSVG_(M, F, R, opt) {
-    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params;
-    const nota = ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
+    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, DAL = R.struct === 'dalle';
+    const nota = DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
+      'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
       'Recouvrements : ' + p.recouv + ' Ø.'].concat(g.biais && g.biais < 99.99 ? ['Ouvrage biais (' + fr(g.biais, 1) + ' gr) : aciers transversaux parallèles aux têtes, espacements mesurés le long de l’axe ; largeurs de la coupe B-B mesurées suivant les têtes.'] : [], [ 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.']).join('\n');
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
@@ -563,12 +585,12 @@
     const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
     const n_ = TXC.n;
-    const grpOf = (r) => { const k = parseInt(r.barId, 10); return k < 10 || k >= 30 ? (g.sems ? 'Semelles' : 'Radier') : k < 20 ? 'Piédroits' : 'Traverse'; };
+    const grpOf = (r) => { if (DAL) { const b = R.bars.find((q) => q.id === r.barId); return b ? b.grp : ''; } const k = parseInt(r.barId, 10); return k < 10 || k >= 30 ? (g.sems ? 'Semelles' : 'Radier') : k < 20 ? 'Piédroits' : 'Traverse'; };
     const tab = (x0, y0) => { const K_ = F.nomenKLE(R.rows, R.recap, { n: n_, t: TXC.t, grp: grpOf, blocs: p.blocs }); return { svg: `<g data-tag="nomenclature" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)})">${K_.svg}</g>`, h: K_.h, w: K_.w }; };
     const tb0 = tab(0, 0), xt = X1 - tb0.w;
     s += tab(xt, Y0).svg;
@@ -595,6 +617,16 @@
     };
     const SC = [10, 20, 25, 50, 75, 100, 125, 150, 200];
     const wv = Math.max(80, xt - X0 - 3 * GAP);
+    if (DAL) {   // tablier en dalle : coupes A-A (travée) et B-B (appui), coupe longitudinale, vues en plan des nappes inf. et sup.
+      const bT = R.bars.filter((b) => !b.chap && !b.about), bA = R.bars.filter((b) => !b.ren && !b.about), wh2 = (wv - 2 * GAP) / 2, SCL = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
+      putV(view((u) => F.ferraillageScene('dalle', g, bT, p, u), 'COUPE EN TRAVÉE A-A — FERRAILLAGE'), [X0, Y0, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dA', 'ferrT');
+      putV(view((u) => F.ferraillageScene('dalle', g, bA, p, u), 'COUPE SUR APPUIS B-B — FERRAILLAGE'), [X0, Y0 + 0.125 * AH, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dB', 'ferrT');
+      putV(view((u) => F.dalleLongiScene(g, R.bars, p, u), 'COUPE LONGITUDINALE — FERRAILLAGE'), [X0, Y0 + 0.25 * AH + GAP, wv, 0.21 * AH], SCL, 'dL', 'ferrL');
+      putV(view((u) => F.dallePlanScene(g, R.bars, 'inf', p, u), 'VUE EN PLAN — NAPPE INFÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.46 * AH + 2 * GAP, wv, 0.27 * AH - GAP], SCL, 'dI', 'ferrP');
+      putV(view((u) => F.dallePlanScene(g, R.bars, 'sup', p, u), 'VUE EN PLAN — NAPPE SUPÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.73 * AH + 2 * GAP, wv, 0.27 * AH - 2 * GAP], SCL, 'dS', 'ferrP');
+      if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
+      return s + '</svg>';
+    }
     putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), (g.biais && g.biais < 99.99 ? 'COUPE B-B SUIVANT LES TÊTES (BIAIS ' + fr(g.biais, 1) + ' gr) — FERRAILLAGE' : 'COUPE TRANSVERSALE B-B — FERRAILLAGE')), [X0, Y0, wv, 0.5 * AH], SC, 'fT', 'ferrT');
     const wh = (wv - 2 * GAP) / 2;
     putV(view((u) => F.longiScene('dalot', g, R.bars, p, u), (g.sems ? 'COUPE LONGITUDINALE A-A (TRAVERSE) — FERRAILLAGE' : 'COUPE LONGITUDINALE A-A — FERRAILLAGE')), [X0, Y0 + 0.5 * AH + GAP, wh, 0.5 * AH - GAP], SC, 'fL', 'ferrL');
@@ -604,5 +636,5 @@
   }
   const R_ = (x, y, w, h, st) => R(x, y, w, h, st);
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, ferrDalle, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
 });
