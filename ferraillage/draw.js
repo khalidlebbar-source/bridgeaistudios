@@ -1450,6 +1450,50 @@
     sc.text([L / 2, H + 0.42], 'Garde-corps ' + (o.type || 'S8') + ' — barreaudage vertical e = 0,11 m, platines scellées (4 tiges M16)', { h: 8.5 });
     return sc;
   }
+  /* ───────── Dalots : plan de détails (joint entre éléments, barbacane, protection aval) et plan coté ───────── */
+  function detJointScene(o, u) {
+    const sc = new Scene(u), e = o.e || 0.25, j = 0.02;
+    sc.poly([[-0.8, 0], [0, 0], [0, e], [-0.8, e]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.poly([[j, 0], [0.8 + j, 0], [0.8 + j, e], [j, e]], { closed: true, fill: CONCRETE, w: 1.2 });
+    sc.poly([[0, 0.03], [j, 0.03], [j, e - 0.03], [0, e - 0.03]], { closed: true, fill: '#f2f2f2', w: 0.5 });
+    const ym = e / 2; sc.poly([[-0.12, ym], [-0.06, ym + 0.015], [0, ym], [j, ym], [j + 0.06, ym + 0.015], [j + 0.12, ym]], { color: '#1f5fd1', w: 2.2 });
+    sc.poly([[0, e - 0.03], [j, e - 0.03], [j, e], [0, e]], { closed: true, fill: '#333', w: 0.4 });
+    sc.text([-0.45, e + 0.10], 'Joint de dilatation entre éléments (2 cm)', { h: 9, anchor: 'start' });
+    sc.line([j / 2, ym], [0.35, -0.12], { color: DIM, w: 0.6 }); sc.text([0.37, -0.14], 'Waterstop PVC (largeur 240 mm)', { h: 8, anchor: 'start' });
+    sc.line([j / 2, e - 0.015], [0.35, e + 0.06], { color: DIM, w: 0.6 }); sc.text([0.37, e + 0.06], 'Mastic élastomère sur fond de joint', { h: 8, anchor: 'start' });
+    sc.line([j / 2, 0.08], [-0.35, -0.12], { color: DIM, w: 0.6 }); sc.text([-0.37, -0.14], 'Polystyrène expansé 2 cm', { h: 8, anchor: 'end' });
+    return sc;
+  }
+  function detBarbacaneScene(o, u) {
+    const sc = new Scene(u), e = o.e || 0.25, H = 1.2;
+    sc.poly([[0, 0], [e, 0], [e, H], [0, H]], { closed: true, fill: CONCRETE, w: 1.2 });
+    sc.poly([[e, 0], [e + 0.8, 0], [e + 0.8, H], [e, H]], { closed: true, fill: '#e3ddd3', w: 0.6, color: '#7a7268' }); sc.text([e + 0.45, H - 0.15], 'REMBLAI', { h: 8, color: '#555' });
+    sc.poly([[e, 0.25], [e + 0.35, 0.25], [e + 0.35, 0.75], [e, 0.75]], { closed: true, fill: '#d9d4c4', w: 0.6, dash: '3 2' }); sc.text([e + 0.38, 0.5], 'Filtre (gravier 15/25) + géotextile', { h: 8, anchor: 'start' });
+    sc.poly([[-0.05, 0.48], [e, 0.50], [e, 0.60], [-0.05, 0.58]], { closed: true, fill: '#9fb6d6', w: 0.6 }); sc.text([-0.08, 0.53], 'Barbacane PVC Ø 100, pente 2 %, maille 2 × 2 m', { h: 8, anchor: 'end' });
+    return sc;
+  }
+  function detProtectionScene(o, u) {
+    const sc = new Scene(u), er = o.er || 0.25, hp = o.hp || 0.8, Lp = o.Lp || 3;
+    sc.poly([[-1.5, 0], [0, 0], [0, -hp], [0.30, -hp], [0.30, er], [-1.5, er]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([-0.75, er / 2], 'RADIER DE TÊTE', { h: 8, color: '#555' });
+    sc.text([0.15, -hp / 2], 'PARAFOUILLE', { h: 7, rot: 90, color: '#555' });
+    const P = []; for (let x = 0.30; x <= 0.30 + Lp + 1e-6; x += 0.25) P.push([x, er - 0.02 * (x - 0.30)]);
+    sc.poly([[0.30, er], [0.30 + Lp, er - 0.02 * Lp], [0.30 + Lp, er - 0.02 * Lp - 0.5], [0.30, er - 0.5]], { closed: true, fill: '#c9c2b0', w: 0.8 });
+    for (let x = 0.42; x < 0.30 + Lp; x += 0.28) sc.circle([x, er - 0.25 - 0.02 * (x - 0.30)], 0.11, { color: '#6b6250', w: 0.6 });
+    sc.line([0.30, er - 0.52], [0.30 + Lp, er - 0.52 - 0.02 * Lp], { color: '#1a7f37', w: 1.2, dash: '6 3' });
+    sc.text([0.30 + Lp / 2, er + 0.22], 'Enrochements 50/150 kg, ép. 0,50 m, sur géotextile anti-contaminant', { h: 8.5 });
+    dim(sc, [0.30, er + 0.05], [0.30 + Lp, er + 0.05], 'h', er + 0.12, Lp.toFixed(2), {});
+    return sc;
+  }
+  /* plan coté : vue en plan du cadre et des têtes, points d'implantation repérés (coordonnées locales) */
+  function planCoteScene(g, u) {
+    const sc = new Scene(u), { W, L } = g, pts = g.pts || [];
+    sc.poly([[0, 0], [L, 0], [L, W], [0, W]], { closed: true, fill: CONCRETE, w: 1.4 });
+    (g.tetes || []).forEach((P) => sc.poly(P, { closed: true, fill: '#e9e4d6', w: 1.0 }));
+    sc.line([-g.La - 1, W / 2], [L + g.La + 1, W / 2], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' });
+    sc.text([L + g.La + 1.2, W / 2], 'Sens de l’écoulement →', { h: 9, anchor: 'start', color: '#1f5fd1' });
+    pts.forEach((q) => { sc.circle([q.x, q.y], 0.12, { color: '#e8590c', w: 1 }); sc.text([q.x + 0.2, q.y + 0.2], q.id, { h: 10, anchor: 'start', color: '#c00000' }); });
+    dim(sc, [0, W], [L, W], 'h', W + 0.8, L.toFixed(2), {}); dim(sc, [L, 0], [L, W], 'v', L + 0.8, W.toFixed(2), {});
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1600,5 +1644,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, appScene, jointScene, gcScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, barPath, dotPositions, outline };
 });

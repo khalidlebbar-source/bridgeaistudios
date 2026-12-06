@@ -254,5 +254,11 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
   const a = C.coffrageSVG(Mx, 'app', {}), k = C.coffrageSVG(Mx, 'corniche', {});
   ok(!bad(a) && /Tableau des appareils/.test(a) && !bad(k) && /Nomenclature générale des aciers/.test(k), 'appareils d’appui & joints, corniche & garde-corps : planches valides');
 }
+{ // cadres / dalots : têtes (U et murs en aile), plan de détails, plan coté
+  let okC = true; const KC = require('../composer/cadre.js');
+  ['dalot', 'cadre', null].forEach((k) => { const Mc = KC.cadreCompute(KC.cadreDefaults(k)); const q = C.ferrTete(Mc); if (!q) { okC = false; return; } const v = C.ferrSheetSVG(Mc, q.F, q.R, {}); if (bad(v) || !/Nomenclature générale des aciers/.test(v)) okC = false;
+    ['det', 'cote'].forEach((d) => { const r = C.cadreDetails(Mc, d), w = C.ferrSheetSVG(Mc, r.F, r.R, {}); if (bad(w)) okC = false; }); });
+  ok(okC, 'cadres et dalots : ferraillage des têtes (U, murs en aile), plan de détails, plan coté');
+}
 console.log(fails ? fails + ' échec(s)' : 'Tous les contrôles passent.');
 process.exit(fails ? 1 : 0);
