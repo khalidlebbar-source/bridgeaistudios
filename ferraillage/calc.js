@@ -1293,7 +1293,188 @@
     },
   };
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr };
+  /* ───────── Appuis : pieux, fûts, chevêtres / sommiers, semelles, garde-grève (plans KLE « PILES / CULÉES / PIEUX — FERRAILLAGE ») ─────────
+     Chaque barre porte, en plus de son placement en coupe (place), son tracé en élévation (el : polylignes ; rep : barres répétées). */
+  const circPts = (cx, cy, r, n, a0) => { const P = []; for (let i = 0; i < n; i++) { const a = (a0 || 0) + 2 * Math.PI * i / n; P.push([r3(cx + r * Math.cos(a)), r3(cy + r * Math.sin(a))]); } return P; };
+  const circPoly = (cx, cy, r, k) => circPts(cx, cy, r, k || 48);
+  const pickBars = (As, d0, nMin, per, eMin, eMax) => {   // Ø et nombre de barres réparties sur un périmètre / une largeur per
+    for (const d of d0) { const A1 = Math.PI * d * d / 4e6, n = Math.max(nMin, Math.ceil(As / A1)), e = per / n; if (e >= eMin) return { d, n: e > eMax ? Math.max(n, Math.ceil(per / eMax)) : n }; }
+    const d = d0[d0.length - 1]; return { d, n: Math.max(nMin, Math.ceil(As / (Math.PI * d * d / 4e6))) };
+  };
+  /* Pieu foré : cage d'armatures (filants, cerces), zone de tête renforcée sur 2D, tubes d'auscultation sonique. */
+  const pieu = {
+    id: 'pieu', label: 'Pieu foré',
+    fields: [fld('D', 'Diamètre', 1.00, 0.5, 2.5), fld('Lp', 'Longueur', 15, 3, 60), fld('Ned', 'Effort ELU par pieu (kN)', 3000, 0, 50000, 10)],
+    derive(g) { return Object.assign({}, g, { Bext: g.D, Hext: g.D }); },
+    validate() { return []; },
+    outline(g) { return circPoly(g.D / 2, g.D / 2, g.D / 2); },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cPieu || 0.07, { D, Lp } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const Ac = Math.PI * D * D / 4, rc = D / 2 - c, dC = D >= 1.2 ? 12 : 10, mC = encM(dC);
+      const L0 = pickBars(Math.max(0.005 * Ac, (g.Ned || 0) / 435e3 * 0.1), [16, 20, 25, 32], 6, 2 * Math.PI * (rc - mC), 0.10, 0.20);
+      const dL = ov(dMap, '1', L0.d), mL = encM(dL), rL = rc - mC - mL / 2, nL = L0.n, la = r3(40 * dL / 1000);
+      const P = circPts(D / 2, D / 2, rL, nL, Math.PI / 2);
+      mk({ grp: 'ARMATURES LONGITUDINALES', role: 'Filants de la cage (attentes en tête ' + fmtCote(la) + ')', d: dL, kind: 'unite', count: nL, mult: 1,
+        segs: [{ l: r3(Lp - c + la), a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: P.concat([P[0]]).slice(0, nL) }], tag: 1 },
+        el: { lines: [[D / 2 - rL, 0.10, D / 2 - rL, Lp + la], [D / 2 + rL, 0.10, D / 2 + rL, Lp + la]] } });
+      const zt = Math.min(Lp / 3, 2 * D), nT = Math.max(2, Math.round(zt / 0.10)), nCo = Math.max(2, Math.round((Lp - zt - 0.10) / 0.20));
+      const ring = { items: [{ pts: circPoly(D / 2, D / 2, rc - mC / 2, 40).concat([[r3(D / 2 + rc - mC / 2), r3(D / 2)]]) }], tag: { seg: 5, t: 0.5 } };
+      const segR = [{ l: r3(2 * Math.PI * (rc - mC / 2) + 40 * dC / 1000), a: 0 }];
+      mk({ grp: 'CERCES', role: 'Cerces zone de tête (2D) e=0.10', d: dC, kind: 'unite', count: nT, mult: 1, esp: 0.10, segs: segR, hooks: [0, 0], sides: [1, -1], place: ring, zone: { a: Lp - zt, b: Lp, s: 0.10 },
+        el: { rep: { x0: D / 2 - rc + mC / 2, x1: D / 2 + rc - mC / 2, y0: Lp - zt, y1: Lp - 0.05, step: 0.10, dir: 'h' } } });
+      mk({ grp: 'CERCES', role: 'Cerces zone courante e=0.20', d: dC, kind: 'unite', count: nCo, mult: 1, esp: 0.20, segs: segR, hooks: [0, 0], sides: [1, -1], place: {}, zone: { a: 0.10, b: Lp - zt, s: 0.20 },
+        el: { rep: { x0: D / 2 - rc + mC / 2, x1: D / 2 + rc - mC / 2, y0: 0.10, y1: Lp - zt, step: 0.20, dir: 'h' } } });
+      mk({ grp: 'RAIDISSEURS', role: 'Cerces raidisseuses (une tous les 2 m)', d: 16, kind: 'unite', count: Math.max(2, Math.round(Lp / 2)), mult: 1, segs: [{ l: r3(2 * Math.PI * (rL - mL / 2 - 0.01)), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      const nTu = D > 1.2 ? 4 : 3;
+      bars.g = { nTu, zt, c };
+      bars.forEach((b) => { b.nTu = nTu; });
+      return bars;
+    },
+  };
+  /* Fût de pile / colonne de culée circulaire (ou rectangulaire) : filants avec attentes dans la semelle et le chevêtre, cerces. */
+  const fut = {
+    id: 'fut', label: 'Fût de pile',
+    fields: [fld('D', 'Diamètre / largeur', 1.20, 0.4, 3), fld('H', 'Hauteur', 6, 1, 40), fld('Ned', 'Effort ELU par fût (kN)', 3000, 0, 60000, 10)],
+    derive(g) { return Object.assign({}, g, { Bext: g.D, Hext: g.b || g.D }); },
+    validate() { return []; },
+    outline(g) { return g.rect ? [[0, 0], [g.D, 0], [g.D, g.b || g.D], [0, g.b || g.D]] : circPoly(g.D / 2, g.D / 2, g.D / 2); },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cFut || 0.04, { D, H } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const rect = !!g.rect, Bw = g.b || D, Ac = rect ? D * Bw : Math.PI * D * D / 4, dC = 12, mC = encM(dC);
+      const As = Math.max(0.008 * Ac, (g.Ned || 0) * 0.1 / 435e3), per = rect ? 2 * (D + Bw - 4 * c) : 2 * Math.PI * (D / 2 - c - mC);
+      const L0 = pickBars(As, [20, 25, 32], rect ? 8 : 6, per, 0.12, 0.20), dL = ov(dMap, '1', L0.d), mL = encM(dL), n = L0.n, la = r3(Math.max(0.6, 50 * dL / 1000)), ls = r3(Math.max(0.5, 40 * dL / 1000));
+      let place, ring;
+      if (rect) {
+        const x0 = c + mC + mL / 2, y0 = c + mC + mL / 2, x1 = D - x0, y1 = Bw - y0;
+        place = { dots: [{ mode: 'poly', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, r3(y0 + 0.001)]] }], tag: 1 };
+        ring = { items: [{ pts: [[c + mC / 2, c + mC / 2], [D - c - mC / 2, c + mC / 2], [D - c - mC / 2, Bw - c - mC / 2], [c + mC / 2, Bw - c - mC / 2], [c + mC / 2, c + mC / 2]] }], tag: { seg: 0, t: 0.5 } };
+      } else {
+        const rL = D / 2 - c - mC - mL / 2, P = circPts(D / 2, D / 2, rL, n, Math.PI / 2);
+        place = { dots: [{ mode: 'poly', pts: P }], tag: 1 };
+        ring = { items: [{ pts: circPoly(D / 2, D / 2, D / 2 - c - mC / 2, 40).concat([[r3(D - c - mC / 2), r3(D / 2)]]) }], tag: { seg: 5, t: 0.5 } };
+      }
+      const xa = c + mC + mL / 2, xb = D - xa;
+      mk({ grp: 'ARMATURES LONGITUDINALES', role: 'Filants du fût (attentes semelle ' + fmtCote(la) + ', chevêtre ' + fmtCote(ls) + ')', d: dL, kind: 'unite', count: n, mult: 1,
+        segs: [{ l: 0.40, a: 180 }, { l: r3(la + H + ls), a: 90 }], hooks: [0, 0], sides: [1, -1], place,
+        el: { lines: [[xa - 0.40, -la, xa, -la, xa, H + ls], [xb + 0.40, -la, xb, -la, xb, H + ls]] } });
+      const zr = Math.min(H / 3, 1.5), nR = Math.max(2, Math.round(zr / 0.10)), nC = Math.max(2, Math.round((H - 2 * zr) / 0.20));
+      const segR = rect ? [{ l: r3(D - 2 * c - mC), a: 0 }, { l: r3(Bw - 2 * c - mC), a: 90 }, { l: r3(D - 2 * c - mC), a: 180 }, { l: r3(Bw - 2 * c - mC), a: 270 }] : [{ l: r3(2 * Math.PI * (D / 2 - c - mC / 2) + 40 * dC / 1000), a: 0 }];
+      const hk = rect ? [135, 135] : [0, 0];
+      mk({ grp: 'CERCES', role: (rect ? 'Cadres' : 'Cerces') + ' zones d’about (pied et tête) e=0.10', d: dC, kind: 'unite', count: 2 * nR, mult: 1, esp: 0.10, segs: segR, hooks: hk, sides: [1, -1], closed: rect, place: ring,
+        el: { rep: [{ x0: c, x1: D - c, y0: 0.05, y1: zr, step: 0.10, dir: 'h' }, { x0: c, x1: D - c, y0: H - zr, y1: H - 0.05, step: 0.10, dir: 'h' }] } });
+      mk({ grp: 'CERCES', role: (rect ? 'Cadres' : 'Cerces') + ' zone courante e=0.20', d: dC, kind: 'unite', count: nC, mult: 1, esp: 0.20, segs: segR, hooks: hk, sides: [1, -1], closed: rect, place: {},
+        el: { rep: { x0: c, x1: D - c, y0: zr, y1: H - zr, step: 0.20, dir: 'h' } } });
+      return bars;
+    },
+  };
+  /* Chevêtre de pile / sommier de culée : poutre b × h × L sur fûts (positions xs), appareils d'appui (positions xa, réaction ELU R chacun).
+     Moments : console au-delà des fûts de rive (M− = Σ R·a), travée entre fûts (M+ = R·s / 4 au plus) ; tranchant V = Σ R en console. */
+  const chev = {
+    id: 'chev', label: 'Chevêtre / sommier',
+    fields: [fld('b', 'Largeur', 2.0, 0.6, 5), fld('h', 'Hauteur', 1.2, 0.5, 3), fld('L', 'Longueur', 10, 2, 40)],
+    derive(g) { return Object.assign({}, g, { Bext: g.b, Hext: g.h }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.b, 0], [g.b, g.h], [0, g.h]]; },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cChev || 0.04, { b, h, L } = g, bars = []; let id = 0;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const xs = (g.xs || [L / 2]).slice().sort((a, b2) => a - b2), xa = (g.xa || []).slice().sort((a, b2) => a - b2), R = g.R || 0;
+      let Mm = 0, Vm = 0; xa.forEach((x) => { if (x < xs[0]) { Mm += R * (xs[0] - x); Vm += R; } }); { let M2 = 0, V2 = 0; xa.forEach((x) => { if (x > xs[xs.length - 1]) { M2 += R * (x - xs[xs.length - 1]); V2 += R; } }); Mm = Math.max(Mm, M2); Vm = Math.max(Vm, V2); }
+      const sMax = xs.length > 1 ? Math.max(...xs.slice(1).map((x, i) => x - xs[i])) : 0, Mp = R * sMax / 4;
+      Vm = Math.max(Vm, R); const dd = h - c - 0.03, zz = 0.9 * dd;
+      const AsS = Math.max(Mm / (zz * 435e3), 0.0013 * b * dd), AsI = Math.max(Mp / (zz * 435e3), 0.0013 * b * dd);
+      const dCd = Vm > 3000 ? 14 : 12, mCd = encM(dCd), wb = b - 2 * c - 2 * mCd;
+      const S0 = pickBars(AsS, [16, 20, 25, 32], 4, wb, 0.08, 0.15), I0 = pickBars(AsI, [16, 20, 25, 32], 4, wb, 0.08, 0.15);
+      const dS = ov(dMap, '1', S0.d), dI = ov(dMap, '2', I0.d), mS = encM(dS), mI = encM(dI), yS = h - c - mCd - mS / 2, yI = c + mCd + mI / 2, lr = r3(Math.min(h - 2 * c, 0.5));
+      const xsS = c + mCd + mS / 2, xsI = c + mCd + mI / 2;
+      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers supérieurs (M− = ' + Math.round(Mm) + ' kN·m)', d: dS, kind: 'unite', count: S0.n, mult: 1,
+        segs: [{ l: lr, a: -90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xsS, yS], [b - xsS, yS]] }], tag: -1 },
+        el: { lines: [[c, yS - lr, c, yS, L - c, yS, L - c, yS - lr]] } });
+      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers inférieurs (M+ = ' + Math.round(Mp) + ' kN·m)', d: dI, kind: 'unite', count: I0.n, mult: 1,
+        segs: [{ l: lr, a: 90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: -90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xsI, yI], [b - xsI, yI]] }], tag: 1 },
+        el: { lines: [[c + 0.02, yI + lr, c + 0.02, yI, L - c - 0.02, yI, L - c - 0.02, yI + lr]] } });
+      const nP = Math.max(1, Math.floor((h - 2 * c - 0.2) / 0.25));
+      mk({ grp: 'ACIERS DE PEAU', role: 'Aciers de peau (2 faces)', d: 12, kind: 'unite', count: nP, mult: 2, segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1],
+        place: { dots: [{ mode: 'poly', pts: [[c + mCd + 0.007, yI + 0.18], [c + mCd + 0.007, yS - 0.18]] }, { mode: 'poly', pts: [[b - c - mCd - 0.007, yI + 0.18], [b - c - mCd - 0.007, yS - 0.18]] }], tag: 1 },
+        el: { lines: Array.from({ length: nP }, (_, k) => [c, r3(yI + 0.18 + (yS - yI - 0.36) * (nP === 1 ? 0.5 : k / (nP - 1))), L - c, r3(yI + 0.18 + (yS - yI - 0.36) * (nP === 1 ? 0.5 : k / (nP - 1)))]) } });
+      const Asw = Vm / (zz * 435e3 * 2.0), nBr = b > 1.4 ? 4 : 2, eC = Math.max(0.10, Math.min(0.20, Math.floor(nBr * Math.PI * dCd * dCd / 4e6 / Math.max(1e-6, Asw) / 0.025) * 0.025));
+      const nCd = Math.max(2, Math.floor((L - 2 * c) / eC) + 1), cad = [[c + mCd / 2, c + mCd / 2], [b - c - mCd / 2, c + mCd / 2], [b - c - mCd / 2, h - c - mCd / 2], [c + mCd / 2, h - c - mCd / 2], [c + mCd / 2, c + mCd / 2]];
+      mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres extérieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(cad), hooks: [135, 135], sides: [1, -1], closed: true, place: { items: [{ pts: cad }], tag: { seg: 0, t: 0.3 } },
+        el: { rep: { x0: c, x1: L - c, y0: c, y1: h - c, step: eC, dir: 'v' } } });
+      if (nBr === 4) { const xi = b / 3, ci = [[xi, c + mCd / 2], [b - xi, c + mCd / 2], [b - xi, h - c - mCd / 2], [xi, h - c - mCd / 2], [xi, c + mCd / 2]];
+        mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres intérieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(ci), hooks: [135, 135], sides: [1, -1], closed: true, place: { items: [{ pts: ci }], tag: { seg: 2, t: 0.6 } } }); }
+      const nF = Math.max(1, xa.length);
+      mk({ grp: 'FRETTAGE', role: 'Frettes sous appareils d’appui (2 nappes croisées)', d: 12, kind: 'unite', count: 2 * 5, mult: nF, segs: [{ l: 0.70, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      bars.forEach((q) => { q.Mm = Mm; q.Mp = Mp; });
+      return bars;
+    },
+  };
+  /* Semelle superficielle B × L × e sous fûts : nappe inférieure dans les deux directions (consoles au nu des fûts sous la contrainte nette), nappe supérieure, chaises. */
+  const sem = {
+    id: 'sem', label: 'Semelle',
+    fields: [fld('B', 'Largeur', 4.5, 1, 20), fld('L', 'Longueur', 11.5, 1, 40), fld('e', 'Épaisseur', 1.2, 0.4, 3)],
+    derive(g) { return Object.assign({}, g, { Bext: g.B, Hext: g.e }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.B, 0], [g.B, g.e], [0, g.e]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cSem || 0.05, { B, L, e } = g, bars = []; let id = 0;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const q = (g.Ned || 0) / (B * L), D = g.D || 1.2, a = Math.max(0.3, (B - D) / 2), dd = e - c - 0.03;
+      const M1 = q * a * a / 2, As1 = Math.max(M1 / (0.9 * dd * 435e3), 0.0013 * dd), sx = g.s || 3, a2 = Math.max(0.3, sx / 2 - D / 2), As2 = Math.max(q * a2 * a2 / 2 / (0.9 * dd * 435e3), 0.0013 * dd);
+      const pickE = (As, ds) => { for (const d of ds) { const ee = Math.floor(Math.PI * d * d / 4e6 / As / 0.025) * 0.025; if (ee >= 0.125) return { d, e: Math.min(0.20, ee) }; } return { d: ds[ds.length - 1], e: 0.10 }; };
+      const T = pickE(As1, [14, 16, 20, 25, 32]), Lg = pickE(As2, [12, 14, 16, 20, 25]), mT = encM(T.d), mL = encM(Lg.d), lr = r3(Math.min(e - 2 * c, 0.5));
+      const yT = c + mT / 2, yL = c + mT + mL / 2;
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Nappe inférieure transversale (M = ' + Math.round(M1) + ' kN·m/m)', d: T.d, kind: 'reparti', esp: T.e, distLen: r3(L - 2 * c), mult: 1,
+        segs: [{ l: lr, a: 90 }, { l: r3(B - 2 * c), a: 0 }, { l: lr, a: -90 }].map((x, i) => (i === 0 ? { l: x.l, a: -90 } : i === 2 ? { l: x.l, a: 90 } : x)), hooks: [0, 0], sides: [1, -1],
+        place: { items: [{ pts: [[c, yT + lr], [c, yT], [B - c, yT], [B - c, yT + lr]] }], tag: { seg: 1, t: 0.3 } }, plan: { dir: 'T', y: 'inf' } });
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Nappe inférieure longitudinale', d: Lg.d, kind: 'reparti', esp: Lg.e, distLen: r3(B - 2 * c), mult: 1,
+        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + 0.03, yL], [B - c - mT - 0.03, yL]] }], tag: 1 }, plan: { dir: 'L', y: 'inf' } });
+      const dSs = 12, mS = encM(dSs), yS = e - c - mS / 2;
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure transversale', d: dSs, kind: 'reparti', esp: 0.20, distLen: r3(L - 2 * c), mult: 1,
+        segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yS], [B - c, yS]] }], tag: { seg: 0, t: 0.7 } }, plan: { dir: 'T', y: 'sup' } });
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure longitudinale', d: dSs, kind: 'reparti', esp: 0.20, distLen: r3(B - 2 * c), mult: 1,
+        segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, yS - mS], [B - c - 0.05, yS - mS]] }], tag: -1 }, plan: { dir: 'L', y: 'sup' } });
+      mk({ grp: 'CHAISES', role: 'Chaises de support de la nappe supérieure (1 / m²)', d: 12, kind: 'densite', esp: 1, area: r3(B * L), mult: 1,
+        segs: [{ l: 0.30, a: 0 }, { l: r3(e - 2 * c - 0.06), a: 90 }, { l: 0.30, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      return bars;
+    },
+  };
+  /* Garde-grève et corbeau d'appui de la DT (coupe verticale) : x horizontal (0 : face avant, côté tablier ; egg : face arrière, côté remblai),
+     y vertical depuis l'arase du sommier (0) jusqu'au dessus du garde-grève (hgg). Corbeau côté remblai, sous la DT.
+     SETRA (PP73, garde-grève) : M = 1,35·Ka·γ·h³/6 + 1,5·Mq, Mq ≈ 60·h / (0,75 + 2h) kN·m/m (roue Bc derrière le garde-grève). */
+  const gg = {
+    id: 'gg', label: 'Garde-grève et corbeau',
+    fields: [fld('egg', 'Épaisseur du garde-grève', 0.30, 0.2, 0.6), fld('hgg', 'Hauteur du garde-grève', 1.80, 0.5, 4), fld('Lgg', 'Longueur', 10, 2, 40)],
+    derive(g) { return Object.assign({}, g, { Bext: g.egg + 0.30, Hext: g.hgg, bc: 0.30, hc: 0.30 }); },
+    validate() { return []; },
+    outline(g) { const { egg, hgg } = g, yc = hgg - (g.dDT || 0.30) - 0.06; return [[0, 0], [egg, 0], [egg, yc - 0.30], [egg + 0.30, yc], [egg + 0.30, yc + 0.25], [egg, yc + 0.25], [egg, hgg], [0, hgg]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cGG || 0.04, { egg, hgg, Lgg } = g, bars = []; let id = 0;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const yc = hgg - (g.dDT || 0.30) - 0.06, M = 1.35 * 0.33 * 20 * hgg ** 3 / 6 + 1.5 * 60 * hgg / (0.75 + 2 * hgg), dd = egg - c - 0.02;
+      const As = M / (0.9 * dd * 435e3); let dV = 12, eV = 0.20; for (const d of [12, 14, 16, 20]) { const ee = Math.floor(Math.PI * d * d / 4e6 / As / 0.025) * 0.025; dV = d; eV = Math.max(0.10, Math.min(0.20, ee)); if (ee >= 0.125) break; }
+      const mV = encM(dV), la = r3(Math.max(0.6, 40 * dV / 1000)), xr = egg - c - mV / 2, xf = c + 0.006;
+      mk({ grp: 'ACIERS VERTICAUX', role: 'Verticaux face arrière (M = ' + fr1(M) + ' kN·m/m), ancrés dans le sommier', d: dV, kind: 'reparti', esp: eV, distLen: r3(Lgg - 2 * c), mult: 1,
+        segs: [{ l: 0.30, a: 180 }, { l: r3(hgg - c + la), a: 90 }, { l: r3(egg - 2 * c), a: 180 }], hooks: [0, 0], sides: [1, -1],
+        place: { items: [{ pts: [[xr - 0.30, -la], [xr, -la], [xr, hgg - c], [c, hgg - c]] }], tag: { seg: 1, t: 0.4 } } });
+      mk({ grp: 'ACIERS VERTICAUX', role: 'Verticaux face avant, ancrés dans le sommier', d: 10, kind: 'reparti', esp: 0.20, distLen: r3(Lgg - 2 * c), mult: 1,
+        segs: [{ l: r3(hgg - 2 * c + 0.5), a: 90 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[xf + 0.006, -0.5], [xf + 0.006, hgg - c - 0.02]] }], tag: { seg: 0, t: 0.6 } } });
+      const nH = Math.max(2, Math.floor((hgg - 2 * c) / 0.20) + 1);
+      mk({ grp: 'ACIERS HORIZONTAUX', role: 'Horizontaux (2 faces)', d: 10, kind: 'unite', count: nH, mult: 2, segs: [{ l: r3(Lgg - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1],
+        place: { dots: [{ mode: 'poly', pts: [[xr - mV / 2 - 0.006, c + 0.05], [xr - mV / 2 - 0.006, hgg - c - 0.05]] }, { mode: 'poly', pts: [[xf + 0.02, c + 0.05], [xf + 0.02, hgg - c - 0.05]] }], tag: -1 } });
+      const cc = [[egg - 0.15, yc - 0.15 + 0.04], [egg + 0.30 - c, yc + 0.0], [egg + 0.30 - c, yc + 0.25 - c], [egg - 0.30, yc + 0.25 - c]];
+      mk({ grp: 'CORBEAU', role: 'Cadres du corbeau e=0.15', d: 12, kind: 'reparti', esp: 0.15, distLen: r3(Lgg - 2 * c), mult: 1, segs: segsOf(cc), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: cc }], tag: { seg: 1, t: 0.5 } } });
+      mk({ grp: 'CORBEAU', role: 'Filants du corbeau', d: 12, kind: 'unite', count: 3, mult: 1, segs: [{ l: r3(Lgg - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1],
+        place: { dots: [{ mode: 'poly', pts: [[egg + 0.30 - c - 0.02, yc + 0.02], [egg + 0.30 - c - 0.02, yc + 0.25 - c - 0.02], [egg + 0.05, yc + 0.25 - c - 0.02]] }], tag: 1 } });
+      bars.forEach((q) => { q.M = M; });
+      return bars;
+    },
+  };
+  const fr1 = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg };
 
   function defaults(struct) {
     const g = {};

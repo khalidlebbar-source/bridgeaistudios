@@ -484,6 +484,60 @@
     const R = F.compute('mr', g, { cMR: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.mr) || {}); R.struct = 'mr';
     { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).mr); R2.struct = 'mr'; return { F, R: R2 }; }
   }
+  /* ───────── Appuis : planches « PILES — FERRAILLAGE », « CULÉES — FERRAILLAGE », « PIEUX — FERRAILLAGE » (plans KLE Lahdar 13 / 14 / 17, PK395 16 / 17) ─────────
+     Chaque planche réunit plusieurs éléments (chevêtre ou sommier, garde-grève, fûts ou colonnes, semelle, pieux), calculés séparément puis
+     numérotés à la suite dans une seule nomenclature KLE, groupée par élément. */
+  function multiR(F, key, comps, M, blocs) {
+    const p = Object.assign({}, F.DEFAULT_PARAMS, { norme: M.S.normeBA, blocs: blocs || 1 }), ov = (M.S.ferrOver && M.S.ferrOver[key]) || {};
+    let n0 = 0; const all = [];
+    comps.forEach((c) => {
+      const R = F.compute(c.struct, c.g, Object.assign({ norme: M.S.normeBA }, c.params || {}), {});
+      const map = {}; R.bars.forEach((b) => { map[b.id] = String(++n0); });
+      c.bars = R.bars.map((b) => { const q = F.applyOverride(Object.assign({}, b, { id: map[b.id], grp: c.grp, role: (b.grp ? b.grp.charAt(0) + b.grp.slice(1).toLowerCase() + ' — ' : '') + b.role, mult: (b.mult || 1) * (c.mult || 1) }), ov[map[b.id]]); return q; });
+      c.geom = R.geom; c.params = R.params; all.push(...c.bars);
+    });
+    const R = { bars: all, params: p, geom: { comps }, struct: 'multi', key, comps };
+    R.rows = F.computeRows(all, p); R.recap = F.recap(R.rows);
+    const R2 = withAdd(F, R, (M.S.ferrAdd || {})[key]); return Object.assign(R2, { struct: 'multi', key, comps, geom: { comps } });
+  }
+  const reacApp = (sp) => { const L = sp.lines || []; let R = 0; L.forEach((ln) => { R += (ln.elu || 0) / Math.max(1, ln.nb || 1); }); return R; };
+  const pileRef = (M) => { const P = M.supports.filter((x) => x.kind === 'pile'); if (!P.length) return null; return P.slice().sort((a, b) => (b.elu || 0) - (a.elu || 0))[0]; };
+  function semComp(F, sp, D, xs) {
+    const f = sp.fo || {}; if (f.mode === 'pieux' && !(f.e > 0.3)) return null;   // sommier / chevêtre directement sur pieux : pas de semelle
+    if (f.mode === 'pieux') return { grp: 'SEMELLE SUR PIEUX', struct: 'sem', g: { B: f.Lx || 4, L: f.Ly || 10, e: f.e || 1.2, Ned: 1.35 * (f.Npieu || 0) * (f.n || 4), D, s: f.sy || 3, cols: xs }, mult: 1, params: { cSem: 0.05 } };
+    if (!(f.B > 0)) return null;
+    return { grp: 'SEMELLE', struct: 'sem', g: { B: f.B, L: f.L, e: f.e, Ned: (sp.elu || 0) * 1.1, D, s: 2.7, cols: xs }, mult: 1, params: { cSem: 0.05 } };
+  }
+  function ferrPiles(M) {
+    const F = FERRmod(), sp = pileRef(M); if (!F || !F.STRUCTURES || !F.STRUCTURES.chev || !sp || !sp.geo) return null;
+    const G = sp.geo, ch = G.ch, fu = G.fut; if (!ch || !fu || !(ch.L > 0)) return null;
+    const L = ch.L, xs = (fu.pos || fu.xl || [0]).map((x) => Math.round((x + L / 2) * 1000) / 1000), xa = M.sec.bear.map((x) => Math.round((x + L / 2) * 1000) / 1000), R = reacApp(sp);
+    const circ = fu.D > 0 && fu.sec !== 'rect', nF = fu.n || 1;   // colonnes circulaires ; sinon fût rectangulaire (voile, marteau, V / Y) : D = épaisseur, b = longueur
+    const gF = circ ? { D: fu.D, H: fu.H || G.H } : { D: fu.e || fu.a || fu.D || fu.b || 1, b: fu.L || fu.bb || fu.b || fu.bw || 1, rect: true, H: fu.H || G.H };
+    const comps = [{ grp: 'CHEVÊTRE', struct: 'chev', g: { b: ch.b, h: ch.h, L, xs, xa, R }, mult: 1 },
+      { grp: circ ? 'FÛTS' : 'FÛT', struct: 'fut', g: Object.assign(gF, { Ned: (sp.elu || 0) / Math.max(1, nF) }), mult: nF }];
+    const sc = semComp(F, sp, circ ? fu.D : 1.2, xs); if (sc) comps.push(sc);
+    const nP = M.supports.filter((x) => x.kind === 'pile').length;
+    const Rr = multiR(F, 'piles', comps, M, nP); Rr.title = 'PILES — FERRAILLAGE'; Rr.sp = sp; return { F, R: Rr };
+  }
+  function ferrCulees(M) {
+    const F = FERRmod(), sp = M.supports.find((x) => x.kind === 'culee'); if (!F || !F.STRUCTURES || !F.STRUCTURES.gg || !sp || !sp.geo) return null;
+    const G = sp.geo, so = G.sommier, co = G.colonnes; if (!so || !(so.L > 0)) return null;
+    const L = so.L, xs = co && co.pos ? co.pos.map((x) => Math.round((x + L / 2) * 1000) / 1000) : [L / 2], xa = M.sec.bear.map((x) => Math.round((x + L / 2) * 1000) / 1000), R = reacApp(sp);
+    const comps = [{ grp: 'SOMMIER', struct: 'chev', g: { b: so.b, h: so.h, L, xs, xa, R }, mult: 1 },
+      { grp: 'GARDE-GRÈVE', struct: 'gg', g: { egg: G.egg || 0.30, hgg: G.hgg || 1.5, Lgg: L, dDT: (G.dt && G.dt.e) || 0.30 }, mult: 1 }];
+    if (co && co.n) comps.push({ grp: 'COLONNES', struct: 'fut', g: co.section === 'rect' ? { D: co.b || co.D, b: co.D || co.b, rect: true, H: co.H || 4, Ned: (sp.elu || 0) / co.n } : { D: co.D || co.b, H: co.H || 4, Ned: (sp.elu || 0) / co.n }, mult: co.n });
+    else if (G.mur && G.mur.H > 0.3) comps.push({ grp: 'MUR DE FRONT', struct: 'fut', g: { D: G.mur.e, b: G.mur.L || L, rect: true, H: G.mur.H, Ned: sp.elu || 0 }, mult: 1 });
+    const sc = semComp(F, sp, (co && co.D) || 1.2, xs); if (sc) comps.push(sc);
+    const nC = M.supports.filter((x) => x.kind === 'culee').length;
+    const Rr = multiR(F, 'culees', comps, M, nC); Rr.title = 'CULÉES — FERRAILLAGE'; Rr.sp = sp; return { F, R: Rr };
+  }
+  function ferrPieux(M) {
+    const F = FERRmod(), Ps = M.supports.filter((x) => x.fo && x.fo.mode === 'pieux'); if (!F || !F.STRUCTURES || !F.STRUCTURES.pieu || !Ps.length) return null;
+    const f = Ps.slice().sort((a, b) => (b.fo.Npieu || 0) - (a.fo.Npieu || 0))[0].fo, nTot = Ps.reduce((a, x) => a + (x.fo.n || 0), 0);
+    const comps = [{ grp: 'PIEU Ø' + Math.round(f.D * 100), struct: 'pieu', g: { D: f.D, Lp: f.Lp, Ned: 1.35 * (f.Npieu || 0) }, mult: 1, params: { cPieu: 0.07 } }];
+    const Rr = multiR(F, 'pieux', comps, M, nTot); Rr.title = 'PIEUX — FERRAILLAGE'; Rr.nTot = nTot; return { F, R: Rr };
+  }
   function coffrageList(M) {
     const L = [['cof:tablier', C.cofTablier && C.cofTablier(M, 'centr') ? 'Coffrage tablier — travées de rive' : 'Coffrage tablier']];
     if (C.cofTablier && C.cofTablier(M, 'centr')) L.push(['cof:tablier2', 'Coffrage tablier — travées centrales']);
@@ -491,8 +545,9 @@
     M.supports.filter((x) => x.kind === 'culee').forEach((c) => L.push(['cof:' + c.id, 'Coffrage culée ' + c.id]));
     if (M.T.famille === 'dalle' && FERRmod()) L.push(['cof:ferdalle', 'Ferraillage tablier']);
     if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab && FERRmod()) L.push(['cof:ferpoutre', 'Ferraillage poutres'], ['cof:ferhourdis', 'Ferraillage hourdis'], ['cof:ferentretoise', 'Ferraillage entretoises']);
-    if (FERRmod() && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.dt && x.geo.dt.L > 0)) L.push(['cof:ferdt', 'Ferraillage DT']);
+    if (FERRmod() && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.dt && x.geo.dt.L > 0)) { if (pileRef(M)) L.push(['cof:ferpiles', 'Ferraillage piles']); L.push(['cof:ferculees', 'Ferraillage culées']); } L.push(['cof:ferdt', 'Ferraillage DT']);
     if (FERRmod() && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.retours && x.geo.retours.mode && x.geo.retours.mode !== 'aucun' && x.geo.retours.L > 0.5)) L.push(['cof:fermr', 'Ferraillage MR']);
+    if (FERRmod() && M.supports.some((x) => x.fo && x.fo.mode === 'pieux')) L.push(['cof:ferpieux', 'Ferraillage pieux']);
     return L;
   }
   function coffrageSVG(M, which, opt) {
@@ -501,6 +556,9 @@
     if (which === 'ferentretoise') { const q = ferrEntretoise(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferdt') { const q = ferrDT(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'fermr') { const q = ferrMR(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'ferpiles') { const q = ferrPiles(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'ferculees') { const q = ferrCulees(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'ferpieux') { const q = ferrPieux(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferhourdis') { const q = ferrHourdis(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferpoutre') { const q = ferrPoutre(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     return withFmt(opt, () => coffrageSVG_(M, which, opt));
@@ -656,8 +714,8 @@
      F : moteur de ferraillage (window.FERR / ferraillage/*.js), R : résultat F.compute('dalot', …). */
   function ferrSheetSVG(M, F, R, opt) { opt = opt || {}; return withFmt(opt, () => ferrSheetSVG_(M, F, R, opt)); }
   function ferrSheetSVG_(M, F, R, opt) {
-    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, POU = R.struct === 'poutre', HOU = R.struct === 'hourdis', ENT = R.struct === 'entretoise', DTS = R.struct === 'dt', MRS = R.struct === 'mr', DAL = R.struct === 'dalle' || POU || HOU || ENT || DTS || MRS;
-    const nota = MRS ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 4 cm.', 'Nomenclature pour un mur en retour ; ' + (g.nMR || 4) + ' murs pour l’ouvrage.', 'Mur en retour suspendu : poussée des terres (Ka = 0,33) + surcharge 10 kN/m² + 20 kN en bout ; Mh = ' + fr(1.35 * 0.33 * (20 * (g.A / g.L) / 2 + 10) * (g.A / g.L) * g.L * g.L / 2 + 1.5 * 20 * g.L, 1) + ' kN·m (ELU).', 'Les aciers horizontaux sont ancrés au-delà de la reprise de bétonnage (RB) dans le garde-grève / sommier.', '* : longueur moyenne (arase biaise).'].join('\n') : DTS ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 5 cm.', 'Nomenclature pour une dalle de transition ; ' + (g.nDT || 2) + ' dalles pour l’ouvrage.', 'DT sur appuis simples (corbeau du garde-grève / remblai) ; aciers porteurs d’après M ELU = (1,35 g + 1,5 q) L² / 8 = ' + fr((1.35 * (25 * g.e + 20 * (g.hr || 0)) + 1.5 * 70) * g.Ld * g.Ld / 8, 1) + ' kN·m/m (q = 70 kN/m², remblai ' + fr(g.hr || 0, 2) + ' m).', 'Goujons DX32 scellés dans le corbeau.'].join('\n') : ENT ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Nomenclature pour une entretoise ; ' + g.nE + ' entretoises d’about pour l’ouvrage.',
+    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, POU = R.struct === 'poutre', HOU = R.struct === 'hourdis', ENT = R.struct === 'entretoise', DTS = R.struct === 'dt', MRS = R.struct === 'mr', MUL = R.struct === 'multi', DAL = R.struct === 'dalle' || POU || HOU || ENT || DTS || MRS || MUL;
+    const nota = MUL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobages : 4 cm (élévations), 5 cm (semelles), 7 cm (pieux).', 'Nomenclature pour un appui ; « d’éléments » : nombre d’appuis de l’ouvrage.', R.key === 'pieux' ? 'Cerces renforcées sur 2 D en tête ; ' + ((R.bars[0] && R.bars[0].nTu) || 3) + ' tubes d’auscultation sonique par pieu (Ø 50/60) fixés à la cage.' : 'Chevêtre / sommier : réactions ELU des appareils d’appui ; consoles au-delà des fûts de rive.', 'Les attentes des fûts sont ancrées dans la semelle (retour 0,40) et dans le chevêtre.', 'Ferraillage à justifier par la note de calcul.'].join('\n') : MRS ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 4 cm.', 'Nomenclature pour un mur en retour ; ' + (g.nMR || 4) + ' murs pour l’ouvrage.', 'Mur en retour suspendu : poussée des terres (Ka = 0,33) + surcharge 10 kN/m² + 20 kN en bout ; Mh = ' + fr(1.35 * 0.33 * (20 * (g.A / g.L) / 2 + 10) * (g.A / g.L) * g.L * g.L / 2 + 1.5 * 20 * g.L, 1) + ' kN·m (ELU).', 'Les aciers horizontaux sont ancrés au-delà de la reprise de bétonnage (RB) dans le garde-grève / sommier.', '* : longueur moyenne (arase biaise).'].join('\n') : DTS ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 5 cm.', 'Nomenclature pour une dalle de transition ; ' + (g.nDT || 2) + ' dalles pour l’ouvrage.', 'DT sur appuis simples (corbeau du garde-grève / remblai) ; aciers porteurs d’après M ELU = (1,35 g + 1,5 q) L² / 8 = ' + fr((1.35 * (25 * g.e + 20 * (g.hr || 0)) + 1.5 * 70) * g.Ld * g.Ld / 8, 1) + ' kN·m/m (q = 70 kN/m², remblai ' + fr(g.hr || 0, 2) + ' m).', 'Goujons DX32 scellés dans le corbeau.'].join('\n') : ENT ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Nomenclature pour une entretoise ; ' + g.nE + ' entretoises d’about pour l’ouvrage.',
       'Aciers inférieurs dimensionnés pour le vérinage du tablier (réaction ELU d’une poutre).', 'Ferraillage à justifier par la note de calcul.'].join('\n') : HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
       'Hourdis coulé en place sur prédalles participantes ; dallette de continuité sur les piles.', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Ferraillage à justifier par la note de calcul (flexion locale de l’hourdis).'].join('\n') : POU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cPoutre || 0.03) * 100) + ' cm.',
       'Recouvrements : ' + p.recouv + ' Ø.', 'Nomenclature pour une poutre de ' + fr(g.Lp, 2) + ' m (' + g.nP + ' poutres par travée, ' + g.nT + ' travée(s)).', 'Étriers d’après l’effort tranchant ELU par poutre ; ' + (g.kind === 'PPBA' ? 'aciers principaux d’après le moment ELU par poutre (lits arrêtés sur l’épure).' : 'flexion reprise par la précontrainte (plan de câblage).'), 'Ferraillage à justifier par la note de calcul.'].join('\n') : DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
@@ -669,13 +727,13 @@
     const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
     const n_ = TXC.n;
     const grpOf = (r) => { if (DAL) { const b = R.bars.find((q) => q.id === r.barId); return b ? b.grp : ''; } const k = parseInt(r.barId, 10); return k < 10 || k >= 30 ? (g.sems ? 'Semelles' : 'Radier') : k < 20 ? 'Piédroits' : 'Traverse'; };
-    const tab = (x0, y0) => { const K_ = F.nomenKLE(R.rows, R.recap, { n: n_, t: TXC.t, grp: grpOf, blocs: p.blocs }); return { svg: `<g data-tag="nomenclature" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)})">${K_.svg}</g>`, h: K_.h, w: K_.w }; };
+    const tab = (x0, y0) => { const K_ = F.nomenKLE(R.rows, R.recap, { n: n_, t: TXC.t, grp: grpOf, blocs: p.blocs, unit: MUL ? (R.key === 'pieux' ? 'pieux' : R.key === 'piles' ? 'piles' : 'culées') : 'plots' }); return { svg: `<g data-tag="nomenclature" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)})">${K_.svg}</g>`, h: K_.h, w: K_.w }; };
     const tb0 = tab(0, 0), xt = X1 - tb0.w;
     s += tab(xt, Y0).svg;
     // ── vues ferraillées (moteur FERR) : rendues en unités du moteur, texte au corps normalisé, placées comme les vues du coffrage ──
@@ -703,6 +761,45 @@
     const wv = Math.max(80, xt - X0 - 3 * GAP);
     // DT et MR : vues à gauche de la nomenclature (bande haute), puis sur toute la largeur libre sous la nomenclature, jusqu'au NOTA / cartouche
     const yN = Y0 + Math.min(tb0.h, 0.6 * AH) + GAP, wB = cart[0] - GAP - X0, hB = Y1 - yN;
+    if (MUL) {   // appuis : une colonne de vues par élément (coupe, élévation), à gauche de la nomenclature puis sous elle
+      const VV = [];
+      R.comps.forEach((c) => {
+        const g2 = c.geom, bs = c.bars;
+        if (c.struct === 'chev') {
+          VV.push([c.grp + ' : COUPE TRANSVERSALE', (u) => F.ferraillageScene('chev', g2, bs, c.params, u), [10, 20, 25, 50], 'ferrT']);
+          VV.push([c.grp + ' : ÉLÉVATION', (u) => F.memberElevScene([[0, 0], [g2.L, 0], [g2.L, g2.h], [0, g2.h]], bs, u, { bbox: [0, 0, g2.L, g2.h], ghost: (g2.xs || []).map((x) => [[x - 0.6, -0.6], [x + 0.6, -0.6], [x + 0.6, 0], [x - 0.6, 0]]), axes: (g2.xa || []).map((x) => [[x, g2.h + 0.3], [x, -0.3]]) }), [20, 25, 50, 75, 100], 'ferrL']);
+        } else if (c.struct === 'fut') {
+          VV.push([c.grp + ' : COUPE A-A', (u) => F.ferraillageScene('fut', g2, bs, c.params, u), [10, 20, 25], 'ferrT']);
+          VV.push([c.grp + ' : ÉLÉVATION', (u) => F.memberElevScene([[0, 0], [g2.D, 0], [g2.D, g2.H], [0, g2.H]], bs, u, { bbox: [0, 0, g2.D, g2.H], vertical: true, ghost: [[[-0.6, -1.0], [g2.D + 0.6, -1.0], [g2.D + 0.6, 0], [-0.6, 0]], [[-0.4, g2.H], [g2.D + 0.4, g2.H], [g2.D + 0.4, g2.H + 0.8], [-0.4, g2.H + 0.8]]] }), [25, 50, 75, 100], 'ferrL']);
+        } else if (c.struct === 'sem') {
+          VV.push([c.grp + ' : COUPE TRANSVERSALE', (u) => F.ferraillageScene('sem', g2, bs, c.params, u), [20, 25, 50], 'ferrT']);
+          VV.push([c.grp + ' : NAPPE INFÉRIEURE (VUE EN PLAN)', (u) => F.semPlanScene(Object.assign({}, g2, { cols: c.g.cols, D: c.g.D }), bs, u), [50, 75, 100], 'ferrP']);
+        } else if (c.struct === 'gg') {
+          VV.push([c.grp + ' ET CORBEAU : COUPE', (u) => F.ferraillageScene('gg', g2, bs, c.params, u), [10, 20, 25], 'ferrT']);
+        } else if (c.struct === 'pieu') {
+          VV.push(['COUPE A-A', (u) => { const sc = F.ferraillageScene('pieu', g2, bs, c.params, u), nT = (bs[0] && bs[0].nTu) || 3, r = g2.D / 2 - 0.16; for (let i = 0; i < nT; i++) { const a = Math.PI / 2 + 2 * Math.PI * i / nT, q = [g2.D / 2 + r * Math.cos(a), g2.D / 2 + r * Math.sin(a)]; sc.circle(q, 0.03, { color: '#1f5fd1', w: 1.2 }); if (!i) sc.text([q[0] + 0.05, q[1] - 0.08], 'Tube d’auscultation Ø 50/60 (' + nT + ')', { h: 8, anchor: 'start', color: '#1f5fd1' }); } return sc; }, [10, 20, 25], 'ferrT']);
+          VV.push(['ÉLÉVATION DU PIEU', (u) => F.memberElevScene([[0, 0], [g2.D, 0], [g2.D, g2.Lp], [0, g2.Lp]], bs, u, { bbox: [0, 0, g2.D, g2.Lp], vertical: true, ghost: [[[-0.8, g2.Lp], [g2.D + 0.8, g2.Lp], [g2.D + 0.8, g2.Lp + 1.2], [-0.8, g2.Lp + 1.2]]] }), [50, 75, 100, 125, 150], 'ferrL']);
+        }
+      });
+      // disposition : élévations longues (chevêtre, pieu) pleine largeur ; les autres en grille de 3 colonnes
+      if (R.key === 'pieux') {   // coupe à gauche de la nomenclature, élévation du pieu sur toute la hauteur libre
+        putV(view(VV[0][1], VV[0][0]), [X0, Y0, wv, yN - Y0 - GAP], VV[0][2], 'mv0', VV[0][3]);
+        putV(view(VV[1][1], VV[1][0]), [X0, yN, wB, hB], [25, 50, 75, 100, 125, 150], 'mv1', VV[1][3]);
+        if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
+        return s + '</svg>';
+      }
+      const top = [], rest = [];
+      VV.forEach((v) => ((/ÉLÉVATION/.test(v[0]) && /CHEV|SOMM/.test(v[0])) ? top : rest).push(v));
+      const zoneA = [X0, Y0, wv, yN - Y0 - GAP], zoneB = [X0, yN, wB, hB];
+      let y = zoneA[1];
+      const putRow = (row, zone, yy, hh) => { const w = zone[2] / row.length; row.forEach((v, i) => putV(view(v[1], v[0]), [zone[0] + i * w, yy, w - GAP, hh], v[2], 'mv' + VV.indexOf(v), v[3])); };
+      if (top.length) { putRow(top, zoneA, y, (zoneA[3]) * 0.40); y += zoneA[3] * 0.42; }
+      const ra = rest.slice(0, top.length ? 2 : 4), rb = rest.slice(ra.length);
+      if (ra.length) { const rowsA = top.length ? [ra] : [ra.slice(0, 2), ra.slice(2)].filter((x) => x.length), hA = (zoneA[1] + zoneA[3] - y) / rowsA.length; rowsA.forEach((r, i) => putRow(r, zoneA, y + i * hA, hA - GAP)); }
+      if (rb.length) { const rowsB = []; for (let i = 0; i < rb.length; i += 3) rowsB.push(rb.slice(i, i + 3)); const hR = hB / rowsB.length; rowsB.forEach((r, i) => putRow(r, zoneB, yN + i * hR, hR - GAP)); }
+      if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
+      return s + '</svg>';
+    }
     if (MRS) {   // mur en retour : nappes intérieure et extérieure (élévations), coupes A-A et C-C, répartition des étriers (plans KLE Lahdar 15, PK395 18)
       const bV = R.bars.filter((b) => b.placeV).map((b) => Object.assign({}, b, { place: b.placeV }));
       putV(view((u) => F.mrElevScene(g, R.bars, 'int', u), 'NAPPE INTÉRIEURE'), [X0, Y0, wv * 0.5 - GAP, yN - Y0 - GAP], [20, 25, 50], 'rI', 'ferrL');
@@ -766,5 +863,5 @@
   }
   const R_ = (x, y, w, h, st) => R(x, y, w, h, st);
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, ferrDalle, ferrPoutre, ferrHourdis, ferrEntretoise, ferrDT, ferrMR, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, ferrDalle, ferrPoutre, ferrHourdis, ferrEntretoise, ferrDT, ferrMR, ferrPiles, ferrCulees, ferrPieux, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
 });

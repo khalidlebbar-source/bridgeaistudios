@@ -168,6 +168,7 @@
     if (struct === 'dt') return { outer: F.STRUCTURES.dt.outline(g), holes: [] };
     if (struct === 'mr') return { outer: F.STRUCTURES.mr.outline(g), holes: [] };
     if (struct === 'mrV') return { outer: F.STRUCTURES.mr.outlineV(g), holes: [] };
+    if (['pieu', 'fut', 'chev', 'sem', 'gg'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1211,7 +1212,7 @@
     void nC;
     const fh2 = 2.0 * n; s += Rc(rx0, y, W - rx0, fh2, 0.5) + Ln(rx0 + (W - rx0) * 0.55, y, rx0 + (W - rx0) * 0.55, y + fh2, 0.35)
       + T(rx0 + n, y + fh2 / 2 + n * 0.3, 'Diamètre moyen : ' + dMoy().toFixed(1) + ' mm', n * 0.8, 'start')
-      + T(W - n, y + fh2 / 2 + n * 0.3, 'Masse totale : ' + rec.total.toFixed(1) + ' kg' + (o.blocs > 1 ? ' (' + o.blocs + ' plots)' : ''), n * 0.8, 'end');
+      + T(W - n, y + fh2 / 2 + n * 0.3, 'Masse totale : ' + rec.total.toFixed(1) + ' kg' + (o.blocs > 1 ? ' (' + o.blocs + ' ' + (o.unit || 'plots') + ')' : ''), n * 0.8, 'end');
     y += fh2;
     return { svg: `<g font-family="'Arial Narrow', Arial, sans-serif">${s}</g>`, w: W, h: y };
   }
@@ -1355,6 +1356,45 @@
     for (let y = 0.25, r = 0; y < h - 0.1; y += s / 2, r++) for (let x = 0.20 + (r % 2 ? s / 2 : 0); x < L - 0.1; x += s) if (y > yAt(x) + 0.1) sc.circle([x, y], 0.03, { color: col, fill: col, w: 0.6, barId: b && b.id });
     sc.line([0.20, -0.25], [0.70, -0.25], { color: DIM, w: 0.7 }); sc.text([0.45, -0.38], '0.50', { h: 8, color: '#e00000' });
     if (b) dalleTag(sc, [L * 0.5, h * 0.6], [L + 0.5, h * 0.8], b, nbLab(b), u);
+    return sc;
+  }
+  /* Élévation d'un élément d'appui (pieu, fût, chevêtre / sommier) : contour (ol, en élévation), amorces grisées (ghost),
+     barres d'après leur tracé el : lines (polylignes x0,y0,x1,y1,…) et rep (barres répétées, horizontales 'h' ou verticales 'v'). */
+  function memberElevScene(ol, bars, u, o) {
+    o = o || {};
+    const sc = new Scene(u);
+    (o.ghost || []).forEach((P) => sc.poly(P, { closed: true, fill: '#e6e6e6', w: 0.8, layer: 'KLE-Contour' }));
+    sc.poly(ol, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    (o.axes || []).forEach(([a, b]) => sc.line(a, b, { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' }));
+    let k = 0;
+    bars.forEach((b) => {
+      const el = b.el; if (!el) return;
+      const col = barColor(b), w = b.d >= 20 ? 1.8 : b.d >= 14 ? 1.4 : 0.9;
+      let at = null;
+      (el.lines || []).forEach((L) => { const P = []; for (let i = 0; i + 1 < L.length; i += 2) P.push([L[i], L[i + 1]]); sc.poly(P, { color: col, w, layer: 'ACIERS', barId: b.id, closed: false }); if (!at) { const t = 0.15 + 0.14 * (k % 6), q = P.length > 2 ? [P[1], P[P.length - 2]] : [P[0], P[P.length - 1]]; at = [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t]; } });
+      [].concat(el.rep || []).forEach((r) => {
+        const n = Math.max(1, Math.floor((r.dir === 'h' ? r.y1 - r.y0 : r.x1 - r.x0) / r.step + 1e-6) + 1);
+        for (let i = 0; i < n; i++) { if (r.dir === 'h') { const y = r.y0 + i * r.step; sc.line([r.x0, y], [r.x1, y], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } else { const x = r.x0 + i * r.step; sc.line([x, r.y0], [x, r.y1], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } }
+        if (!at) { const t = 0.15 + 0.14 * (k % 6); at = r.dir === 'h' ? [(r.x0 + r.x1) / 2, r.y0 + (r.y1 - r.y0) * t] : [r.x0 + (r.x1 - r.x0) * t, (r.y0 + r.y1) / 2]; }
+      });
+      if (at) { const side = o.tagSide || 1, bx = o.bbox || [0, 0, 1, 1], to = o.vertical ? [side > 0 ? bx[2] + 0.5 : bx[0] - 0.5, at[1] + (k % 2 ? 0.15 : -0.15)] : [at[0] + 0.4, bx[3] + 0.45 + 0.25 * (k % 2)]; dalleTag(sc, at, to, b, nbLab(b), u); k++; }
+    });
+    return sc;
+  }
+  /* Vue en plan d'une semelle : nappe inférieure (moitié gauche : transversale ; moitié droite : longitudinale), fûts en traits fins. */
+  function semPlanScene(g, bars, u) {
+    const sc = new Scene(u), { B, L } = g, c = 0.05;
+    sc.poly([[0, 0], [L, 0], [L, B], [0, B]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    (g.cols || []).forEach((x) => sc.circle([x, B / 2], (g.D || 1.2) / 2, { color: DIM, w: 0.7, dash: '5 4' }));
+    sc.line([L / 2, -0.4], [L / 2, B + 0.4], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' });
+    let k = 0;
+    bars.forEach((b) => {
+      if (!b.plan || b.plan.y !== 'inf') return;
+      const col = barColor(b), n = F.barCount(b);
+      if (b.plan.dir === 'T') { for (let i = 0; i < n; i++) { const x = c + b.esp * i; if (x > L / 2) break; sc.line([x, c], [x, B - c], { color: col, w: 0.8, layer: 'ACIERS', barId: b.id }); } dalleTag(sc, [L * 0.25, B * 0.5], [L * 0.25 + 0.6, B + 0.5], b, nbLab(b), u); }
+      else { for (let i = 0; i < n; i++) { const y = c + b.esp * i; if (y > B - c) break; sc.line([L / 2, y], [L - c, y], { color: col, w: 0.8, layer: 'ACIERS', barId: b.id }); } dalleTag(sc, [L * 0.75, B * 0.3], [L * 0.75 + 0.6, -0.5], b, nbLab(b), u); }
+      k++;
+    });
     return sc;
   }
   function dalleLongiScene(g, bars, params, u) {
@@ -1507,5 +1547,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, barPath, dotPositions, outline };
 });
