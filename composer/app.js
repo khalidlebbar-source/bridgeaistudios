@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('faconXls', 'Bordereau de façonnage et métré par élément (Excel)', 'dxf') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -920,6 +920,7 @@
       + `<tr class="grand"><td></td><td class="l">TOTAL TTC ARRONDI</td><td></td><td></td><td></td><td>${f0(B.ttc)}</td><td></td></tr></tbody></table>`
       + `<div class="bpk"><div><span>Coût du m² de tablier</span><b>${f0(B.parM2)} ${esc(dv)} HT/m²</b></div><div><span>Surface du tablier</span><b>${fx(B.surf, 0)} m²</b><small>${fr(M.W, 2)} m × ${fr(M.Ldeck, 2)} m</small></div><div><span>Total TTC</span><b>${f0(B.ttc)} ${esc(dv)}</b></div></div>`
       + '<p class="hint">Quantités calculées sur l’ouvrage configuré (elles suivent le panneau de contrôle). Prix unitaires du modèle KLE (BPDE PK145, déc. 2025) en grisé : saisissez un prix pour le remplacer, videz la case pour revenir au modèle.</p></div>';
+    try { h += ratiosHTML(); } catch (e) { console.error(e); }
     return h;
   }
   function metreParams() {
@@ -2170,6 +2171,7 @@
       case 'pdf': buildPrint(); window.print(); return;
       case 'zipAll': dossierDialog(); return;
       case 'ferrPar': ferrParDialog(); return;
+      case 'faconXls': download((S.projet.code || codeDef()) + '-FACONNAGE-METRE-' + (S.projet.version || 'V01') + '.xlsx', faconXLSX(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return;
       case 'verif': verifDossier().then((r) => verifReport(r)); return;
       case 'consist': consistUI(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
@@ -2643,6 +2645,7 @@
       zip.file(`${code}-METRE-ESTIMATIF-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Métré et estimation</title><style>${css}\nhtml,body{height:auto;overflow:auto;background:#fff}body{padding:20px}</style></head><body><div class="dock-b">${metreHTML()}</div></body></html>`);
       buildPrint();
       zip.file(`${code}-NOTE-PREDIMENSIONNEMENT-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Note de prédimensionnement</title><style>${css}\n#print{display:block!important;max-width:190mm;margin:0 auto}html,body{height:auto;overflow:auto;background:#fff}</style></head><body><div id="print">${$('#print').innerHTML}</div><script>/* Imprimer en PDF : Ctrl+P */</script></body></html>`);
+      try { zip.file(`${code}-FACONNAGE-METRE-${ver}.xlsx`, faconXLSX()); } catch (e) { console.error(e); }
       zip.file(`${code}-PROJET-${ver}.json`, JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2));
       msg('Compression…', (L.length + 2) / (L.length + 3)); await pause();
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
@@ -2736,6 +2739,81 @@
       const c = +(fm.querySelector('input[name=c]:checked') || { value: 0.03 }).value, cf = parseFloat(String(fm.cf.value).replace(',', '.')) / 100, r = +(fm.querySelector('input[name=r]:checked') || { value: 50 }).value;
       S.ferrPar = { c, cf: cf >= 0.02 && cf <= 0.12 ? cf : 0.05, recouv: r }; close();
       dosNext = { lab: 'Enrobages et recouvrement', txt: cm(c) + ' / ' + cm(S.ferrPar.cf) + ' cm, ' + r + ' Ø' }; S = C.normalize(S); recompute(true); if (then) then(); });
+  }
+  /* ───────── Quantités d'aciers et de béton tirées des planches de ferraillage ───────── */
+  const ML_ = { 6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 14: 1.208, 16: 1.578, 20: 2.466, 25: 3.854, 32: 6.313, 40: 9.864 };
+  function ferrSets() {   // [{ v, lab, key, R }] pour chaque planche de ferraillage du dossier
+    const out = []; if (!C.coffrageList) return out;
+    C.coffrageList(M).forEach(([v, lab]) => { const fv = FER_V[v]; if (!fv || !C[fv[1]]) return; try { const q = C[fv[1]](M); if (q && q.R && q.R.rows) out.push({ v, lab, key: fv[0], R: q.R }); } catch (e) { /* planche indisponible */ } });
+    return out;
+  }
+  const VOL = {   // volume (m³) et coffrage (m²) d'un élément, d'après la géométrie du calcul
+    sem: (g) => [g.B * g.L * g.e, 2 * (g.B + g.L) * g.e],
+    fut: (g) => (g.rect ? [g.D * (g.b || g.D) * g.H, 2 * (g.D + (g.b || g.D)) * g.H] : [Math.PI * g.D * g.D / 4 * g.H, Math.PI * g.D * g.H]),
+    chev: (g) => [g.b * g.h * g.L, 2 * g.h * g.L + 2 * g.b * g.h + g.b * g.L],
+    gg: (g) => [g.egg * g.hgg * g.Lgg + 0.3 * 0.3 * g.Lgg, 2 * g.hgg * g.Lgg],
+    butee: (g) => [g.lb * g.bb * g.hb * (g.n || 1), 2 * (g.lb + g.bb) * g.hb * (g.n || 1)],
+    boss: (g) => { const A = (g.Ab || g.a + 0.1) * (g.Bb || g.b + 0.1) * 0.15 * (g.n || 1); return [A, 2 * ((g.Ab || 0.4) + (g.Bb || 0.5)) * 0.15 * (g.n || 1)]; },
+    pieu: (g) => [Math.PI * g.D * g.D / 4 * (g.Lp || 15), 0],
+    dt: (g) => [g.Ld * g.B * g.e, 2 * (g.Ld + g.B) * g.e],
+    mr: (g) => [g.L * (g.h + g.h2) / 2 * g.e, g.L * (g.h + g.h2)],
+  };
+  function elemQuant() {   // éléments : nombre, béton, coffrage, aciers, ratio
+    const rows = [], sets = ferrSets();
+    sets.forEach(({ lab, R, key }) => {
+      const comps = R.comps || (R.struct && VOL[R.struct] ? [{ struct: R.struct, g: R.geom, bars: R.bars, grp: lab.replace(/^Ferraillage\s+/i, '') }] : null);
+      if (!comps) return;
+      comps.forEach((c) => { const f = VOL[c.struct]; if (!f || !c.g) return;
+        const ids = new Set((c.bars || []).map((b) => String(b.id))), rr = R.rows.filter((r) => ids.has(String(r.barId))), kg = rr.reduce((a, r) => a + (r.masse || 0), 0);
+        const nbE = rr.length ? Math.max(...rr.map((r) => r.nbElem || 1)) : 1, xN = !R.comps && nbE === 1 ? (c.g.nDT || c.g.nMR || 1) : 1, nb = nbE * xN, mu = c.mult || 1, [v, cf] = f(c.g);   // nomenclature d'un seul élément : × nombre d'éléments
+        if (!(v > 0)) return;
+        rows.push({ part: lab.replace(/^Ferraillage\s+/i, '').replace(/^./, (x) => x.toUpperCase()), el: c.grp || c.struct, nb: nb * mu, vol: v * nb * mu, coff: cf * nb * mu, kg: kg * xN }); });
+    });
+    // tablier : béton du métré, aciers des planches de ferraillage du tablier
+    const tabV = (M.metres || []).filter((m) => m.u === 'm³' && /^1\./.test(m.code)).reduce((a, m) => a + m.q, 0), tabC = (M.metres || []).filter((m) => m.u === 'm²' && /^1\./.test(m.code) && /offrage/i.test(m.des)).reduce((a, m) => a + m.q, 0);
+    const tabK = sets.filter((x) => ['dalle', 'poutre', 'hourdis', 'entretoise'].includes(x.key)).reduce((a, x) => { const g = x.R.geom || {}, k = x.key === 'poutre' ? (g.nP || 1) * (g.nT || 1) : x.key === 'entretoise' ? (g.nE || 1) : 1; return a + k * x.R.rows.reduce((b, r) => b + (r.masse || 0), 0); }, 0);   // nomenclature d'une poutre, d'une entretoise : × nombre
+    if (tabV > 0 && tabK > 0) rows.unshift({ part: 'Tablier', el: M.T.famille === 'poutres' ? 'Poutres, hourdis, entretoises' : 'Dalle', nb: 1, vol: tabV, coff: tabC, kg: tabK });
+    return rows;
+  }
+  function ratiosHTML() {
+    const R = elemQuant(); if (!R.length) return '';
+    const f = (v, d) => fx(v, d), tot = R.reduce((a, r) => [a[0] + r.vol, a[1] + r.coff, a[2] + r.kg], [0, 0, 0]);
+    return `<h4 style="margin-top:18px">Béton, coffrage et aciers par élément <small>d’après les planches de ferraillage — ratio à comparer avec vos ratios habituels</small></h4><table class="t"><thead><tr><th class="l">Partie</th><th class="l">Élément</th><th>Nombre</th><th>Béton (m³)</th><th>Coffrage (m²)</th><th>Aciers (kg)</th><th>Ratio (kg/m³)</th></tr></thead><tbody>`
+      + R.map((r) => `<tr><td class="l">${esc(r.part)}</td><td class="l">${esc(r.el)}</td><td>${r.nb}</td><td>${f(r.vol, 1)}</td><td>${f(r.coff, 0)}</td><td>${f(r.kg, 0)}</td><td><b>${f(r.kg / r.vol, 0)}</b></td></tr>`).join('')
+      + `<tr><td class="l"><b>Total</b></td><td></td><td></td><td><b>${f(tot[0], 1)}</b></td><td><b>${f(tot[1], 0)}</b></td><td><b>${f(tot[2], 0)}</b></td><td><b>${f(tot[2] / tot[0], 0)}</b></td></tr></tbody></table>`;
+  }
+  /* commande en barres de 12 m : découpe par la méthode « première place, ordre décroissant » */
+  function cutting(pieces, Lc) {
+    const bins = []; pieces.slice().sort((a, b) => b - a).forEach((l) => { if (l > Lc + 1e-9) { bins.push(l); return; } let k = -1, best = Infinity; for (let i = 0; i < bins.length; i++) { const r = Lc - bins[i]; if (r >= l - 1e-9 && r - l < best) { best = r - l; k = i; } } if (k < 0) bins.push(l); else bins[k] += l; });
+    const n = bins.reduce((a, u) => a + Math.max(1, Math.ceil(u / Lc - 1e-9)), 0), used = pieces.reduce((a, l) => a + l, 0);
+    return { n, chute: Math.max(0, n * Lc - used) };
+  }
+  function faconXLSX() {
+    const sets = ferrSets(), ST = { txt: 0, b: 1, n2: 2, n0: 3, b0: 4, hd: 5, b2: 6, ti: 8, it: 9, n3: 13, b3: 17 }, ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom;
+    const shp = (r) => (r.shape && r.shape.segs ? r.shape.segs.map((q) => String(q.l.toFixed(3)).replace(/0+$/, '').replace(/\.$/, '')).join(' / ') : '') + ((r.shape && r.shape.hooks || []).some((h) => h) ? ' (crochets ' + r.shape.hooks.join('° / ') + '°)' : '');
+    // 1. façonnage
+    const F1 = [[{ v: 'BORDEREAU DE FAÇONNAGE DES ACIERS', s: ST.ti }], [{ v: ouv, s: ST.it }], [], ['Planche', 'Repère', 'Type', 'Ø', 'Façonnage (m)', 'Mandrin (cm)', 'Nombre total', 'L unitaire (m)', 'L totale (m)', 'Masse (kg)'].map((v) => ({ v, s: ST.hd }))];
+    const pieces = {}; let r0 = F1.length + 1;
+    sets.forEach(({ lab, R }) => R.rows.forEach((r) => { const rr = F1.length + 1;
+      F1.push([lab.replace(/^Ferraillage\s+/i, ''), String(r.id), r.type || 'HA', { v: r.d, s: ST.n0 }, shp(r), r.D ? { v: Math.round(r.D * 1000) / 10, s: ST.n2 } : '', { v: r.total, s: ST.n0 }, { v: r.L, s: ST.n3 }, { f: `G${rr}*H${rr}`, v: r.Ltot, s: ST.n2 }, { f: `I${rr}*${ML_[r.d] || 0}`, v: r.masse, s: ST.n2 }]);
+      const k = (r.type || 'HA') + r.d; (pieces[k] = pieces[k] || { d: r.d, t: r.type || 'HA', L: [] }); for (let i = 0; i < Math.min(r.total, 20000); i++) pieces[k].L.push(r.L); }));
+    const rN = F1.length; F1.push([{ v: 'TOTAL', s: ST.b }, '', '', '', '', '', '', '', { f: `SUM(I${r0}:I${rN})`, s: ST.b2 }, { f: `SUM(J${r0}:J${rN})`, s: ST.b2 }]);
+    // 2. récapitulatif par Ø et commande en barres de 12 m
+    const F2 = [[{ v: 'RÉCAPITULATIF PAR DIAMÈTRE ET COMMANDE EN BARRES DE 12 m', s: ST.ti }], [{ v: ouv + ' — découpe optimisée (méthode « première place, ordre décroissant »), sans chute réutilisée', s: ST.it }], [],
+      ['Type', 'Ø', 'Masse linéique (kg/m)', 'L totale (m)', 'Masse (kg)', 'Barres de 12 m à commander', 'Masse commandée (kg)', 'Chute (m)', 'Taux de chute'].map((v) => ({ v, s: ST.hd }))];
+    const q0 = F2.length + 1;
+    Object.keys(pieces).sort((a, b) => pieces[a].d - pieces[b].d).forEach((k) => { const P = pieces[k], cu = cutting(P.L, 12), rr = F2.length + 1, Lt = P.L.reduce((a, l) => a + l, 0);
+      F2.push([P.t, { v: P.d, s: ST.n0 }, { v: ML_[P.d] || 0, s: ST.n3 }, { f: `SUMIFS('Façonnage'!I:I,'Façonnage'!D:D,B${rr},'Façonnage'!C:C,A${rr})`, v: Lt, s: ST.n2 }, { f: `D${rr}*C${rr}`, v: Lt * (ML_[P.d] || 0), s: ST.n2 }, { v: cu.n, s: ST.n0 }, { f: `F${rr}*12*C${rr}`, v: cu.n * 12 * (ML_[P.d] || 0), s: ST.n2 }, { f: `F${rr}*12-D${rr}`, v: cu.chute, s: ST.n2 }, { f: `IF(F${rr}>0,H${rr}/(F${rr}*12),0)`, v: cu.chute / Math.max(1, cu.n * 12), s: 12 }]); });
+    const qN = F2.length; F2.push([{ v: 'TOTAL', s: ST.b }, '', '', { f: `SUM(D${q0}:D${qN})`, s: ST.b2 }, { f: `SUM(E${q0}:E${qN})`, s: ST.b2 }, { f: `SUM(F${q0}:F${qN})`, s: ST.b0 }, { f: `SUM(G${q0}:G${qN})`, s: ST.b2 }, { f: `SUM(H${q0}:H${qN})`, s: ST.b2 }, '']);
+    // 3. métré béton par élément
+    const E = elemQuant(), F3 = [[{ v: 'BÉTON, COFFRAGE ET ACIERS PAR ÉLÉMENT', s: ST.ti }], [{ v: ouv, s: ST.it }], [], ['Partie', 'Élément', 'Nombre', 'Béton (m³)', 'Coffrage (m²)', 'Aciers (kg)', 'Ratio (kg/m³)', 'Ratio habituel KLE (à saisir)'].map((v) => ({ v, s: ST.hd }))];
+    const e0 = F3.length + 1; E.forEach((r) => { const rr = F3.length + 1; F3.push([r.part, r.el, { v: r.nb, s: ST.n0 }, { v: r.vol, s: ST.n2 }, { v: r.coff, s: ST.n2 }, { v: r.kg, s: ST.n0 }, { f: `IF(D${rr}>0,F${rr}/D${rr},0)`, v: r.kg / r.vol, s: ST.n0 }, '']); });
+    const eN = F3.length; F3.push([{ v: 'TOTAL', s: ST.b }, '', '', { f: `SUM(D${e0}:D${eN})`, s: ST.b2 }, { f: `SUM(E${e0}:E${eN})`, s: ST.b2 }, { f: `SUM(F${e0}:F${eN})`, s: ST.b0 }, { f: `IF(D${eN + 1}>0,F${eN + 1}/D${eN + 1},0)`, s: ST.b0 }, '']);
+    return C.xlsxWorkbook([
+      { name: 'Façonnage', rows: F1, cols: [20, 8, 6, 5, 34, 9, 10, 11, 12, 12], freeze: 4, landscape: true, active: true },
+      { name: 'Commande 12 m', rows: F2, cols: [7, 6, 10, 12, 12, 14, 14, 10, 10], freeze: 4, landscape: true },
+      { name: 'Béton par élément', rows: F3, cols: [14, 30, 9, 12, 12, 12, 12, 16], freeze: 4, landscape: true },
+    ]);
   }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';
