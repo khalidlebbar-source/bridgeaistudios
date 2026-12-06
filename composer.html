@@ -153,7 +153,37 @@ table.pg{width:100%;border-collapse:collapse;table-layout:fixed}
 .canvas [data-tag]{cursor:pointer}
 .canvas.panmode{cursor:move}
 .stage.split3>.canvas{right:320px}
-.stage.splitL>.canvas,.stage.splitL>.tpane{left:300px}
+.stage.splitL>.tpane{left:300px}
+.pc{box-shadow:4px 0 18px rgba(20,30,50,.13);transition:transform .18s ease}
+.stage.pcOn>.canvas>.mepbar,.stage.pcOn>.canvas>.vinfo{left:312px}
+.stage>.canvas>.vinfo{top:auto;bottom:8px}
+.stage>.canvas>.mepbar{left:34px}
+.pc.min{transform:translateX(-102%);box-shadow:none}
+.pc .pch{padding-right:34px}
+.pc .pcx{position:absolute;right:8px;top:9px;width:24px;height:24px;border:1px solid var(--line);border-radius:5px;background:#fff;cursor:pointer;color:#2c4a7a;font-size:13px;line-height:1}
+.pc .pcx:hover{border-color:var(--acc);background:#eaf1fd}
+.pcrail{position:absolute;left:0;top:14px;z-index:3;writing-mode:vertical-rl;transform:rotate(180deg);border:1px solid var(--line);border-left:none;border-radius:6px 0 0 6px;background:#fff;box-shadow:2px 2px 8px rgba(20,30,50,.12);padding:12px 5px;cursor:pointer;font:inherit;font-size:12px;font-weight:600;letter-spacing:.06em;color:#2c4a7a;display:flex;gap:6px;align-items:center}
+.pcrail:hover{background:#eaf1fd}
+.pcrail span{transform:rotate(90deg)}
+.nvb{display:flex;align-items:center;gap:1px;margin:0 6px 3px 0;flex:none}
+.nva,.nvc{border:1px solid var(--line);background:#fff;height:24px;cursor:pointer;font:inherit;font-size:12px;color:#2c4a7a}
+.nva{width:24px;font-size:15px;line-height:1;border-radius:4px}.nva:disabled{opacity:.35;cursor:default}
+.nvc{padding:0 8px;border-radius:4px;font-weight:600;white-space:nowrap}
+.nva:hover:not(:disabled),.nvc:hover{border-color:var(--acc);background:#eaf1fd}
+.nvg{display:flex;gap:1px;margin:0 8px 3px 0;padding:2px;background:#dfe3ea;border-radius:6px;flex:none}
+.gtab{border:none;background:none;padding:3px 10px;border-radius:4px;cursor:pointer;font:inherit;font-size:12.5px;color:#3a4352;white-space:nowrap;display:flex;align-items:center;gap:5px}
+.gtab i{font-style:normal;font-size:10px;background:#c9d0db;color:#3a4352;border-radius:8px;padding:0 5px}
+.gtab.on{background:#fff;color:var(--acc2);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.12)}.gtab.on i{background:var(--acc);color:#fff}
+.gtab:hover:not(.on){background:#eef1f5}
+.navdlg{position:fixed;inset:0;background:rgba(20,28,40,.28);z-index:60;display:flex;justify-content:center;align-items:flex-start;padding-top:9vh}
+.navbox{width:min(720px,92vw);max-height:76vh;background:#fff;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}
+.navbox input{border:none;border-bottom:1px solid var(--line);padding:14px 16px;font:inherit;font-size:15px;outline:none}
+.navl{overflow-y:auto;padding:6px 10px 12px;columns:2;column-gap:14px}
+.navl section{break-inside:avoid;margin-bottom:8px}
+.navl h5{margin:8px 4px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:#6b7383}
+.navl button{display:flex;gap:8px;align-items:baseline;width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:5px;padding:5px 6px;cursor:pointer;font:inherit;font-size:13px;color:#1b2230}
+.navl button b{min-width:20px;color:#8a93a3;font-weight:600;font-size:11px;text-align:right}
+.navl button:hover,.navl button.hl{background:#eef3fc;border-color:#c9dbf7}.navl button.on{background:#eaf1fd;color:var(--acc2);font-weight:600}
 .bpde{max-width:1100px;margin:0 auto}
 .bpde .bph{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:4px 0 8px}
 .bpde .bph b{display:block;font-size:14px;letter-spacing:.04em}
@@ -669,6 +699,7 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
     </div>
     <div class="stage">
       <aside class="pc" id="pc" hidden aria-label="Panneau de contrôle"></aside>
+      <button type="button" class="pcrail" id="pcRail" data-cmd="pcMin" hidden title="Ouvrir le panneau de contrôle (touche D)">Données<span>»</span></button>
       <div class="canvas" id="cv">
         <div id="svgHost"></div>
         <svg class="axes" id="axes2d" viewBox="0 0 46 46" aria-hidden="true"><path d="M8 38h30M8 38V8" stroke="#c92a2a" stroke-width="1.4" fill="none"/><path d="M38 38l-5-3v6zM8 8l-3 5h6z" fill="#c92a2a"/><text x="40" y="41" font-size="9" fill="#c92a2a">X</text><text x="11" y="9" font-size="9" fill="#c92a2a">Z</text></svg>
@@ -714,6 +745,6 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/wizard.js?v=16"></script>
 <script src="composer/vitrine.js?v=8"></script>
 <script src="composer/mep.js?v=k20261206"></script>
-<script src="composer/app.js?v=p20261206"></script>
+<script src="composer/app.js?v=s20261206"></script>
 </body>
 </html>

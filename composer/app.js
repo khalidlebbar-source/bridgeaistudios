@@ -630,6 +630,9 @@
   const pcOpen = new Set(), pcShut = new Set();
   let pcStep = 'gen';   // étape affichée dans la carte
   const pcGrp = {};   // groupe de cotes ouvert, par étape
+  let pcMin = false, trvOpen = false;
+  try { pcMin = !!JSON.parse(localStorage.getItem(UIKEY) || '{}').pcMin; } catch (e) { /* stockage indisponible */ }
+  function pcMinSet(v) { pcMin = v; saveUI('pcMin', v); const pe = $('#pc'); pe.classList.toggle('min', v); const r = $('#pcRail'); if (r) r.hidden = !v || pe.hidden; pe.parentElement.classList.toggle('pcOn', !v && !pe.hidden); if (!v) renderPC(); if (vbBase && !isTable() && view !== '3d') fitView(); }
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   /* familles d'ouvrages (carte du Composer) */
   const FAMS = {
@@ -668,7 +671,7 @@
     const GS = globalS(), S = SV();   // le panneau lit le pont actif (deux ouvrages) ou l'ouvrage entier
     const rail = S.usage === 'rail', n = S.travees.length, tab = (x) => `<table class="pg"><tbody>${x}</tbody></table>`;
     const sec = (k, t, sub, body) => (k !== pcStep ? '' : `<div class="pcs pcsx" data-pc="${k}">${sub ? `<div class="pcsub">${sub}</div>` : ''}${body}</div>`);
-    let h = `<div class="pch"><b>PANNEAU DE CONTRÔLE</b><small>${esc(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — ${n} travée${n > 1 ? 's' : ''} · ${fr(M.Ltot, 2)} m · W ${fr(M.W, 2)} m</small></div>`;
+    let h = `<div class="pch"><button type="button" class="pcx" data-cmd="pcMin" title="Replier le panneau (touche D) — le plan garde toute la largeur" aria-label="Replier le panneau">«</button><b>PANNEAU DE CONTRÔLE</b><small>${esc(S.projet.ouvrage || S.projet.nom || 'Ouvrage')} — ${n} travée${n > 1 ? 's' : ''} · ${fr(M.Ltot, 2)} m · W ${fr(M.W, 2)} m</small></div>`;
     if (GS.tablier.jumeaux) {
       const d2 = !!GS.tablier.deux;
       h += `<div class="pcj"><label><input type="checkbox" data-k="tablier.deux" data-chk="1"${d2 ? ' checked' : ''}> Tabliers jumelés : <b>deux ouvrages distincts</b></label>`
@@ -699,7 +702,9 @@
     h += sec('gen', 'Général', '', tab(
       pSel('Type d’ouvrage', 'usage', [['route', 'Pont-route'], ['rail', 'Pont-rail']])
       + `<tr><td>Nombre de travées</td><td class="v"><div class="pcn"><button type="button" class="mini" data-cmd="delSpan"${n <= 1 ? ' disabled' : ''} title="Retirer la dernière travée">−</button><b>${n}</b><button type="button" class="mini" data-cmd="addSpan"${n >= 12 ? ' disabled' : ''} title="Ajouter une travée">+</button></div></td></tr>`
-      + S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('')
+      + `<tr><td title="Saisie rapide : 30 + 35 + 30, 9×41,5 ou 30 3x35 30">Travées (m)</td><td class="v"><input type="text" class="txt" data-k="travees.all" data-txt="1" value="${esc(trvStr(S.travees))}" placeholder="ex. 30 + 3×35 + 30" aria-label="Travées, saisie rapide"></td></tr>`
+      + `<tr class="btns"><td colspan="2"><button type="button" class="mini" data-cmd="trvAll">${trvOpen ? '▾' : '▸'} Détail par travée</button> <small class="mute">L = ${fr(S.travees.reduce((a, b) => a + b, 0), 2)} m</small></td></tr>`
+      + (trvOpen ? S.travees.map((L, i) => pNum('Travée ' + (i + 1) + ' (' + M.supports[i].id + ' → ' + M.supports[i + 1].id + ')', 'travees.' + i, 'm')).join('') : '')
       + (n > 2 ? `<tr><td title="Tablier tronçonné : joints de chaussée intermédiaires sur des piles">Modules (joints intermédiaires)</td><td class="v"><input type="text" class="txt" data-k="tablier.modules" data-txt="1" value="${esc((S.tablier.modules || []).map((j) => 'P' + j).join(', '))}" placeholder="aucun — ex. P3, P6" aria-label="Piles de joint"></td></tr>`
         + `<tr class="btns"><td colspan="2"><span class="mute">Répartir en </span>${[1, 2, 3, 4].filter((k) => k <= n).map((k) => `<button type="button" class="mini" data-pcx="mod:${k}">${k} module${k > 1 ? 's' : ''}</button>`).join(' ')}${M.modules && M.modules.length > 1 ? ' <small>' + M.modules.map((m) => (m.b - m.a)).join(' + ') + ' travées</small>' : ''}</td></tr>`
  : '')
@@ -956,12 +961,37 @@
     const nW = M ? M.warn.length : 0;
     const nP = M && C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1;
     const V2 = [].concat(nP > 1 ? Array.from({ length: nP }, (_, i) => [i ? 'plan' + (i + 1) : 'plan', 'Plan d’ensemble — planche ' + (i + 1)]) : [['plan', 'Plan d’ensemble']], M && C.coffrageList ? C.coffrageList(M) : [], [['metre', 'Métré & estimation']], VIEWS.slice(1));
-    let h = V2.map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}" data-cmd="view" data-arg="${v}">${l}</button>`).join('');
+    NAV = V2;
+    const gOf = (v, l) => (/^plan/.test(v) ? 'ens' : v === 'metre' ? 'met' : v === '3d' ? '3d' : /^Ferraillage/i.test(l) ? 'fer' : /^Coffrage/i.test(l) ? 'cof' : 'equ');
+    const GN = [['ens', 'Ensemble'], ['cof', 'Coffrage'], ['fer', 'Ferraillage'], ['equ', 'Équipements'], ['met', 'Métré'], ['3d', '3D']];
+    const cur = V2.find((x) => x[0] === view), gc = cur ? gOf(cur[0], cur[1]) : (isTable() ? null : 'ens'), iC = V2.findIndex((x) => x[0] === view);
+    const short = (l, g) => (g === 'ens' ? l.replace(/^Plan d’ensemble(?: — planche )?/, 'Planche ') .replace(/^Planche $/, 'Planche 1') : l.replace(/^(Coffrage|Ferraillage)\s+/i, '').replace(/^./, (c) => c.toUpperCase()));
+    let h = `<span class="nvb"><button class="nva" data-cmd="navStep" data-arg="-1" title="Planche précédente (Page préc.)" aria-label="Planche précédente"${iC <= 0 ? ' disabled' : ''}>‹</button><button class="nvc" data-cmd="navAll" title="Toutes les planches (Ctrl+K)">${iC >= 0 ? iC + 1 : '–'} / ${V2.length} ▾</button><button class="nva" data-cmd="navStep" data-arg="1" title="Planche suivante (Page suiv.)" aria-label="Planche suivante"${iC < 0 || iC >= V2.length - 1 ? ' disabled' : ''}>›</button></span>`;
+    h += '<span class="nvg">' + GN.map(([g, l]) => { const its = V2.filter((x) => gOf(x[0], x[1]) === g); if (!its.length) return ''; return `<button class="gtab${g === gc ? ' on' : ''}" data-cmd="view" data-arg="${g === gc && cur ? cur[0] : its[0][0]}">${l}${its.length > 1 ? `<i>${its.length}</i>` : ''}</button>`; }).join('') + '</span>';
+    h += V2.filter((x) => gOf(x[0], x[1]) === gc && V2.filter((y) => gOf(y[0], y[1]) === gc).length > 1).map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}" data-cmd="view" data-arg="${v}" title="${esc(l)}">${esc(short(l, gc))}</button>`).join('');
     h += openT.map((k) => `<span class="dtab tt${view === 't:' + k ? ' on' : ''}" data-cmd="tab" data-arg="${k}" role="button" tabindex="0">${ico(k)}${TABLES[k]}${k === 'msg' && nW ? `<span class="bd">${nW}</span>` : ''}<button class="dx" data-cmd="closeT" data-arg="${k}" title="Fermer" aria-label="Fermer ${TABLES[k]}">×</button></span>`).join('');
     $('#dtabsList').innerHTML = h;
     renderVtools();
   }
 
+  let NAV = [];
+  function navStep(d) { const i = NAV.findIndex((x) => x[0] === view), j = i < 0 ? 0 : Math.min(NAV.length - 1, Math.max(0, i + d)); if (NAV[j] && NAV[j][0] !== view) setView(NAV[j][0]); }
+  function navAll() {   // sommaire des planches, par groupe — recherche au clavier
+    let d = document.getElementById('navDlg'); if (d) { d.remove(); return; }
+    d = document.createElement('div'); d.id = 'navDlg'; d.className = 'navdlg';
+    const gOf = (v, l) => (/^plan/.test(v) ? 'Plans d’ensemble' : v === 'metre' ? 'Métré & estimation' : v === '3d' ? 'Vue 3D' : /^Ferraillage/i.test(l) ? 'Plans de ferraillage' : /^Coffrage/i.test(l) ? 'Plans de coffrage' : 'Équipements & détails');
+    const G = {}; NAV.forEach((x, i) => { (G[gOf(x[0], x[1])] = G[gOf(x[0], x[1])] || []).push([x[0], x[1], i]); });
+    d.innerHTML = `<div class="navbox" role="dialog" aria-label="Planches"><input type="search" placeholder="Rechercher une planche…  (↑ ↓ Entrée)" aria-label="Rechercher une planche"><div class="navl">${Object.keys(G).map((g) => `<section><h5>${g}</h5>${G[g].map(([v, l, i]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}"><b>${i + 1}</b>${esc(l)}</button>`).join('')}</section>`).join('')}</div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector('input'), bts = () => [...d.querySelectorAll('.navl button')].filter((b) => !b.hidden);
+    const go = (b) => { d.remove(); if (b) setView(b.dataset.v); };
+    inp.addEventListener('input', () => { const q = inp.value.trim().toLowerCase(); d.querySelectorAll('.navl button').forEach((b) => { b.hidden = q && !b.textContent.toLowerCase().includes(q); }); d.querySelectorAll('.navl section').forEach((s) => { s.hidden = !s.querySelector('button:not([hidden])'); }); const L = bts(); L.forEach((b, k) => b.classList.toggle('hl', k === 0)); });
+    d.addEventListener('keydown', (ev) => { const L = bts(), k = L.findIndex((b) => b.classList.contains('hl'));
+      if (ev.key === 'Escape') { ev.stopPropagation(); go(null); } else if (ev.key === 'Enter') { ev.preventDefault(); go(L[k >= 0 ? k : 0]); }
+      else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const j = Math.max(0, Math.min(L.length - 1, (k < 0 ? L.findIndex((b) => b.classList.contains('on')) : k) + (ev.key === 'ArrowDown' ? 1 : -1))); L.forEach((b, q) => b.classList.toggle('hl', q === j)); if (L[j]) L[j].scrollIntoView({ block: 'nearest' }); } });
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('.navl button'); if (b) go(b); else if (ev.target === d) go(null); });
+    inp.focus();
+  }
   function renderView() {
     { const mb = cv.querySelector(':scope > .mepbar'); if (mb && !(view.startsWith('plan') || view.startsWith('cof:'))) mb.hidden = true; }   // mise en page : planches seulement
     if (isTable() || view === '3d') closePop();
@@ -969,10 +999,10 @@
     const tp = $('#tpane');
     if (isTable()) { cv.hidden = true; tp.hidden = false; renderTable(); return; }
     if (view === 'metre') {   // bordereau des prix — détail estimatif, à côté des plans
-      cv.hidden = true; tp.hidden = false; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; cv.parentElement.classList.toggle('splitL', sh); if (sh && !was) renderPC(); }
+      cv.hidden = true; tp.hidden = false; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; pe.classList.toggle('min', pcMin); $('#pcRail').hidden = !sh || !pcMin; cv.parentElement.classList.toggle('pcOn', sh && !pcMin); cv.parentElement.classList.toggle('splitL', sh && view === 'metre' && !pcMin); if (sh && !was) renderPC(); }
       $('#ph3').hidden = true; cv.parentElement.classList.remove('split3'); $('#res').innerHTML = metreHTML(); return;
     }
-    cv.hidden = false; tp.hidden = true; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; cv.parentElement.classList.toggle('splitL', sh); if (sh && !was) renderPC(); } $('#ph3').hidden = view !== '3d'; cv.parentElement.classList.toggle('split3', view === '3d'); if (view !== '3d') stopSeq();
+    cv.hidden = false; tp.hidden = true; { const sh = pcShown(), pe = $('#pc'), was = !pe.hidden; pe.hidden = !sh; pe.classList.toggle('min', pcMin); $('#pcRail').hidden = !sh || !pcMin; cv.parentElement.classList.toggle('pcOn', sh && !pcMin); cv.parentElement.classList.toggle('splitL', sh && view === 'metre' && !pcMin); if (sh && !was) renderPC(); } $('#ph3').hidden = view !== '3d'; cv.parentElement.classList.toggle('split3', view === '3d'); if (view !== '3d') stopSeq();
     const cw = Math.max(260, cv.clientWidth), ch = Math.max(180, cv.clientHeight);
     if (view === 'diag') {
       $('#axes2d').style.display = 'none';
@@ -1012,7 +1042,7 @@
     el.removeAttribute('width'); el.removeAttribute('height');
     const nb = el.getAttribute('viewBox').split(/\s+/).map(Number), keep = vb && vbBase && lastVB === view && nb.every((v, i) => Math.abs(v - vbBase[i]) < 1e-6);
     vbBase = nb; lastVB = view;
-    if (keep) applyVB(); else vb = vbBase.slice();
+    if (keep) applyVB(); else { vb = fitVB(); applyVB(); }
     applySel();
     mepBar(); ferrEdUI();
     $('#vinfo').textContent = view.startsWith('cof:') ? 'Plan de coffrage · cliquez une vue pour modifier l’élément' : view.startsWith('plan') ? 'Plan d’ensemble · cliquez une vue ou un élément pour le modifier'
@@ -1300,7 +1330,15 @@
   function fitView() {
     if (view === 'diag' || isTable()) return;
     if (view === '3d') { Object.assign(cam3, { zoom: 1, panX: 0, panY: 0 }); draw3D(); }
-    else if (vbBase) { vb = vbBase.slice(); applyVB(); }
+    else if (vbBase) { vb = fitVB(); applyVB(); }
+  }
+  /* cadrage : la planche se centre dans la zone libre à droite du panneau ouvert, sans être réduite (échelle du cadrage pleine largeur conservée au minimum) */
+  function fitVB() {
+    const w = cv.clientWidth, h = cv.clientHeight, p = cv.parentElement.classList.contains('pcOn') && (view.startsWith('plan') || view.startsWith('cof:')) ? $('#pc').offsetWidth : 0;
+    if (!vbBase || !w || !h || !p) return vbBase.slice();
+    const [X, Y, W, H] = vbBase, sF = Math.min(w / W, h / H), sV = Math.min((w - p) / W, h / H), sc = Math.max(sF, sV);
+    const cx = sV >= sF * 0.999 ? p + (w - p) / 2 : Math.min(w / 2 + p / 2, p + W * sc / 2);
+    return [X + W / 2 - cx / sc, Y + H / 2 - h / (2 * sc), w / sc, h / sc];
   }
   function zoomAt(f, cx, cy) {
     if (view === '3d') { cam3.zoom = Math.min(30, Math.max(0.2, cam3.zoom / f)); draw3D(); return; }
@@ -1836,7 +1874,11 @@
     if (C.typeStatus(S.tablier.type, S.travees, v).k === 'hors') { S.tablier.type = D.tablier.type; S.tablier.continu = null; S.tablier.h = 0; }
     if (S.projet.nom === C.defaults(v === 'rail' ? 'route' : 'rail').projet.nom) S.projet.nom = D.projet.nom;
   }
+  /* travées : « 30 + 35 + 30 », « 9×41,5 », « 30 3x35 30 » (virgule décimale admise) */
+  function trvStr(tr) { const o = []; tr.forEach((L) => { const l = o[o.length - 1]; if (l && Math.abs(l[1] - L) < 1e-9) l[0]++; else o.push([1, L]); }); return o.map(([k, L]) => (k > 1 ? k + '×' : '') + fr(L, 2).replace(/,00$/, '')).join(' + '); }
+  function trvParse(t) { const out = []; String(t || '').replace(/,/g, '.').split(/[+;\s]+/).filter(Boolean).forEach((x) => { const m = x.match(/^(\d+)\s*[x×*]\s*([\d.]+)$/i); if (m) for (let i = 0; i < Math.min(12, +m[1]); i++) out.push(+m[2]); else if (isFinite(+x) && +x > 0) out.push(+x); }); return out.slice(0, 12); }
   function setValue(k, v) {
+    if (k === 'travees.all') { const tr = trvParse(v); if (!tr.length) return; const hp = S.piles.hauteurs; S.travees = tr; while (hp.length < tr.length - 1) hp.push(hp[hp.length - 1] || 6); hp.length = Math.max(0, tr.length - 1); SVc = null; return; }
     if (k === 'usage') return setUsage(v);
     if (k === 'tablier.modules' && !Array.isArray(v)) v = String(v || '').split(/[^0-9]+/).filter(Boolean).map(Number);
     SVc = null;
@@ -1936,6 +1978,10 @@
       case 'diag': diagK = arg; setView('diag'); return;
       case 'closeT': closeTable(arg); return;
       case 'view': setView(arg); return;
+      case 'navStep': navStep(+arg); return;
+      case 'navAll': navAll(); return;
+      case 'pcMin': pcMinSet(!pcMin); return;
+      case 'trvAll': trvOpen = !trvOpen; renderPC(); return;
       case 'fit': fitView(); return;
       case 'pan': pan3 = !pan3; cv.classList.toggle('panmode', pan3); renderVtools(); if (view === '3d') syncPanel(); return;
       case 'wire': wire = !wire; if (view === '3d') { draw3D(); syncPanel(); } renderRibbon(); renderVtools(); return;
@@ -2000,7 +2046,7 @@
   let tm = null;
   const onInput = (ev) => {
     const el = ev.target;
-    if (!el.dataset.k || el.dataset.sel || el.dataset.chk) return;
+    if (!el.dataset.k || el.dataset.sel || el.dataset.chk || el.dataset.k === 'travees.all') return;
     let v = el.value;
     if (!el.dataset.txt) { v = v.replace(',', '.').trim(); v = v === '' ? 0 : parseFloat(v); if (!Number.isFinite(v)) return; }
     setValue(el.dataset.k, v);
@@ -2010,6 +2056,7 @@
   const onChange = (ev) => {
     const el = ev.target;
     if (!el.dataset.k) return;
+    if (el.dataset.k === 'travees.all') { setValue('travees.all', el.value); S = C.normalize(S); recompute(true); return; }
     if (el.dataset.chk) setValue(el.dataset.k, el.checked);
     else if (el.dataset.sel) setValue(el.dataset.k, isNaN(+el.value) ? el.value : +el.value);
     else return;
@@ -2452,6 +2499,16 @@
     if (u) { const m = log[+u.dataset.undo]; if (m && m.prev) { S = C.normalize(JSON.parse(m.prev)); m.undone = true; recompute(true); saveLog(); renderChat(); } }
   });
   $('#aiNew').addEventListener('click', () => { log = []; saveLog(); if (C.aiHistory) C.aiHistory.length = 0; renderChat(); $('#cmd').focus(); });
+  document.addEventListener('keydown', (ev) => {   // navigation entre planches au clavier
+    const typing = /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) || document.activeElement.isContentEditable;
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); navAll(); return; }
+    if (typing || document.querySelector('.wz,.dlg,.navdlg') || !$('#ed').hidden) return;
+    if (ev.key === 'PageDown' || (ev.altKey && ev.key === 'ArrowRight')) { ev.preventDefault(); navStep(1); }
+    else if (ev.key === 'PageUp' || (ev.altKey && ev.key === 'ArrowLeft')) { ev.preventDefault(); navStep(-1); }
+    else if (ev.key === 'Home' && ev.altKey) { ev.preventDefault(); navStep(-999); }
+    else if (ev.key === 'End' && ev.altKey) { ev.preventDefault(); navStep(999); }
+    else if (ev.key.toLowerCase() === 'd' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) { ev.preventDefault(); pcMinSet(!pcMin); }
+  });
   document.addEventListener('keydown', (ev) => {
     if (ev.key === '/' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && !document.querySelector('.wz')) { ev.preventDefault(); $('#cmd').focus(); }
   });
