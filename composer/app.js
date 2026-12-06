@@ -652,7 +652,7 @@
   function setFamille(k) {
     if (FAMS[k] && FAMS[k].page) { location.href = 'cadres.html?modele=' + FAMS[k].page; return; }
     if (!FAMS[k]) return;
-    S = familleDepart(k); side = 'G'; SVc = null; selId = 'tablier'; view = 'plan'; recompute(true);
+    S = familleDepart(k); side = 'G'; SVc = null; selId = 'tablier'; view = 'plan'; SIG = null; UPD.clear(); recompute(true);
   }
   /* ouvrage de départ de chaque famille : viaduc de l'oued Tensift (KLE) pour les ponts à poutres, gabarit KLE en dalle ou en mixte pour les autres */
   function familleDepart(k) {
@@ -969,8 +969,8 @@
     const cur = V2.find((x) => x[0] === view), gc = cur ? gOf(cur[0], cur[1]) : (isTable() ? null : 'ens'), iC = V2.findIndex((x) => x[0] === view);
     const short = (l, g) => (g === 'ens' ? l.replace(/^Plan d’ensemble(?: — planche )?/, 'Planche ') .replace(/^Planche $/, 'Planche 1') : l.replace(/^(Coffrage|Ferraillage)\s+/i, '').replace(/^./, (c) => c.toUpperCase()));
     let h = `<span class="nvb"><button class="nva" data-cmd="navStep" data-arg="-1" title="Planche précédente (Page préc.)" aria-label="Planche précédente"${iC <= 0 ? ' disabled' : ''}>‹</button><button class="nvc" data-cmd="navAll" title="Toutes les planches (Ctrl+K)">${iC >= 0 ? iC + 1 : '–'} / ${V2.length} ▾<span class="nvt">${cur ? esc(cur[1]) : ''}</span></button><button class="nva" data-cmd="navStep" data-arg="1" title="Planche suivante (Page suiv.)" aria-label="Planche suivante"${iC < 0 || iC >= V2.length - 1 ? ' disabled' : ''}>›</button></span>`;
-    h += '<span class="nvg">' + GN.map(([g, l]) => { const its = V2.filter((x) => gOf(x[0], x[1]) === g); if (!its.length) return ''; return `<button class="gtab${g === gc ? ' on' : ''}" data-cmd="view" data-arg="${g === gc && cur ? cur[0] : its[0][0]}">${l}${its.length > 1 ? `<i>${its.length}</i>` : ''}</button>`; }).join('') + '</span>';
-    h += V2.filter((x) => gOf(x[0], x[1]) === gc && V2.filter((y) => gOf(y[0], y[1]) === gc).length > 1).map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}" data-cmd="view" data-arg="${v}" title="${esc(l)}">${esc(short(l, gc))}</button>`).join('');
+    h += '<span class="nvg">' + GN.map(([g, l]) => { const its = V2.filter((x) => gOf(x[0], x[1]) === g); if (!its.length) return ''; return `<button class="gtab${g === gc ? ' on' : ''}${its.some((x) => UPD.has(x[0])) ? ' upd' : ''}" data-cmd="view" data-arg="${g === gc && cur ? cur[0] : its[0][0]}" title="${its.some((x) => UPD.has(x[0])) ? 'Pièces mises à jour depuis votre dernière modification' : ''}">${l}${its.length > 1 ? `<i>${its.length}</i>` : ''}</button>`; }).join('') + '</span>';
+    h += V2.filter((x) => gOf(x[0], x[1]) === gc && V2.filter((y) => gOf(y[0], y[1]) === gc).length > 1).map(([v, l]) => `<button class="dtab${view === v ? ' on' : ''}${UPD.has(v) ? ' upd' : ''}" data-cmd="view" data-arg="${v}" title="${esc(l)}${UPD.has(v) ? ' — mise à jour' : ''}">${esc(short(l, gc))}</button>`).join('');
     h += openT.map((k) => `<span class="dtab tt${view === 't:' + k ? ' on' : ''}" data-cmd="tab" data-arg="${k}" role="button" tabindex="0">${ico(k)}${TABLES[k]}${k === 'msg' && nW ? `<span class="bd">${nW}</span>` : ''}<button class="dx" data-cmd="closeT" data-arg="${k}" title="Fermer" aria-label="Fermer ${TABLES[k]}">×</button></span>`).join('');
     $('#dtabsList').innerHTML = h;
     renderVtools();
@@ -983,7 +983,7 @@
     d = document.createElement('div'); d.id = 'navDlg'; d.className = 'navdlg';
     const gOf = (v, l) => (/^plan/.test(v) ? 'Plans d’ensemble' : v === 'metre' ? 'Métré & estimation' : v === '3d' ? 'Vue 3D' : /^Ferraillage/i.test(l) ? 'Plans de ferraillage' : /^Coffrage/i.test(l) ? 'Plans de coffrage' : 'Équipements & détails');
     const G = {}; NAV.forEach((x, i) => { (G[gOf(x[0], x[1])] = G[gOf(x[0], x[1])] || []).push([x[0], x[1], i]); });
-    d.innerHTML = `<div class="navbox" role="dialog" aria-label="Planches"><div class="navh"><input type="search" placeholder="Rechercher une planche…  (↑ ↓ Entrée)" aria-label="Rechercher une planche"><button type="button" class="navx" aria-label="Fermer">×</button></div><div class="navl">${Object.keys(G).map((g) => `<section><h5>${g}</h5>${G[g].map(([v, l, i]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}"><b>${i + 1}</b>${esc(l)}</button>`).join('')}</section>`).join('')}</div></div>`;
+    d.innerHTML = `<div class="navbox" role="dialog" aria-label="Planches"><div class="navh"><input type="search" placeholder="Rechercher une planche…  (↑ ↓ Entrée)" aria-label="Rechercher une planche"><button type="button" class="navx" aria-label="Fermer">×</button></div><div class="navl">${Object.keys(G).map((g) => `<section><h5>${g}</h5>${G[g].map(([v, l, i]) => `<button data-v="${v}" class="${v === view ? 'on' : ''}${UPD.has(v) ? ' upd' : ''}"><b>${i + 1}</b>${esc(l)}</button>`).join('')}</section>`).join('')}</div></div>`;
     document.body.appendChild(d);
     const inp = d.querySelector('input'), bts = () => [...d.querySelectorAll('.navl button')].filter((b) => !b.hidden);
     const go = (b) => { d.remove(); if (b) setView(b.dataset.v); };
@@ -993,6 +993,114 @@
       else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); const j = Math.max(0, Math.min(L.length - 1, (k < 0 ? L.findIndex((b) => b.classList.contains('on')) : k) + (ev.key === 'ArrowDown' ? 1 : -1))); L.forEach((b, q) => b.classList.toggle('hl', q === j)); if (L[j]) L[j].scrollIntoView({ block: 'nearest' }); } });
     d.addEventListener('click', (ev) => { const b = ev.target.closest('.navl button'); if (b) go(b); else if (ev.target === d || ev.target.closest('.navx')) go(null); });
     inp.focus();
+  }
+  /* ───────── Correction d'une cote sur une vue : la cote cliquée modifie la donnée du modèle, et tout le dossier suit ───────── */
+  const COTE_LAB = { Lch: 'longueur du chevêtre', hch: 'hauteur du chevêtre', h2ch: 'hauteur du chevêtre en rive', bch: 'largeur du chevêtre', D: 'diamètre / côté des fûts', n: 'nombre de fûts', Lv: 'longueur du voile', e: 'épaisseur', bf: 'bras', a: 'pied', s: 'entraxe des pieux', B: 'largeur de la semelle', L: 'longueur de la semelle', Lx: 'semelle, côté x', Ly: 'semelle, côté y', ep: 'épaisseur' };
+  const numOf = (t) => { const m = String(t || '').replace(/\s/g, '').match(/-?\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(',', '.')) : NaN; };
+  function coteFields(id) {   // champs numériques éditables de l'élément (mêmes champs que l'éditeur), puis données générales
+    const box = document.createElement('div'), keep = selId, out = [];
+    const sp = id && /^[CP]\d+$/.test(id) && M.supports.find((x) => x.id === id);
+    const nm = (sp) => (sp.kind === 'culee' ? 'culée ' : 'pile ') + sp.id;
+    const grab = (html, who, tier) => {
+      box.innerHTML = html;
+      box.querySelectorAll('input[data-k]').forEach((i) => {
+        if (i.type === 'checkbox' || i.dataset.sel || i.dataset.txt || i.disabled || i.readOnly) return;
+        const v = numOf(i.value) || numOf(i.placeholder); if (!(v > 0)) return;
+        const seg = i.dataset.k.split('.').pop(), td = i.closest('tr') && i.closest('tr').querySelector('td');
+        const lab = (/\.(f?dim)\./.test(i.dataset.k) && COTE_LAB[seg]) || (td && td.textContent.trim()) || i.getAttribute('aria-label') || seg;
+        if (!out.some((f) => f.k === i.dataset.k)) out.push({ k: i.dataset.k, lab: lab + (who ? ' — ' + who : ''), v, auto: !i.value, tier });
+      });
+    };
+    try {
+      if (sp) grab(sketchHTML(sp) + `<table><tbody>${supDims(sp)}</tbody></table>`, nm(sp), 0);
+      else if (id === 'tablier' || /^(section|profil|equip|T\d+)$/.test(id || '')) grab(['tablier', 'section', 'profil', 'equip'].map((k) => { selId = k; return propsHTML().h; }).join(''), 'tablier', 0);
+      let g = S.travees.map((L, i) => `<input data-k="travees.${i}" value="${L}" aria-label="Travée ${i + 1} (${M.supports[i].id} → ${M.supports[i + 1].id})">`).join('');
+      M.supports.forEach((q) => { g += `<input data-k="${q.kind === 'culee' ? 'culees.hauteurs.' + (q.j === 0 ? 0 : 1) : 'piles.hauteurs.' + (q.j - 1)}" value="${q.H}" aria-label="Hauteur ${q.kind === 'culee' ? 'de la culée' : 'de la pile'} ${q.id}">`; });
+      grab(g, '', 1);
+      if (!sp) M.supports.forEach((q) => grab(sketchHTML(q), nm(q), 2));
+      if (id !== 'tablier') grab(['tablier', 'section', 'profil', 'equip'].map((k) => { selId = k; return propsHTML().h; }).join(''), 'tablier', 2);
+    } finally { selId = keep; }
+    return out;
+  }
+  function coteEdit(tx, tag, at) {
+    const v = numOf(tx.textContent); if (!(v > 0)) return false;
+    const F = coteFields(tag), near = (a) => Math.abs(a - v) < 0.0051 + 1e-4 * v || Math.abs(a * 100 - v) < 0.051;
+    let cand = []; for (let t = 0; t <= 2 && !cand.length; t++) cand = F.filter((f) => f.tier === t && near(f.v));
+    cand = cand.slice(0, 6);
+    let pre = 0;   // travées, hauteurs : la n-ième cote de même valeur (de gauche à droite) désigne la n-ième donnée
+    if (cand.length > 1 && cand.every((f) => /^(travees|piles\.hauteurs|culees\.hauteurs)\./.test(f.k))) {
+      const z = tx.closest('svg.zone') || tx.ownerSVGElement, same = [...z.querySelectorAll('text.dt')].filter((t) => Math.abs(numOf(t.textContent) - v) < 1e-6).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      pre = Math.max(0, Math.min(cand.length - 1, same.indexOf(tx)));
+    }
+    if (!cand.length && !(tag && isEdId(tag))) return false;
+    closeCote();
+    const d = document.createElement('div'); d.className = 'cotep'; d.id = 'coteP';
+    d.innerHTML = `<div class="cph"><b>Cote ${esc(tx.textContent.trim())}</b><button type="button" class="cpx" aria-label="Fermer">×</button></div>`
+      + (cand.length ? `<div class="cps">${cand.length > 1 ? 'Plusieurs données ont cette valeur : choisissez celle à corriger.' : 'Donnée du projet correspondant à cette cote :'}</div>`
+        + cand.map((f, i) => `<label class="cpr"><input type="radio" name="cpk" value="${i}"${i === pre ? ' checked' : ''}><span>${esc(f.lab.charAt(0).toUpperCase() + f.lab.slice(1))}${f.auto ? ' <i>auto</i>' : ''}</span></label>`).join('')
+        + `<div class="cpi"><input type="text" inputmode="decimal" value="${esc(show(cand[pre].v))}" aria-label="Nouvelle valeur"><span>${Math.abs(cand[0].v * 100 - v) < 0.051 && Math.abs(cand[0].v - v) > 0.01 ? 'm (cote en cm)' : 'm'}</span><button type="button" class="cpok">Appliquer</button></div>`
+        + `<div class="cpf">Toutes les pièces du dossier (plans, ferraillage, métré, note) sont recalculées.</div>`
+        : '<div class="cps">Cette cote se déduit d’autres dimensions : elle n’est pas une donnée directe du projet.</div>')
+      + (tag && isEdId(tag) ? `<button type="button" class="cped">Ouvrir l’éditeur de l’élément…</button>` : '');
+    document.body.appendChild(d);
+    const W = innerWidth, H = innerHeight; d.style.left = Math.max(8, Math.min(W - d.offsetWidth - 8, at.x + 12)) + 'px'; d.style.top = Math.max(8, Math.min(H - d.offsetHeight - 8, at.y + 12)) + 'px';
+    tx.classList.add('dton');
+    const inp = d.querySelector('.cpi input'), cur = () => cand[+(d.querySelector('input[name=cpk]:checked') || { value: 0 }).value];
+    d.addEventListener('change', (ev) => { if (ev.target.name === 'cpk' && inp) { inp.value = show(cur().v); inp.focus(); inp.select(); } });
+    const apply = () => { const f = cur(), nv = parseFloat(String(inp.value).replace(',', '.')); if (!(nv > 0)) { inp.classList.add('bad'); return; }
+      closeCote(); if (Math.abs(nv - f.v) < 1e-9) return;
+      dosNext = { lab: f.lab, a: f.v, b: nv }; setValue(f.k, nv); S = C.normalize(S); recompute(true); };
+    d.addEventListener('click', (ev) => { if (ev.target.closest('.cpx')) closeCote(); else if (ev.target.closest('.cpok')) apply(); else if (ev.target.closest('.cped')) { closeCote(); select(tag, { keepView: true, at }); } });
+    d.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeCote(); } else if (ev.key === 'Enter' && inp) { ev.preventDefault(); apply(); } });
+    if (inp) { inp.focus(); inp.select(); }
+    return true;
+  }
+  function closeCote() { const d = document.getElementById('coteP'); if (d) d.remove(); $$('#svgHost text.dton').forEach((t) => t.classList.remove('dton')); }
+  document.addEventListener('pointerdown', (ev) => { const d = document.getElementById('coteP'); if (d && !d.contains(ev.target) && !(ev.target.closest && ev.target.closest('text.dt'))) closeCote(); }, true);
+
+  /* ───────── Suivi du dossier : après chaque modification, les pièces dont le contenu a changé sont signalées ───────── */
+  let SIG = null, sigTok = 0, sigTm = null, dosNext = null, dosRep = false;
+  const UPD = new Set();
+  const hashS = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length; };
+  function dosPieces() {
+    const L = [], nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1, o = { dims: true, format: S.format, tgap: S.tgap };
+    for (let k = 1; k <= nP; k++) L.push([k > 1 ? 'plan' + k : 'plan', 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), () => C.sheetSVG(M, Object.assign({ planche: k }, o))]);
+    if (C.coffrageList) C.coffrageList(M).forEach(([v, l]) => L.push([v, l, () => C.coffrageSVG(M, v.slice(4), o)]));
+    L.push(['metre', 'Métré & estimation', () => metreHTML()]);
+    L.push(['note', 'Note de prédimensionnement', () => JSON.stringify([M.pd, M.W, M.Ltot, M.supports.map((q) => [q.id, q.H, q.fo, q.geo]), M.an && M.an.env ? Object.keys(M.an.env).length : 0])]);
+    return L;
+  }
+  function dosWatch(report) {
+    clearTimeout(sigTm); const tok = ++sigTok, sk = deux() ? side : '-';
+    if (report) dosRep = true;
+    sigTm = setTimeout(() => {
+      let L; try { L = dosPieces(); } catch (e) { return; }
+      const out = {}, lab = {}; let i = 0;
+      const step = () => {
+        if (tok !== sigTok) return;
+        const t0 = Date.now();
+        while (i < L.length && Date.now() - t0 < 40) { const [k, l, f] = L[i++]; lab[k] = l; try { out[k] = hashS(f()); } catch (e) { out[k] = 'x'; } }
+        if (i < L.length) { setTimeout(step, 0); return; }
+        const prev = SIG; SIG = { sk, out };
+        if (!prev || prev.sk !== sk || !dosRep) { dosRep = false; dosNext = null; return; }
+        dosRep = false;
+        const ch = Object.keys(out).filter((k) => prev.out[k] !== out[k]);
+        if (!ch.length) { dosNext = null; return; }
+        ch.forEach((k) => { if (k !== view) UPD.add(k); });
+        dosToast(ch.map((k) => [k, lab[k]]), dosNext); dosNext = null; renderTabs();
+      };
+      step();
+    }, 450);
+  }
+  function dosToast(list, chg) {
+    let t = document.getElementById('dosT'); if (t) t.remove();
+    t = document.createElement('div'); t.id = 'dosT'; t.className = 'dost'; t.setAttribute('role', 'status');
+    const nav = list.filter(([k]) => k !== 'note');
+    t.innerHTML = `<div class="dsh"><b>${chg ? esc(chg.lab.charAt(0).toUpperCase() + chg.lab.slice(1)) + ' : ' + esc(show(+chg.a.toFixed(3))) + ' → ' + esc(show(+chg.b.toFixed(3))) + ' m' : 'Modification appliquée'}</b><span>${list.length} pièce${list.length > 1 ? 's' : ''} du dossier mise${list.length > 1 ? 's' : ''} à jour</span><button type="button" class="dsu" data-cmd="undo">Annuler</button><button type="button" class="dsx" aria-label="Fermer">×</button></div>`
+      + `<div class="dsl">${nav.map(([k, l]) => `<button type="button" data-v="${k}"${k === view ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}${list.some(([k]) => k === 'note') ? '<span>Note de prédimensionnement</span>' : ''}</div>`;
+    document.body.appendChild(t);
+    t.addEventListener('click', (ev) => { const b = ev.target.closest('.dsl button'); if (b) { setView(b.dataset.v); t.querySelectorAll('.dsl button').forEach((x) => x.classList.toggle('on', x === b)); } else if (ev.target.closest('.dsx') || ev.target.closest('.dsu')) t.remove(); });
+    clearTimeout(dosToast.tm); dosToast.tm = setTimeout(() => { if (t.isConnected && !t.matches(':hover')) t.remove(); }, 15000);
   }
   function renderView() {
     { const mb = cv.querySelector(':scope > .mepbar'); if (mb && !(view.startsWith('plan') || view.startsWith('cof:'))) mb.hidden = true; }   // mise en page : planches seulement
@@ -1406,7 +1514,7 @@
     const el = $('#svgHost svg'); if (!el) return;
     const m = el.getScreenCTM();
     drag = { x: ev.clientX, y: ev.clientY, vb: vb ? vb.slice() : null, k: 1 / m.a, moved: false, tag: ev.target.closest && ev.target.closest('[data-tag]'),
-      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3, t0: Date.now(), touch: ev.pointerType === 'touch' };
+      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3, t0: Date.now(), touch: ev.pointerType === 'touch', dt: ev.target.closest && ev.target.closest('text.dt') };
     cv.setPointerCapture(ev.pointerId);
   });
   let raf = 0;
@@ -1433,6 +1541,7 @@
     }
     if (d.moved) return;
     if (d.tag && d.tag.dataset.tag === 'nota') { closePop(); notaDialog(); return; }
+    if (d.dt && (view.startsWith('plan') || view.startsWith('cof:')) && ev && ev.clientX != null && coteEdit(d.dt, d.tag ? d.tag.dataset.tag : null, { x: ev.clientX, y: ev.clientY })) return;
     if (d.tag) select(d.tag.dataset.tag, { reveal: true, keepView: true, at: ev && ev.clientX != null ? { x: ev.clientX, y: ev.clientY } : null });
     else closePop();
   };
@@ -1453,7 +1562,7 @@
     renderView(); renderRibbon();
   }
   let lastGraphic = 'plan';
-  function setView(v) { if (v !== view) picked = false; view = v; if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
+  function setView(v) { if (v !== view) picked = false; view = v; UPD.delete(v); closeCote(); if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
 
   /* ───────── Justification : chaîne des modules du site (méthodologie KLE, parties B à F) ───────── */
   const JZ = { key: null, sum: null, err: null, busy: false, map: null, id: 0, worker: null, cb: {} };
@@ -1852,6 +1961,7 @@
     keepFocus(() => { renderTree(); renderProps(); renderRibbon(); renderView(); renderEditor(); renderPC(); });
     renderStatus();
     save();
+    dosWatch(full !== 'nohist');
   }
   function select(id, o) {
     o = o || {};
@@ -1925,7 +2035,7 @@
     switch (cmd) {
       case 'new':
         C.wizard(S, (ns) => {
-          S = C.normalize(ns); selId = 'tablier'; expanded.clear(); ['tablier', 'travees', 'appuis'].forEach((k) => expanded.add(k));
+          S = C.normalize(ns); SIG = null; UPD.clear(); selId = 'tablier'; expanded.clear(); ['tablier', 'travees', 'appuis'].forEach((k) => expanded.add(k));
           openT.length = 0; view = 'plan'; lastGraphic = 'plan';
           recompute(true); fitView();
         });
@@ -2100,7 +2210,7 @@
     const file = ev.target.files[0]; if (!file) return;
     const r = new FileReader();
     r.onload = () => {
-      try { const o = JSON.parse(r.result); S = C.normalize(o.projet || o); selId = 'projet'; recompute(true); }
+      try { const o = JSON.parse(r.result); S = C.normalize(o.projet || o); SIG = null; UPD.clear(); selId = 'projet'; recompute(true); }
       catch (e) { alert('Fichier de projet illisible.'); }
       ev.target.value = '';
     };
