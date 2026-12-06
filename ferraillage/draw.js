@@ -168,7 +168,7 @@
     if (struct === 'dt') return { outer: F.STRUCTURES.dt.outline(g), holes: [] };
     if (struct === 'mr') return { outer: F.STRUCTURES.mr.outline(g), holes: [] };
     if (struct === 'mrV') return { outer: F.STRUCTURES.mr.outlineV(g), holes: [] };
-    if (['pieu', 'fut', 'chev', 'sem', 'gg', 'tete'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
+    if (['pieu', 'fut', 'chev', 'sem', 'gg', 'tete', 'corn'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1399,6 +1399,57 @@
     });
     return sc;
   }
+  /* ───────── Appareils d'appui en élastomère fretté et joints de chaussée (plan KLE « APP & JOINTS ») ───────── */
+  // appareil a × b (mm), nf feuillets de t mm, frettes ts = 3 mm, enrobages 2,5 mm : vue en plan + coupe, bossages inférieur et supérieur
+  function appScene(ap, u, o) {
+    o = o || {};
+    const sc = new Scene(u), a = ap.a / 1000, b = ap.b / 1000, t = (ap.t || 10) / 1000, ts = 0.003, nf = ap.nf || 3, e = 0.0025, T = nf * t + (nf + 1) * ts + 2 * e - t;
+    // vue en plan
+    sc.poly([[0, 0], [b, 0], [b, a], [0, a]], { closed: true, fill: '#dcdcdc', w: 1.2 }); sc.poly([[0.01, 0.01], [b - 0.01, 0.01], [b - 0.01, a - 0.01], [0.01, a - 0.01]], { closed: true, w: 0.5, dash: '4 3', color: DIM });
+    dim(sc, [0, a], [b, a], 'h', a + 0.04, String(ap.b), {}); dim(sc, [b, 0], [b, a], 'v', b + 0.04, String(ap.a), {});
+    sc.text([b / 2, -0.05], 'VUE EN PLAN', { h: 9 });
+    // coupe (feuillets et frettes)
+    const X = b + 0.20, Y0 = 0; let y = Y0;
+    sc.poly([[X, Y0], [X + b, Y0], [X + b, Y0 + T], [X, Y0 + T]], { closed: true, fill: '#efefef', w: 1.2 });
+    y = Y0 + e + t / 2; for (let i = 0; i < nf - 1; i++) { y += ts; sc.line([X + e, y], [X + b - e, y], { color: '#444', w: 1.4 }); y += t; }
+    dim(sc, [X + b, Y0], [X + b, Y0 + T], 'v', X + b + 0.04, String(Math.round(T * 1000)), {}); dim(sc, [X, Y0 + T], [X + b, Y0 + T], 'h', Y0 + T + 0.03, String(ap.b), {});
+    sc.text([X + b / 2, -0.05], 'COUPE : ' + nf + ' × (' + Math.round(t * 1000) + ' + 3) mm', { h: 9 });
+    // bossages (coupe) : bossage inférieur sur l'appui, bossage supérieur sous le tablier
+    const XB = X + b + 0.30, bb = b + 0.10, hb = 0.10, hs = 0.05;
+    sc.poly([[XB - 0.10, -0.12], [XB + bb + 0.10, -0.12], [XB + bb + 0.10, 0], [XB - 0.10, 0]], { closed: true, fill: '#e6e6e6', w: 0.8 }); sc.text([XB + bb / 2, -0.07], 'APPUI', { h: 8, color: '#555' });
+    sc.poly([[XB, 0], [XB + bb, 0], [XB + bb, hb], [XB, hb]], { closed: true, fill: CONCRETE, w: 1.2 });
+    sc.poly([[XB + 0.05, hb], [XB + 0.05 + b, hb], [XB + 0.05 + b, hb + T], [XB + 0.05, hb + T]], { closed: true, fill: '#cfcfcf', w: 1.0 });
+    sc.poly([[XB, hb + T], [XB + bb, hb + T], [XB + bb, hb + T + hs], [XB, hb + T + hs]], { closed: true, fill: CONCRETE, w: 1.2 });
+    sc.poly([[XB - 0.10, hb + T + hs], [XB + bb + 0.10, hb + T + hs], [XB + bb + 0.10, hb + T + hs + 0.12], [XB - 0.10, hb + T + hs + 0.12]], { closed: true, fill: '#e6e6e6', w: 0.8 }); sc.text([XB + bb / 2, hb + T + hs + 0.07], 'TABLIER', { h: 8, color: '#555' });
+    dim(sc, [XB, 0], [XB, hb], 'v', XB - 0.14, String(Math.round(hb * 100)), {}); dim(sc, [XB, hb], [XB + bb, hb], 'h', -0.16, String(Math.round(bb * 1000)), {});
+    sc.text([XB + bb / 2, -0.24], 'BOSSAGES (BÉTON FRETTÉ)', { h: 9 });
+    return sc;
+  }
+  // joint de chaussée : coupe type au droit de l'about (garde-grève, souffle, réservations, revêtement)
+  function jointScene(o, u) {
+    const sc = new Scene(u), w = Math.max(0.05, (o.souffle || 50) / 1000), hT = Math.min(0.6, o.h || 0.6);
+    sc.poly([[-1.2, -hT], [0, -hT], [0, 0], [-1.2, 0]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([-0.6, -hT / 2], 'TABLIER', { h: 9, color: '#555' });
+    sc.poly([[w, -0.9], [w + 0.30, -0.9], [w + 0.30, 0], [w, 0]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([w + 0.15, -0.5], 'GARDE-GRÈVE', { h: 8, rot: 90, color: '#555' });
+    sc.poly([[-0.30, -0.12], [0, -0.12], [0, 0], [-0.30, 0]], { closed: true, fill: '#b8c4d6', w: 0.8 }); sc.poly([[w, -0.12], [w + 0.30, -0.12], [w + 0.30, 0], [w, 0]], { closed: true, fill: '#b8c4d6', w: 0.8 });
+    sc.poly([[-0.30, 0], [w + 0.30, 0], [w + 0.30, 0.02], [-0.30, 0.02]], { closed: true, fill: '#7a7a7a', w: 0.6 });
+    sc.line([-1.2, 0.08], [-0.30, 0.08], { color: '#333', w: 2 }); sc.line([w + 0.30, 0.08], [w + 1.0, 0.08], { color: '#333', w: 2 });
+    sc.text([-0.75, 0.16], 'Revêtement 6 cm', { h: 8 }); sc.text([w / 2, 0.30], (o.type || 'Joint à hiatus') + ' — souffle ' + Math.round(w * 1000) + ' mm', { h: 9 });
+    dim(sc, [0, -0.20], [w, -0.20], 'h', -0.30, String(Math.round(w * 1000)), {});
+    sc.text([w / 2, -0.12 / 2], '', { h: 8 });
+    return sc;
+  }
+  /* Garde-corps métallique (type S8 / BN4) : élévation type sur 3 m — montants tous les 1,50 m, main courante, lisse basse, barreaudage 0,11 m. */
+  function gcScene(o, u) {
+    const sc = new Scene(u), L = 3.0, H = o.H || 1.0, col = '#1f3a5f';
+    sc.poly([[-0.2, -0.25], [L + 0.2, -0.25], [L + 0.2, 0], [-0.2, 0]], { closed: true, fill: CONCRETE, w: 1.0 }); sc.text([L / 2, -0.13], 'CONTRE-CORNICHE / TROTTOIR', { h: 8, color: '#555' });
+    [0, 1.5, 3.0].forEach((x) => { sc.poly([[x - 0.03, 0], [x + 0.03, 0], [x + 0.03, H], [x - 0.03, H]], { closed: true, fill: '#c7d2e0', color: col, w: 1 }); sc.poly([[x - 0.08, 0], [x + 0.08, 0], [x + 0.08, 0.012], [x - 0.08, 0.012]], { closed: true, fill: col, color: col, w: 0.6 }); });
+    sc.poly([[-0.05, H], [L + 0.05, H], [L + 0.05, H + 0.05], [-0.05, H + 0.05]], { closed: true, fill: '#c7d2e0', color: col, w: 1 });
+    sc.line([0, 0.10], [L, 0.10], { color: col, w: 1.6 });
+    for (let x = 0.11; x < L - 0.05; x += 0.11) if (Math.abs(x - 1.5) > 0.05) sc.line([x, 0.10], [x, H], { color: col, w: 0.7 });
+    dim(sc, [0, H + 0.05], [1.5, H + 0.05], 'h', H + 0.2, '1.50', {}); dim(sc, [L, 0], [L, H + 0.05], 'v', L + 0.25, String((H + 0.05).toFixed(2)), {});
+    sc.text([L / 2, H + 0.42], 'Garde-corps ' + (o.type || 'S8') + ' — barreaudage vertical e = 0,11 m, platines scellées (4 tiges M16)', { h: 8.5 });
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1549,5 +1600,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, appScene, jointScene, gcScene, barPath, dotPositions, outline };
 });

@@ -1480,6 +1480,32 @@
     },
   };
   const fr1 = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  /* Corniche préfabriquée (plan KLE « CORNICHE & GC ») : élément de longueur Le ; coupe x (0 : parement extérieur) / y (0 : sous-face de la goutte d'eau). */
+  const corn = {
+    id: 'corn', label: 'Corniche préfabriquée',
+    fields: [fld('Le', 'Longueur d’un élément', 1.00, 0.5, 3)],
+    derive(g) { return Object.assign({}, g, { Bext: 0.31, Hext: 0.72, Le: g.Le || 1.0 }); },
+    validate() { return []; },
+    outline() { return [[0, 0], [0.02, 0], [0.02, 0.02], [0.12, 0.02], [0.12, 0.22], [0.31, 0.22], [0.31, 0.72], [0, 0.72]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cCorn || 0.025, Le = g.Le, bars = []; let id = 0;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const m8 = encM(8), x0 = c + m8 / 2, x1 = 0.31 - c - m8 / 2, y0 = 0.22 + c + m8 / 2, y1 = 0.72 - c - m8 / 2, xg = 0.12 - c - m8 / 2, yg = 0.02 + c + m8 / 2;
+      const cad = [[x0, y1], [x0, yg], [xg, yg], [xg, y0], [x1, y0], [x1, y1], [x0, y1]];
+      const nC = Math.max(2, Math.floor((Le - 2 * c) / 0.20) + 1);
+      mk({ grp: 'CORNICHE', role: 'Cadres de la corniche e=0.20', d: 8, kind: 'unite', count: nC, mult: 1, esp: 0.20, segs: segsOf(cad), hooks: [0, 0], sides: [1, -1], closed: true, place: { items: [{ pts: cad }], tag: { seg: 0, t: 0.5 } },
+        el: { rep: { x0: c, x1: Le - c, y0: 0.05, y1: 0.70, step: 0.20, dir: 'v' } } });
+      const m10 = encM(10), P = [[x0 + m8 / 2 + m10 / 2, y1 - m8 / 2 - m10 / 2], [x1 - m8 / 2 - m10 / 2, y1 - m8 / 2 - m10 / 2], [x1 - m8 / 2 - m10 / 2, y0 + m8 / 2 + m10 / 2], [x0 + m8 / 2 + m10 / 2, r3((y0 + y1) / 2)], [x0 + m8 / 2 + m10 / 2, yg + m8 / 2 + m10 / 2]];
+      mk({ grp: 'CORNICHE', role: 'Filants', d: 10, kind: 'unite', count: 5, mult: 1, segs: [{ l: r3(Le - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: P }], tag: 1 },
+        el: { lines: [[c, r3(y1 - 0.01), Le - c, r3(y1 - 0.01)], [c, r3(y0 + 0.01), Le - c, r3(y0 + 0.01)], [c, r3((y0 + y1) / 2), Le - c, r3((y0 + y1) / 2)]] } });
+      const ea = [[x1 - 0.08, 0.55], [r3(0.31 + 0.30), 0.55]];
+      mk({ grp: 'LIAISON', role: 'Attentes de liaison avec la contre-corniche e=0.40', d: 10, kind: 'unite', count: Math.max(2, Math.round(Le / 0.40)), mult: 1, segs: segsOf([[x0 + 0.05, 0.62], [x1, 0.62], [r3(0.31 + 0.30), 0.62]]).slice(0, 1).concat([{ l: 0.30, a: 0 }]), hooks: [0, 0], sides: [1, -1],
+        place: { items: [{ pts: [[x0 + 0.05, 0.60], [r3(0.31 + 0.30), 0.60]] }], tag: { seg: 0, t: 0.8 } } });
+      void ea;
+      return bars;
+    },
+  };
+
   /* Tête de dalot / cadre en U (plans KLE « TÊTE — FERRAILLAGE », PK7+130) : radier de tête, voiles latéraux (murs en U), parafouille.
      Coupe transversale A-A : x de 0 à W = Wi + 2e (Wi : ouverture entre voiles), y de 0 (sous-face du radier) à er + Hv (dessus des voiles).
      Voiles en console sur le radier : M = 1,35·Ka·γ·Hv³/6 + 1,5·Ka·q·Hv²/2 (Ka = 0,33, γ = 20 kN/m³, q = 10 kN/m²). */
@@ -1528,7 +1554,7 @@
   };
 
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg, tete };
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg, tete, corn };
 
   function defaults(struct) {
     const g = {};

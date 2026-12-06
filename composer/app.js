@@ -1025,16 +1025,16 @@
     const cof = C.coffrageList ? C.coffrageList(M).map(([v]) => v) : [], has = (v) => cof.includes(v), nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1;
     const fam = M.T.famille, PO = fam === 'poutres', DA = fam === 'dalle';
     const L = [
-      ['Plan de situation', 'avenir', null, 'Plan au 1/50 000 ou 1/20 000'],
-      ['Tracé en plan', S.trace && S.trace.actif ? 'partiel' : 'avenir', S.trace && S.trace.actif ? 'vplan' : null, 'Données du tracé saisies ; vue en plan de l’ouvrage'],
-      ['Profil en long', S.trace && S.trace.actif ? 'partiel' : 'avenir', S.trace && S.trace.actif ? 'elev' : null, 'Coupe longitudinale avec TN et projet'],
-      ['Cahier des profils en travers', 'avenir', null, ''],
+      ['Plan de situation', 'sans', null, 'Fond de carte du projet (topographie, hors site)'],
+      ['Tracé en plan', S.trace && S.trace.actif ? 'partiel' : 'sans', S.trace && S.trace.actif ? 'vplan' : null, S.trace && S.trace.actif ? 'Vue en plan de l’ouvrage sur l’axe du tracé' : 'Saisir le tracé (bouton « Tracé ») pour l’obtenir'],
+      ['Profil en long', S.trace && S.trace.actif ? 'partiel' : 'sans', S.trace && S.trace.actif ? 'elev' : null, S.trace && S.trace.actif ? 'Coupe longitudinale avec TN et ligne rouge' : 'Saisir le tracé et le TN'],
+      ['Cahier des profils en travers', 'sans', null, 'Issu du projet routier (hors site)'],
       ['Plan d’ensemble', 'ok', 'plan', nP + ' planche(s) : coupe longitudinale, vue en plan, coupes types'],
       [PO ? 'Tablier — coffrage (travées de rive / centrales)' : 'Tablier — coffrage', has('cof:tablier') ? 'ok' : 'avenir', has('cof:tablier') ? 'cof:tablier' : null, ''],
       ['Piles — coffrage', has('cof:piles') ? 'ok' : 'avenir', has('cof:piles') ? 'cof:piles' : null, ''],
       ['Culées — coffrage', cof.some((v) => /^cof:C\d/.test(v)) ? 'ok' : 'avenir', cof.find((v) => /^cof:C\d/.test(v)) || null, 'Sommier, garde-grève, murs en retour, dalles de transition'],
-      ['Appareils d’appui & joints de chaussée', 'avenir', null, 'Plan « APP & JOINTS »'],
-      [DA ? 'Équipements & détails' : 'Corniche & garde-corps (GC)', DA && has('cof:tablier') ? 'partiel' : 'avenir', DA && has('cof:tablier') ? 'cof:tablier' : null, DA ? 'Trottoirs, avaloirs, goutte d’eau sur le coffrage tablier' : ''],
+      ['Appareils d’appui & joints de chaussée', has('cof:app') ? 'ok' : 'avenir', has('cof:app') ? 'cof:app' : null, 'Tableau des appareils, détails et bossages, joints'],
+      [DA ? 'Équipements & détails' : 'Corniche & garde-corps (GC)', has('cof:corniche') ? 'ok' : DA && has('cof:tablier') ? 'partiel' : 'avenir', has('cof:corniche') ? 'cof:corniche' : DA && has('cof:tablier') ? 'cof:tablier' : null, DA ? 'Corniche, garde-corps ; trottoirs, avaloirs et goutte d’eau sur le coffrage tablier' : 'Corniche préfabriquée (ferraillage), garde-corps type'],
     ];
     if (PO) L.push(['Poutres — ferraillage', has('cof:ferpoutre') ? 'ok' : 'avenir', 'cof:ferpoutre', ''], ['Entretoises — ferraillage', has('cof:ferentretoise') ? 'ok' : 'avenir', 'cof:ferentretoise', ''], ['Hourdis — ferraillage', has('cof:ferhourdis') ? 'ok' : 'avenir', 'cof:ferhourdis', '']);
     else L.push(['Tablier — ferraillage', has('cof:ferdalle') ? 'ok' : 'avenir', has('cof:ferdalle') ? 'cof:ferdalle' : null, '']);
@@ -1042,7 +1042,7 @@
       ['Murs en retour (MR) — ferraillage', has('cof:fermr') ? 'ok' : 'avenir', has('cof:fermr') ? 'cof:fermr' : null, ''],
       ['Dalles de transition (DT) — ferraillage', has('cof:ferdt') ? 'ok' : 'avenir', has('cof:ferdt') ? 'cof:ferdt' : null, ''],
       ['Pieux — ferraillage', has('cof:ferpieux') ? 'ok' : 'sans', has('cof:ferpieux') ? 'cof:ferpieux' : null, M.supports.some((x) => x.fo && x.fo.mode === 'pieux') ? '' : 'Fondations superficielles : sans objet'],
-      ['Corniche & GC — ferraillage', 'avenir', null, '']);
+      ['Corniche & GC — ferraillage', has('cof:corniche') ? 'ok' : 'avenir', has('cof:corniche') ? 'cof:corniche' : null, 'Sur la planche Corniche & GC']);
     return L;
   }
   function consistUI() {
@@ -1061,7 +1061,7 @@
   }
   /* ───────── Modifier les aciers des planches de ferraillage des tabliers : Ø et espacement, repère par repère ─────────
      les valeurs saisies sont rangées dans S.ferrOver[planche][repère] = { d, esp } et reprises par toutes les vues (planche, nomenclature, 3D) */
-  const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'], 'cof:ferdt': ['dt', 'ferrDT'], 'cof:fermr': ['mr', 'ferrMR'], 'cof:ferpiles': ['piles', 'ferrPiles'], 'cof:ferculees': ['culees', 'ferrCulees'], 'cof:ferpieux': ['pieux', 'ferrPieux'] };
+  const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'], 'cof:ferdt': ['dt', 'ferrDT'], 'cof:fermr': ['mr', 'ferrMR'], 'cof:ferpiles': ['piles', 'ferrPiles'], 'cof:ferculees': ['culees', 'ferrCulees'], 'cof:ferpieux': ['pieux', 'ferrPieux'], 'cof:corniche': ['corn', 'ferrCorniche'] };
   const F_DIAMS = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
   let ferrEdOpen = false;
   function ferrEdUI() {
@@ -1130,7 +1130,7 @@
         + `<td>${x.esp > 0 && !(x.n > 0) ? `<input data-x="${b.user}" data-f="esp" inputmode="decimal" value="${cm(x.esp)}" aria-label="Espacement du repère ${esc(b.id)} en cm">` : '<span class="na">—</span>'}</td>`
         + `<td class="nb">${nOf(b.id) || ''}</td><td class="pr"><button type="button" data-a="del" data-x="${b.user}" title="Supprimer ce repère">Supprimer</button></td></tr>`; }).join('');
     const tot = q.R.rows.reduce((a, r) => a + r.masse, 0), tot0 = q0.R.rows.reduce((a, r) => a + r.masse, 0);
-    pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise', dt: 'dalle de transition', mr: 'mur en retour', piles: 'piles', culees: 'culées', pieux: 'pieux' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
+    pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise', dt: 'dalle de transition', mr: 'mur en retour', piles: 'piles', culees: 'culées', pieux: 'pieux', corn: 'corniche' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
       + `<div class="fb"><table><thead><tr><th>N°</th><th>Groupe</th><th>Repère</th><th>Ø</th><th>Esp. (cm)</th><th>Nb</th><th>Proposé</th></tr></thead><tbody>${rowsH}${addH}</tbody></table></div>`
       + `<details class="fa"${addH ? ' open' : ''}><summary>＋ Ajouter un repère</summary><div class="fg">`
       + `<label>Groupe<input data-n="grp" placeholder="ARMATURES COMPLÉMENTAIRES"></label><label class="w">Désignation<input data-n="role" placeholder="ex. Renfort sous bossage"></label>`

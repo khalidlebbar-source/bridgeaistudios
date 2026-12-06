@@ -138,7 +138,7 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
     if (v.some(bad) || Mx.T.nom !== o.type || C.build3D(Mx).faces.length < 500) okG = false;
   });
   { const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), nP = C.sheetCount(Mv); let okP = nP >= 1; for (let k = 1; k <= nP; k++) { const sh = C.sheetSVG(Mv, { planche: k }); if (bad(sh) || !/PLAN D’ENSEMBLE/.test(sh) || (nP > 1 && !new RegExp('PLANCHE ' + k + ' / ' + nP).test(sh))) okP = false; } ok(okP, 'plan d’ensemble en ' + nP + ' planche(s), cartouche A4 numéroté'); }
-  { const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), L = C.coffrageList(Mv).filter(([k]) => !/^cof:fer/.test(k)); ok(L.length === 5 && L.every(([k]) => { const v = C.coffrageSVG(Mv, k.slice(4)), w = v.replace(/VUE EN PLAN \(1\/2 Tablier\)[\s\S]{0,600}?Ech:1\/100/, ''); return v.length > 1000 && !bad(v) && !/Ech:1\/(75|100)/.test(w); }) && /TRAVÉES CENTRALES/.test(C.coffrageSVG(Mv, 'tablier2')), 'plans de coffrage tablier (rive, centrales — vue en plan 1/100 comme KLE), piles, culées C0 et C4 (≥ 1/50)'); }
+  { const Mv = C.compute(C.normalize(require('../composer/vitrine.js').vitrine)), L = C.coffrageList(Mv).filter(([k]) => !/^cof:(fer|app|corniche)/.test(k)); ok(L.length === 5 && L.every(([k]) => { const v = C.coffrageSVG(Mv, k.slice(4)), w = v.replace(/VUE EN PLAN \(1\/2 Tablier\)[\s\S]{0,600}?Ech:1\/100/, ''); return v.length > 1000 && !bad(v) && !/Ech:1\/(75|100)/.test(w); }) && /TRAVÉES CENTRALES/.test(C.coffrageSVG(Mv, 'tablier2')), 'plans de coffrage tablier (rive, centrales — vue en plan 1/100 comme KLE), piles, culées C0 et C4 (≥ 1/50)'); }
   { // panneau de contrôle : chaque forme d'appui et de fondation produit des planches valides
     const V = [(S) => { S.piles.type = 'voile'; }, (S) => { S.piles.type = 'marteau'; }, (S) => { S.piles.type = 'vy'; }, (S) => { S.culees.type = 'remblayee'; }, (S) => { S.culees.par[0].fond = 'superficielle'; },
       (S) => { S.culees.par[1].fond = 'pieux'; }, (S) => { S.fond.piles = 'pieux'; }, (S) => { S.tablier.p = { n: 6, b0: 0.25, eh: 0.25, prA: 1.2 }; }];
@@ -242,12 +242,17 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
 
 { // plans de ferraillage des tabliers : dalle (PSI-DA) et poutres (VIPP, PPBA) — nomenclature KLE, sans valeur invalide
   let okF = true;
-  [['PSIDA', [14, 18, 14], 'ferdalle'], ['VIPP', [30, 35, 30], 'ferpoutre'], ['PPBA', [16, 18, 16], 'ferpoutre'], ['VIPP', [30, 35, 30], 'ferhourdis'], ['VIPP', [30, 35, 30], 'ferentretoise'], ['PSIDA', [14, 18, 14], 'ferdt'], ['VIPP', [30, 35, 30], 'fermr'], ['VIPP', [30, 35, 30], 'ferpiles'], ['PSIDA', [14, 18, 14], 'ferculees'], ['VIPP', [30, 35, 30], 'ferculees']].forEach(([ty, tr, k]) => {
+  [['PSIDA', [14, 18, 14], 'ferdalle'], ['VIPP', [30, 35, 30], 'ferpoutre'], ['PPBA', [16, 18, 16], 'ferpoutre'], ['VIPP', [30, 35, 30], 'ferhourdis'], ['VIPP', [30, 35, 30], 'ferentretoise'], ['PSIDA', [14, 18, 14], 'ferdt'], ['VIPP', [30, 35, 30], 'fermr'], ['VIPP', [30, 35, 30], 'ferpiles'], ['PSIDA', [14, 18, 14], 'ferculees'], ['VIPP', [30, 35, 30], 'ferculees']].concat([]).forEach(([ty, tr, k]) => {
     const S = C.defaults('route'); S.tablier.type = ty; S.travees = tr; const Mx = C.compute(C.normalize(S)); Mx.an = C.analyse(Mx);
     const v = C.coffrageSVG(Mx, k, {}); if (!(v.length > 20000) || bad(v) || !/Nomenclature générale des aciers/.test(v) || !/RECAPITULATIF DES ACIERS/.test(v)) okF = false;
   });
   ok(okF, 'ferraillage des tabliers : dalle PSI-DA (coupes, épure, nappes) et poutres VIPP / PPBA (étriers par zones, lits)');
 }
 
+{ // appareils d'appui & joints, corniche & GC : planches valides
+  const S = C.defaults('route'); S.tablier.type = 'VIPP'; S.travees = [30, 35, 30]; const Mx = C.compute(C.normalize(S)); Mx.an = C.analyse(Mx);
+  const a = C.coffrageSVG(Mx, 'app', {}), k = C.coffrageSVG(Mx, 'corniche', {});
+  ok(!bad(a) && /Tableau des appareils/.test(a) && !bad(k) && /Nomenclature générale des aciers/.test(k), 'appareils d’appui & joints, corniche & garde-corps : planches valides');
+}
 console.log(fails ? fails + ' échec(s)' : 'Tous les contrôles passent.');
 process.exit(fails ? 1 : 0);
