@@ -88,8 +88,8 @@
     const c = S.cadre, F = window.FERR;
     // ouvrage biais : aciers transversaux parallèles aux têtes, coupe B-B prise suivant les têtes → largeurs de la coupe × 1/sin φ,
     // espacement mesuré le long de l'axe de l'ouvrage ; hauteurs inchangées
-    const kb = (M && M.geo && M.geo.kb) || 1, r3 = (v) => Math.round(1000 * v) / 1000;
-    const g = { n: Math.min(4, c.n), O: r3(c.O * kb), Hi: c.H, et: c.et, ep: r3(c.ep * kb), er: c.er, ei: r3(c.ei * kb), g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000, biais: c.biais || 100 };
+    const fort = (c.biais || 100) < 70, kb = fort ? 1 : ((M && M.geo && M.geo.kb) || 1), r3 = (v) => Math.round(1000 * v) / 1000;   // règle KLE : biais prononcé (< 70 gr) → ferraillage droit
+    const g = { n: Math.min(4, c.n), O: r3(c.O * kb), Hi: c.H, et: c.et, ep: r3(c.ep * kb), er: c.er, ei: r3(c.ei * kb), g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000, biais: fort ? 100 : (c.biais || 100), biaisReel: c.biais || 100, kbReel: (M && M.geo && M.geo.kb) || 1, dalot: c.type !== 'portique', joints: c.nL > 1 };
     if (c.type === 'portique' && M && M.geo && M.geo.sem && M.geo.sem.length) {   // portique : semelles sous les piédroits, pas de radier
       g.er = c.sem.e; g.sems = M.geo.sem.slice(0, g.n + 1).map((q) => ({ x0: r3(q.x * kb), x1: r3((q.x + q.B) * kb) }));
       if (g.sems.length === g.n + 1 && c.n > g.n) g.sems[g.n] = (() => { const q = M.geo.sem[c.n]; return { x0: r3((q.x - (c.n - g.n) * (c.O + c.ei)) * kb), x1: r3((q.x + q.B - (c.n - g.n) * (c.O + c.ei)) * kb) }; })();
@@ -104,7 +104,30 @@
   }
   function ferrRes() {
     const F = window.FERR, L = S.ferr || {};
-    return F.compute('dalot', ferrGeom(), Object.assign({ norme: S.normeBA || 'EC2' }, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }), L.overrides || {});
+    const g = ferrGeom(), P = Object.assign({ norme: S.normeBA || 'EC2' }, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) });
+    if (g.joints && !(L.params && L.params.fermeture)) P.fermeture = 'retours';   // joints water-stop : pas de U de fermeture (ils gêneraient le water-stop), détail de bord à retours
+    const R = F.compute('dalot', g, P, L.overrides || {});
+    return reglesKLE(F, R, g);
+  }
+  /* Règles KLE des dalots : renfort des bords libres en biais prononcé, murettes d'extrémité */
+  function reglesKLE(F, R, g) {
+    const c = S.cadre, add = [], cc = (R.params && R.params.cAutre) || 0.03, B = (g.n || 1) * c.O + 2 * c.ep + Math.max(0, (g.n || 1) - 1) * c.ei;
+    const fil = R.bars.find((b) => b.kind === 'filant') || {}, eF = fil.esp > 0 ? fil.esp : 0.20;
+    const tr = R.bars.filter((b) => /traverse|radier/i.test(b.role || '') && b.kind === 'reparti').sort((a, b) => b.d - a.d)[0] || { d: 16, esp: 0.15 };
+    if (g.biaisReel < 70) {   // bande de 1,00 m le long de chaque bord libre, selon le biais, section doublée
+      const n = Math.ceil(1.0 / (tr.esp || 0.15)) + 1, Lb = Math.round((B * g.kbReel - 2 * cc) * 1000) / 1000;
+      add.push({ grp: 'RENFORTS DE BIAIS', role: 'Renfort des bords libres (traverse) — bande de 1,00 m selon le biais, section doublée', d: tr.d, kind: 'unite', count: n, mult: 2, esp: tr.esp, segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} },
+        { grp: 'RENFORTS DE BIAIS', role: 'Renfort des bords libres (radier) — bande de 1,00 m selon le biais, section doublée', d: tr.d, kind: 'unite', count: n, mult: 2, esp: tr.esp, segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+    }
+    if (g.dalot && c.type === 'dalot') {   // murette d'extrémité (retenue du remblai, fixation d'un garde-corps) : cadres HA12 au pas des filants
+      const nC = Math.ceil((B - 2 * cc) / eF) + 1;
+      add.push({ grp: 'MURETTES', role: 'Murettes d’extrémité — cadres HA12 au pas des filants', d: 12, kind: 'unite', count: nC, mult: 2, esp: eF, segs: [{ l: 0.22, a: 0 }, { l: 0.42, a: 90 }, { l: 0.22, a: 180 }, { l: 0.42, a: 270 }], hooks: [135, 135], sides: [1, -1], closed: true, place: {} },
+        { grp: 'MURETTES', role: 'Murettes d’extrémité — filants', d: 12, kind: 'unite', count: 4, mult: 2, segs: [{ l: Math.round((B - 2 * cc) * 1000) / 1000, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+    }
+    if (!add.length) return R;
+    let n0 = Math.max(0, ...R.bars.map((b) => +b.id || 0)); add.forEach((b) => { b.id = String(++n0); b.mult = (b.mult || 1) * Math.max(1, S.cadre.blocs); });
+    const bars = R.bars.concat(add), rows = F.computeRows(bars, R.params);
+    return Object.assign({}, R, { bars, rows, recap: F.recap(rows), geom: Object.assign({}, R.geom, { biaisReel: g.biaisReel }) });
   }
   window.addEventListener('storage', (ev) => { if (ev.key && S.ferrKey && ev.key === 'ferr.lien.' + S.ferrKey && pullFerr() && view === 'ferr') renderView(); });
   const canTete = () => !!(window.FERR && C.ferrTete && S.cadre.tete && (S.cadre.tete.type === 'aile' || (S.cadre.type !== 'portique' && S.cadre.tete.type === 'U')));

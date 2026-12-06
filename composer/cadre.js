@@ -169,6 +169,8 @@
     const c = S.cadre, w = [];
     if (c.type === 'portique' && c.O > 25) w.push('Portique de ' + fr(c.O, 2) + ' m : au-delà des portées courantes des PIPO (≈ 25 m).');
     if (c.type !== 'portique' && c.O > 20) w.push('Cadre de ' + fr(c.O, 2) + ' m d’ouverture : au-delà du domaine courant des PICF (≈ 20 m).');
+    { const Lp = c.Lo / Math.max(1, c.nL), nK = Math.max(1, Math.ceil(c.Lo / 12 - 1e-9)); if (Lp > 12.5 || (c.nL > 1 && Lp < 8)) w.push('Plots de ' + fr(Lp, 2) + ' m : découper l’ouvrage en éléments de 10 à 12 m (' + nK + ' plot' + (nK > 1 ? 's' : '') + ' de ' + fr(c.Lo / nK, 2) + ' m), joints de 2 cm avec water-stop.'); }
+    if ((c.biais || 100) < 70) w.push('Biais prononcé (' + fr(c.biais, 1) + ' gr < 70 gr) : ferraillage droit, bords libres renforcés sur 1,00 m selon le biais (section doublée).');
     if (c.et < c.O / 18) w.push('Traverse mince : ' + fr(c.et, 2) + ' m < O/18 = ' + fr(c.O / 18, 2) + ' m (élancement courant des cadres).');
     return w;
   }
