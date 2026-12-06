@@ -84,8 +84,9 @@
         h += '<span class="sep"></span><button type="button" data-mep="reset" title="Position et échelle automatiques">Réinitialiser</button>';
       }
       const S0 = S(), fm = S0.format || '', tg = S0.tgap != null ? S0.tgap : 8;
+      const vw = +((rt.getAttribute('viewBox') || '').split(/\s+/)[2] || 0), fNow = { 1189: 'A0', 841: 'A1', 594: 'A2', 420: 'A3' }[Math.round(vw)] || '';   // format de la planche affichée
       h += '<span class="sep"></span><label title="Format de la planche : automatique selon le contenu, ou imposé">Format <select data-mep="fmt">'
-        + [['', 'Auto'], ['A0', 'A0'], ['A1', 'A1'], ['A2', 'A2']].map(([v, l]) => `<option value="${v}"${v === fm ? ' selected' : ''}>${l}</option>`).join('') + '</select></label>'
+        + [['', 'Auto' + (fNow ? ' (' + fNow + ')' : '')], ['A0', 'A0'], ['A1', 'A1'], ['A2', 'A2']].map(([v, l]) => `<option value="${v}"${v === fm ? ' selected' : ''}>${l}</option>`).join('') + '</select></label>'
         + `<label title="Distance entre le titre de chaque vue et son dessin (cotes comprises), en mm sur le papier">Titre ↕ <input type="number" data-mep="tgap" value="${tg}" min="2" max="40" step="1" style="width:46px"> mm</label>`;
       h += '<span class="sp"></span><button type="button" data-mep="resetAll" title="Mise en page automatique de toute la planche">Tout réinitialiser</button><button type="button" data-mep="off" class="on">Terminer</button>';
       b.innerHTML = h;
