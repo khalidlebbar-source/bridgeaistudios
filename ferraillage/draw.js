@@ -470,6 +470,49 @@
       + `<path d="${gl}" fill="none" stroke="#9aa3b2" stroke-width="0.8" stroke-dasharray="5 3"/><g fill="none">${lines}</g></svg>`;
   }
 
+  /* Vue 3D du ferraillage d'un appui (semelle, fûts ou voile, chevêtre ou sommier, garde-grève), même caméra que la vue 3D de l'ouvrage */
+  function appui3DSVG(comps, cam, opt) {
+    opt = opt || {}; const hide = opt.hide || {}, segs = [], ghost = [], c = opt.c || 0.04;
+    const add = (pts, b, i) => { if (hide[b.id] || hide['g:' + b.grp]) return; const col = barColor(b, i), w = Math.max(1, F.encM(b.d) * 120); for (let k = 1; k < pts.length; k++) segs.push({ a: pts[k - 1], b: pts[k], col, w, id: b.id }); };
+    const box = (x0, y0, z0, x1, y1, z1) => { const P = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; [z0, z1].forEach((z) => P.forEach((p, k) => ghost.push({ a: [p[0], p[1], z], b: [P[(k + 1) % 4][0], P[(k + 1) % 4][1], z] }))); P.forEach((p) => ghost.push({ a: [p[0], p[1], z0], b: [p[0], p[1], z1] })); };
+    const cyl = (x, y, R, z0, z1) => { for (let k = 0; k < 24; k++) { const a = 2 * Math.PI * k / 24, b2 = 2 * Math.PI * (k + 1) / 24; [z0, z1].forEach((z) => ghost.push({ a: [x + R * Math.cos(a), y + R * Math.sin(a), z], b: [x + R * Math.cos(b2), y + R * Math.sin(b2), z] })); if (k % 6 === 0) ghost.push({ a: [x + R * Math.cos(a), y + R * Math.sin(a), z0], b: [x + R * Math.cos(a), y + R * Math.sin(a), z1] }); } };
+    const cnt = (b) => (F.barCount ? F.barCount(b) : b.count || 0), steps = (L, e, max) => { const n = Math.max(1, Math.min(max || 80, Math.floor(L / Math.max(0.05, e || 0.2)))); return Array.from({ length: n + 1 }, (_, k) => k * L / n); };
+    const G = {}; comps.forEach((q) => { if (!G[q.struct]) G[q.struct] = q; });
+    const sem = G.sem, fut = G.fut, chev = G.chev, gg = G.gg;
+    const Lx = chev ? chev.g.L : sem ? sem.g.L : 10, eS = sem ? sem.g.e : 0, Hf = fut ? fut.g.H : 0, zC = eS + Hf, hC = chev ? chev.g.h : 0, x0 = -Lx / 2;
+    let bi = 0;
+    if (sem) { const g = sem.g, X = g.L / 2, Y = g.B / 2; box(-X, -Y, 0, X, Y, g.e);
+      sem.bars.forEach((b) => { bi++; const r = b.role || '';
+        if (/Nappe/.test(r)) { const sup = /supérieure/.test(r), tr = /transversale/.test(r), z = sup ? g.e - c - 0.02 : c + (tr ? 0 : 0.03); if (tr) steps(2 * Y - 2 * c, b.esp, 60).forEach((v) => add([[-X + c, -Y + c + v, z], [X - c, -Y + c + v, z]], b, bi)); else steps(2 * X - 2 * c, b.esp, 60).forEach((v) => add([[-X + c + v, -Y + c, z], [-X + c + v, Y - c, z]], b, bi)); }
+        else if (/U de rive|Cadres de rive/.test(r)) { const sB = /côtés B/.test(r); steps((sB ? 2 * X : 2 * Y) - 2 * c, b.esp, 40).forEach((v) => { if (sB) { [-Y + c, Y - c].forEach((y) => add([[-X + c + v, y, c], [-X + c + v, y, g.e - c]], b, bi)); } else { [-X + c, X - c].forEach((x) => add([[x, -Y + c + v, c], [x, -Y + c + v, g.e - c]], b, bi)); } }); }
+      }); }
+    if (fut) { const g = fut.g, xs = chev ? (chev.g.xs || [Lx / 2]).map((x) => x0 + x) : [0], rect = g.rect || !(g.D > 0) || g.b > 0, D = g.D, bb = g.b || D;
+      xs.forEach((xc) => { if (rect) box(xc - bb / 2, -D / 2, eS, xc + bb / 2, D / 2, zC); else cyl(xc, 0, D / 2, eS, zC);
+        fut.bars.forEach((b) => { bi++; const r = b.role || '';
+          if (/longitudinales/i.test(r)) { const n = Math.max(4, Math.round(cnt(b) / Math.max(1, fut.mult || 1) / (rect ? 1 : 1))); const pts = []; if (rect) { const a = bb - 2 * c, d = D - 2 * c, per = 2 * (a + d); for (let k = 0; k < n; k++) { let t = per * k / n; if (t < a) pts.push([xc - a / 2 + t, -d / 2]); else if ((t -= a) < d) pts.push([xc + a / 2, -d / 2 + t]); else if ((t -= d) < a) pts.push([xc + a / 2 - t, d / 2]); else { t -= a; pts.push([xc - a / 2, d / 2 - t]); } } } else for (let k = 0; k < n; k++) { const a = 2 * Math.PI * k / n; pts.push([xc + (D / 2 - c) * Math.cos(a), (D / 2 - c) * Math.sin(a)]); }
+            pts.forEach((p) => add([[p[0], p[1], Math.max(c, eS - 1.25)], [p[0], p[1], zC + Math.min(hC - c, 1.0)]], b, bi)); }
+          else if (/Cerces|Cadres/.test(r)) steps(Hf, b.esp || 0.15, 70).forEach((v) => { const z = eS + v; if (rect) { const a = bb / 2 - c, d = D / 2 - c; add([[xc - a, -d, z], [xc + a, -d, z], [xc + a, d, z], [xc - a, d, z], [xc - a, -d, z]], b, bi); } else { const P = []; for (let k = 0; k <= 20; k++) { const a = 2 * Math.PI * k / 20; P.push([xc + (D / 2 - c) * Math.cos(a), (D / 2 - c) * Math.sin(a), z]); } add(P, b, bi); } });
+        }); }); }
+    if (chev) { const g = chev.g, Y = g.b / 2; box(x0, -Y, zC, x0 + g.L, Y, zC + g.h);
+      chev.bars.forEach((b) => { bi++; const r = b.role || '';
+        if (/Aciers (supérieurs|inférieurs)/.test(r)) { const sup = /supérieurs/.test(r), z = sup ? zC + g.h - c - 0.02 : zC + c + 0.02, n = Math.max(2, Math.min(60, cnt(b))); for (let k = 0; k < n; k++) { const y = -Y + c + (2 * Y - 2 * c) * k / (n - 1); add([[x0 + c, y, z], [x0 + g.L - c, y, z]], b, bi); } }
+        else if (/peau/i.test(r)) [0.35, 0.65].forEach((t) => [-Y + c, Y - c].forEach((y) => add([[x0 + c, y, zC + g.h * t], [x0 + g.L - c, y, zC + g.h * t]], b, bi)));
+        else if (/Étriers en U|Cadres intérieurs|^Cadres/.test(r) || /Cadres et etriers/.test(r)) { if (/Chapeaux/.test(r)) return; steps(g.L - 2 * c, b.esp || 0.15, 80).forEach((v) => { const x = x0 + c + v; add([[x, -Y + c, zC + c], [x, Y - c, zC + c], [x, Y - c, zC + g.h - c], [x, -Y + c, zC + g.h - c], [x, -Y + c, zC + c]], b, bi); }); }
+      }); }
+    if (gg && chev) { const g = gg.g, Y = chev.g.b / 2, y1 = Y, y0 = Y - g.egg, z0 = zC + hC, z1 = z0 + g.hgg; box(x0, y0, z0, x0 + g.Lgg, y1, z1);
+      gg.bars.forEach((b) => { bi++; if (b.esp > 0 && /vertic|Verticaux|attentes|Aciers/i.test(b.role || '')) steps(g.Lgg - 2 * c, b.esp, 70).forEach((v) => [y0 + c, y1 - c].forEach((y) => add([[x0 + c + v, y, z0 - 0.5], [x0 + c + v, y, z1 - c]], b, bi))); else if (b.esp > 0) steps(g.hgg - 2 * c, b.esp, 30).forEach((v) => [y0 + c, y1 - c].forEach((y) => add([[x0 + c, y, z0 + c + v], [x0 + g.Lgg - c, y, z0 + c + v]], b, bi))); }); }
+    // projection (même caméra que la vue 3D de l'ouvrage)
+    const Wv = opt.width || 900, Hv = opt.height || 600, all = segs.concat(ghost), bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    all.forEach((sg) => [sg.a, sg.b].forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
+    const cx = (bx[0] + bx[3]) / 2, cy = (bx[1] + bx[4]) / 2, cz = (bx[2] + bx[5]) / 2, cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const diag = Math.hypot(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) || 1, k = Math.min(Wv, Hv * 1.6) / diag * 0.95 * (cam.zoom || 1);
+    const Pj = (q) => { const X = q[0] - cx, Y = q[1] - cy, Z = q[2] - cz, x1 = X * cyw - Y * syw, y1 = X * syw + Y * cyw; return [Wv / 2 + (cam.panX || 0) + x1 * k, Hv / 2 + (cam.panY || 0) - (Z * cp + y1 * sp) * k, y1 * cp - Z * sp]; };
+    const gl = ghost.map((sg) => { const a = Pj(sg.a), b = Pj(sg.b); return `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('');
+    const pr = segs.map((sg) => { const a = Pj(sg.a), b = Pj(sg.b); return { a, b, d: (a[2] + b[2]) / 2, col: sg.col, w: sg.w, id: sg.id }; }).sort((p1, p2) => p2.d - p1.d), kw = Math.max(0.6, Math.min(3, k / 120));
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wv} ${Hv}" role="img" aria-label="Vue 3D du ferraillage de l’appui"><rect width="${Wv}" height="${Hv}" fill="#fff"/><path d="${gl}" fill="none" stroke="#9aa3b2" stroke-width="0.8" stroke-dasharray="5 3"/><g fill="none">`
+      + pr.map((q) => `<path data-bar="${q.id}" d="M${q.a[0].toFixed(1)} ${q.a[1].toFixed(1)}L${q.b[0].toFixed(1)} ${q.b[1].toFixed(1)}" stroke="${q.col}" stroke-width="${(q.w * kw).toFixed(2)}" stroke-linecap="round"/>`).join('') + '</g></svg>';
+  }
+
   /* ───────── Barres en coupe ───────── */
   /* ───────── Trajets cintrés ─────────
      Un trajet est une liste de sommets {p:[x,y], b} où b est le « bulge » DXF du segment
@@ -1801,5 +1844,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, cabScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, cabScene, appui3DSVG, barPath, dotPositions, outline };
 });

@@ -1526,23 +1526,24 @@
   }
   /* vue 3D du ferraillage des tabliers (dalle, poutre, hourdis, entretoise) — même caméra que la vue 3D de l'ouvrage */
   let v3f = '', f3c = null; const hide3f = {};
-  const F3_LIST = () => ((M && M.T && M.T.famille === 'dalle') ? [['dalle', 'Dalle']] : (M && M.T && M.T.famille === 'poutres') ? [['poutre', 'Poutre'], ['hourdis', 'Hourdis'], ['entretoise', 'Entretoise']] : []).concat(C.ferrDT && M && C.ferrDT(M) ? [['dt', 'DT']] : []);
+  const F3_LIST = () => ((M && M.T && M.T.famille === 'dalle') ? [['dalle', 'Dalle']] : (M && M.T && M.T.famille === 'poutres') ? [['poutre', 'Poutre'], ['hourdis', 'Hourdis'], ['entretoise', 'Entretoise']] : []).concat(C.ferrDT && M && C.ferrDT(M) ? [['dt', 'DT']] : []).concat(M && M.supports && M.supports.some((x) => x.kind === 'pile') && C.ferrPiles ? [['piles', 'Pile']] : []).concat(C.ferrCulees ? [['culees', 'Culée']] : []);
   function ferr3() {
     if (!v3f || !window.FERR || !window.FERR.ferr3DSVG) return null;
     if (f3c && f3c.M === M && f3c.k === v3f) return f3c.q;
-    const fn = { dalle: C.ferrDalle, poutre: C.ferrPoutre, hourdis: C.ferrHourdis, entretoise: C.ferrEntretoise, dt: C.ferrDT, mr: C.ferrMR }[v3f];
+    const fn = { dalle: C.ferrDalle, poutre: C.ferrPoutre, hourdis: C.ferrHourdis, entretoise: C.ferrEntretoise, dt: C.ferrDT, mr: C.ferrMR, piles: C.ferrPiles, culees: C.ferrCulees }[v3f];
     let q = null; try { q = fn ? fn(M) : null; } catch (e) { q = null; }
     f3c = { M, k: v3f, q }; return q;
   }
   function draw3D() {
     const w = Math.max(260, cv.clientWidth), h = Math.max(180, cv.clientHeight), q = ferr3();
+    if (q && q.R.comps && q.F.appui3DSVG) { $('#svgHost').innerHTML = q.F.appui3DSVG(q.R.comps, cam3, { width: w, height: h, hide: hide3f, c: (S.ferrPar || {}).c || 0.04 }); return; }
     if (q) { $('#svgHost').innerHTML = q.F.ferr3DSVG(q.R.struct, q.R.geom, q.R.bars, q.R.rows, cam3, { width: w, height: h, hide: hide3f }); return; }
     $('#svgHost').innerHTML = C.render3D(model3, cam3, { width: w, height: h, wire, sel: picked ? tagOf(selId) : null, hide: hide3 });
   }
   function f3Panel() {
     const L = F3_LIST(); if (!L.length || !window.FERR) return '';
     const q = ferr3(), grps = q ? [...new Set(q.R.bars.filter((b) => b.kind !== 'densite' && !b.about).map((b) => b.grp))] : [];
-    return `<div class="p3sec" id="ph3f"><div class="p3t">Ferraillage du tablier</div><div class="p3bt">`
+    return `<div class="p3sec" id="ph3f"><div class="p3t">Ferraillage du tablier et des appuis</div><div class="p3bt">`
       + [['', 'Béton']].concat(L).map(([k, l]) => `<button type="button" data-f="${k}"${k === v3f ? ' class="on"' : ''}>${esc(l)}</button>`).join('') + `</div>`
       + (grps.length ? `<ol class="p3l p3f">` + grps.map((g) => { const i0 = q.R.bars.findIndex((b) => b.grp === g), col = q.F.barColor ? q.F.barColor(q.R.bars[i0], i0) : '#888'; return `<li class="ph3frow"><span class="sw" style="background:${col}"></span><span class="lb" title="${esc(g)}">${esc(g)}</span><label class="tg"><input type="checkbox" data-fg="${esc(g)}"${hide3f['g:' + g] ? '' : ' checked'} aria-label="${esc(g)}"><i></i></label></li>`; }).join('') + `</ol><p class="p3n">Nappes affichées une à une : décocher pour masquer. Vue proposée d'après le calcul (plans de ferraillage).</p>` : '')
       + `</div>`;
