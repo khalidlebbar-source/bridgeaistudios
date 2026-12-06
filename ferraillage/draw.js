@@ -1203,6 +1203,34 @@
     if (pcs.length < 2) return [[0, bar.segs[0].l]];
     let z = 0; return pcs.map((pc, k) => { const a = z, b = z + pc.dev.L; z = b - l0; return [a, Math.min(b, bar.segs[0].l)]; void k; });
   }
+
+  /* Épure d'arrêt des barres du tablier en dalle : enveloppe ELU des moments (M+ en bas, M− en haut, sans remplissage)
+     et moments résistants des aciers en place (escaliers), comme l'« épure d'arrêts des barres » des plans KLE. */
+  function dalleEpureScene(g, bars, u) {
+    const sc = new Scene(u), L = g.L, env = g.env || [], zl = g.zl || 0.9 * 0.9 * g.h, fyd = 435;   // MN·m = m² · m · MPa
+    const A = (d) => Math.PI * d * d / 4e6;
+    const prov = (nappe, z) => bars.reduce((s, b) => s + (b.nappe === nappe && !b.trans && b.zon && b.zon.some(([a, c]) => z >= a - 1e-6 && z <= c + 1e-6) ? F.barCount(b) * A(b.d) * (b.mult > 1 && b.zon.length === b.mult ? 1 : 1) : 0), 0);
+    const Mi = env.map((q) => q.inf * zl * fyd), Ms = env.map((q) => q.sup * zl * fyd);
+    const zs = []; for (let z = 0; z <= L + 1e-9; z += Math.max(0.05, L / 600)) zs.push(z);
+    const Ri = zs.map((z) => prov('inf', z) * zl * fyd), Rs = zs.map((z) => prov('sup', z) * zl * fyd);
+    const mx = Math.max(1e-6, ...Mi, ...Ms, ...Ri, ...Rs), k = 2.5 / mx;   // 2,5 m de dessin pour le moment maximal
+    sc.line([0, 0], [L, 0], { color: INK, w: 1.1 });
+    (g.sups || []).forEach((sp) => { sc.line([sp.z, -2.9], [sp.z, 2.9], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' }); sc.circle([sp.z, -3.1 - 10 * u], 10 * u, { color: '#e8590c', w: 1 }); sc.text([sp.z, -3.1 - 10 * u], sp.id, { h: 9.5, color: '#e8590c' }); });
+    const curve = (vals, zz, sg, o) => sc.poly(zz.map((z, i) => [z, sg * vals[i] * k]), Object.assign({ closed: false, w: 1.3 }, o));
+    curve(Mi, env.map((q) => q.z), -1, { color: '#c00000' }); curve(Ms, env.map((q) => q.z), 1, { color: '#c00000' });
+    curve(Ri, zs, -1, { color: '#1f5fd1', dash: '7 3' }); curve(Rs, zs, 1, { color: '#1f5fd1', dash: '7 3' });
+    // valeurs maximales
+    const lab = (vals, zz, sg) => { let j = 0; vals.forEach((v, i) => { if (v > vals[j]) j = i; }); if (vals[j] > 0) sc.text([zz[j], sg * (vals[j] * k + 0.25)], (sg < 0 ? 'M+ = ' : 'M− = ') + vals[j].toFixed(2) + ' MN·m', { h: 9, color: '#c00000' }); };
+    (g.sups || []).slice(0, -1).forEach((sp, i) => {
+      const z0 = sp.z, z1 = g.sups[i + 1].z, sel = env.map((q, j) => j).filter((j) => env[j].z >= z0 && env[j].z <= z1);
+      if (sel.length) lab(sel.map((j) => Mi[j]), sel.map((j) => env[j].z), -1);
+    });
+    (g.sups || []).slice(1, -1).forEach((sp) => { const sel = env.map((q, j) => j).filter((j) => Math.abs(env[j].z - sp.z) < 0.3); if (sel.length) lab(sel.map((j) => Ms[j]), sel.map((j) => env[j].z), 1); });
+    // légende
+    sc.line([0, -3.3], [1.2, -3.3], { color: '#c00000', w: 1.3 }); sc.text([1.4, -3.3], 'Enveloppe ELU des moments', { h: 9, anchor: 'start' });
+    sc.line([L * 0.45, -3.3], [L * 0.45 + 1.2, -3.3], { color: '#1f5fd1', w: 1.3, dash: '7 3' }); sc.text([L * 0.45 + 1.4, -3.3], 'Moments résistants des aciers en place', { h: 9, anchor: 'start' });
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1353,5 +1381,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, barPath, dotPositions, outline };
 });

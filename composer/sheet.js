@@ -407,7 +407,7 @@
     let an = M.an; if (!an && C.analyse) { try { an = C.analyse(M); } catch (e) { an = null; } }
     const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
     const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
-    const g = { W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
+    const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
     const R = F.compute('dalle', g, { cTab: 0.04 }, (M.S.ferrTab && M.S.ferrTab.over) || {}); R.struct = 'dalle';
     return { F, R };
   }
@@ -621,9 +621,10 @@
       const bT = R.bars.filter((b) => !b.chap && !b.about), bA = R.bars.filter((b) => !b.ren && !b.about), wh2 = (wv - 2 * GAP) / 2, SCL = [50, 75, 100, 125, 150, 200, 250, 300, 400, 500];
       putV(view((u) => F.ferraillageScene('dalle', g, bT, p, u), 'COUPE EN TRAVÉE A-A — FERRAILLAGE'), [X0, Y0, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dA', 'ferrT');
       putV(view((u) => F.ferraillageScene('dalle', g, bA, p, u), 'COUPE SUR APPUIS B-B — FERRAILLAGE'), [X0, Y0 + 0.125 * AH, wv, 0.125 * AH], [20, 25, 50, 75, 100], 'dB', 'ferrT');
-      putV(view((u) => F.dalleLongiScene(g, R.bars, p, u), 'COUPE LONGITUDINALE — FERRAILLAGE'), [X0, Y0 + 0.25 * AH + GAP, wv, 0.21 * AH], SCL, 'dL', 'ferrL');
-      putV(view((u) => F.dallePlanScene(g, R.bars, 'inf', p, u), 'VUE EN PLAN — NAPPE INFÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.46 * AH + 2 * GAP, wv, 0.27 * AH - GAP], SCL, 'dI', 'ferrP');
-      putV(view((u) => F.dallePlanScene(g, R.bars, 'sup', p, u), 'VUE EN PLAN — NAPPE SUPÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.73 * AH + 2 * GAP, wv, 0.27 * AH - 2 * GAP], SCL, 'dS', 'ferrP');
+      putV(view((u) => F.dalleLongiScene(g, R.bars, p, u), 'COUPE LONGITUDINALE — FERRAILLAGE'), [X0, Y0 + 0.25 * AH + GAP, wv, 0.12 * AH], SCL, 'dL', 'ferrL');
+      if (F.dalleEpureScene) putV(view((u) => F.dalleEpureScene(g, R.bars, u), 'ÉPURE D’ARRÊT DES BARRES (MOMENTS ELU, MN·m)'), [X0, Y0 + 0.37 * AH + 2 * GAP, wv, 0.15 * AH], SCL, 'dE', 'ferrL');
+      putV(view((u) => F.dallePlanScene(g, R.bars, 'inf', p, u), 'VUE EN PLAN — NAPPE INFÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.52 * AH + 3 * GAP, wv, 0.24 * AH - 2 * GAP], SCL, 'dI', 'ferrP');
+      putV(view((u) => F.dallePlanScene(g, R.bars, 'sup', p, u), 'VUE EN PLAN — NAPPE SUPÉRIEURE (1/2 LONGITUDINALE · 1/2 TRANSVERSALE)'), [X0, Y0 + 0.76 * AH + 2 * GAP, wv, 0.24 * AH - 2 * GAP], SCL, 'dS', 'ferrP');
       if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
       return s + '</svg>';
     }
