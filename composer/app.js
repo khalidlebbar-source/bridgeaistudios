@@ -633,8 +633,8 @@
   const pcShown = () => view.startsWith('plan') || view.startsWith('cof:') || view === 'metre';
   /* familles d'ouvrages (carte du Composer) */
   const FAMS = {
-    poutres: { nom: 'Ponts à poutres', sous: 'VIPP · PPBA', types: ['VIPP', 'PPBA'] },
-    dalle: { nom: 'Ponts-dalles', sous: 'PSI-DA · PSI-DP', types: ['PSIDA', 'PSIDP'] },
+    poutres: { nom: 'Ponts à poutres', sous: 'BA - BP', types: ['VIPP', 'PPBA'] },
+    dalle: { nom: 'Ponts-dalles', sous: 'BA - BP', types: ['PSIDA', 'PSIDP'] },
     prp: { nom: 'Poutrelles enrobées', sous: 'poutrelles métalliques enrobées', types: ['PRP'] },
     mixte: { nom: 'Bipoutres mixtes', sous: 'bipoutres acier-béton', types: ['MIXTE'] },
     hybride: { nom: 'Ponts hybrides', sous: 'modules de types différents', types: ['VIPP', 'PPBA', 'PSIDA', 'PSIDP', 'PRP', 'MIXTE'] },
