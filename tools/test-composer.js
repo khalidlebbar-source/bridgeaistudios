@@ -242,7 +242,7 @@ C.compute(dp).supports.forEach((s) => ok(s.fo.Npieu <= s.fo.Q + 1e-6, `${s.id} :
 
 { // plans de ferraillage des tabliers : dalle (PSI-DA) et poutres (VIPP, PPBA) — nomenclature KLE, sans valeur invalide
   let okF = true;
-  [['PSIDA', [14, 18, 14], 'ferdalle'], ['VIPP', [30, 35, 30], 'ferpoutre'], ['PPBA', [16, 18, 16], 'ferpoutre']].forEach(([ty, tr, k]) => {
+  [['PSIDA', [14, 18, 14], 'ferdalle'], ['VIPP', [30, 35, 30], 'ferpoutre'], ['PPBA', [16, 18, 16], 'ferpoutre'], ['VIPP', [30, 35, 30], 'ferhourdis']].forEach(([ty, tr, k]) => {
     const S = C.defaults('route'); S.tablier.type = ty; S.travees = tr; const Mx = C.compute(C.normalize(S)); Mx.an = C.analyse(Mx);
     const v = C.coffrageSVG(Mx, k, {}); if (!(v.length > 20000) || bad(v) || !/Nomenclature générale des aciers/.test(v) || !/RECAPITULATIF DES ACIERS/.test(v)) okF = false;
   });

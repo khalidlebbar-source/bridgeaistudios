@@ -1112,7 +1112,44 @@
   };
   const ov = (dMap, k, d) => (dMap && dMap[k]) || d;
 
-  const STRUCTURES = { murT, dalot, dalle, poutre };
+  /* Hourdis des ponts à poutres (coulé sur prédalles) — plans KLE « Hourdis-Ferr » (Adroum, Lahdar, Kert, CIMAT).
+     Coupe : x de 0 à W, y de 0 (sous-face de l'hourdis) à eh ; z le long du tablier (0 → L) ; g.xb : axes des poutres (depuis le bord gauche).
+     Nappe sup. transversale (chapeaux sur poutres compris), nappe inf. transversale, répartitions longitudinales sup. et inf.,
+     aciers de la dallette de continuité sur piles, filants de contre-corniche. */
+  const hourdis = {
+    id: 'hourdis', label: 'Hourdis (ponts à poutres)',
+    fields: [fld('W', 'Largeur', 10.50, 4, 30), fld('eh', 'Épaisseur de l’hourdis', 0.20, 0.16, 0.4), fld('L', 'Longueur du tablier', 95, 5, 300, 0.05)],
+    derive(g) { return Object.assign({}, g, { Bext: g.W, Hext: g.eh, h: g.eh, lc: 0, dn: 0 }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.W, 0], [g.W, g.eh], [0, g.eh]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cTab || 0.03, { W, eh, L } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const xb = (g.xb || []).slice().sort((a, b) => a - b), ent = xb.length > 1 ? (xb[xb.length - 1] - xb[0]) / (xb.length - 1) : 3;
+      const dT = ent > 3.2 || eh < 0.20 ? 14 : 12, mT = encM(dT), dL = 10, mL = encM(dL), zA = c, zB = r3(L - c), Lb = r3(zB - zA);
+      const yTs = eh - c - mT / 2, yLs = yTs - mT / 2 - mL / 2, yTi = c + mT / 2, yLi = yTi + mT / 2 + mL / 2;
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure transversale (chapeaux sur poutres compris)', d: dT, kind: 'reparti', esp: 0.15, distLen: Lb, mult: 1, nappe: 'sup', trans: true,
+        segs: segsOf([[c, c + mT / 2], [c, yTs], [W - c, yTs], [W - c, c + mT / 2]]), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, c + mT / 2], [c, yTs], [W - c, yTs], [W - c, c + mT / 2]] }], tag: { seg: 1, t: 0.3 } } });
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Nappe supérieure longitudinale (répartition)', d: dL, kind: 'filant', esp: 0.20, distLen: r3(W - 2 * c - 2 * mT), mult: 1, nappe: 'sup', y: yLs,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + mL / 2, yLs], [W - c - mT - mL / 2, yLs]] }], tag: -1 }, zon: [[zA, zB]] });
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Nappe inférieure transversale (sur prédalles)', d: 12, kind: 'reparti', esp: 0.15, distLen: Lb, mult: 1, nappe: 'inf', trans: true,
+        segs: [{ l: r3(W - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTi], [W - c, yTi]] }], tag: { seg: 0, t: 0.62 } } });
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Nappe inférieure longitudinale (répartition)', d: dL, kind: 'filant', esp: 0.25, distLen: r3(W - 2 * c - 2 * mT), mult: 1, nappe: 'inf', y: yLi,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + mL / 2, yLi], [W - c - mT - mL / 2, yLi]] }], tag: 1 }, zon: [[zA, zB]] });
+      // dallette de continuité sur chaque pile (VIPP isostatiques à hourdis continu)
+      const piles = (g.sups || []).slice(1, -1);
+      if (piles.length) {
+        const dD = 16, ld = 1.50 + 50 * dD / 1000 / 2;
+        mk({ grp: 'DALLETTE DE CONTINUITÉ', role: 'Dallette de continuité — aciers longitudinaux supérieurs', d: dD, kind: 'filant', esp: 0.10, distLen: r3(W - 2 * c - 0.1), mult: piles.length, nappe: 'sup', chap: true, y: yLs,
+          segs: [{ l: r3(2 * ld), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT + 0.05, yLs - 0.002], [W - c - mT - 0.05, yLs - 0.002]] }], tag: -1 }, zon: piles.map((q) => [r3(q.z - ld), r3(q.z + ld)]) });
+      }
+      // filants de contre-corniche
+      mk({ grp: 'CONTRE CORNICHE', role: 'Filants de contre-corniche', d: 10, kind: 'unite', count: 4, mult: 2, segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      return bars;
+    },
+  };
+
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis };
 
   function defaults(struct) {
     const g = {};

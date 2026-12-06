@@ -163,6 +163,7 @@
     if (struct === 'murT') return { outer: F.STRUCTURES.murT.outline(g).outer, holes: [] };
     if (struct === 'dalle') return { outer: F.STRUCTURES.dalle.outline(g), holes: [] };
     if (struct === 'poutre') return { outer: F.STRUCTURES.poutre.outline(g), holes: [] };
+    if (struct === 'hourdis') return { outer: F.STRUCTURES.hourdis.outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1114,8 +1115,20 @@
      Colonnes : N° · TYPE · Ø · Nombre (Par élément · d'éléments · Total) · Esp · Long. unitaire · Façonnage · Mandrin (cm) · Long. TOTALE · Indice ;
      libellé du groupe (radier, piédroits…) en colonne verticale à gauche ; pied « * : LONGUEUR MOYENNE · Diamètre moyen » ;
      récapitulatif DIAMETRE / MASSE (kg/ml) / LONG. (m) / MASSE (Kg) avec D.MOY(mm) et TOTAL(kg), puis « Diamètre moyen · Masse totale ». */
+  /* Regroupe les morceaux identiques d'une même barre découpée (1a, 1b… de même longueur) : « 1 » pour les barres courantes, « 1a » pour l'appoint. */
+  function mergePieces(rows) {
+    const out = [], byBar = {};
+    rows.forEach((r) => { (byBar[r.barId] = byBar[r.barId] || []).push(r); });
+    Object.keys(byBar).sort((a, b) => rows.indexOf(byBar[a][0]) - rows.indexOf(byBar[b][0])).forEach((bid) => {
+      const L = byBar[bid]; if (L.length < 2) { out.push(L[0]); return; }
+      const grp = []; L.forEach((r) => { const key = r.L.toFixed(3) + '|' + JSON.stringify(r.shape.segs.map((q) => [q.l, q.a])); let g = grp.find((x) => x.key === key); if (!g) { g = { key, rs: [] }; grp.push(g); } g.rs.push(r); });
+      grp.sort((a, b) => b.rs.length - a.rs.length || b.rs[0].L - a.rs[0].L);
+      grp.forEach((g, k) => { const r0 = g.rs[0], m = g.rs.length; out.push(Object.assign({}, r0, { id: bid + (k ? String.fromCharCode(96 + k) : ''), n: r0.n * m, parElem: r0.parElem * m, total: r0.total * m, Ltot: r0.Ltot * m, masse: r0.masse * m })); });
+    });
+    return out;
+  }
   function nomenKLE(rows, rec, o) {
-    o = o || {};
+    o = o || {}; rows = mergePieces(rows);
     const n = o.n || 3.5, t = o.t || n * 1.43, ink = '#1e1e1e', E = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
     const W_ = [['', 2.4], ['N°', 3.0], ['TYPE', 2.6], ['Ø', 2.4], ['Par Elément', 3.6], ["d'éléments", 3.6], ['Total', 3.6], ['Esp', 4.0], ['Long.|Unitaire', 4.6], ['Façonnage', 15], ['Mandrin|(cm)', 3.0], ['Long.|TOTALE', 6.0], ['Indice', 1.7]];
     const xs = []; let X = 0; W_.forEach((c) => { xs.push(X); X += c[1] * n; }); const W = X;
@@ -1141,7 +1154,10 @@
     s += T(xs[4] + 5.4 * n, y + h1 * 0.66, 'Nombre', n * 0.72) + Ln(xs[4], y + h1, xs[7], y + h1, 0.25);
     y += h1 + h2;
     // lignes
-    const rowH = (r) => ((r.shape && r.shape.segs && r.shape.segs.length >= 3) ? 3.6 : 2.3) * n;
+    const rowH0 = (r) => ((r.shape && r.shape.segs && r.shape.segs.length >= 3) ? 3.6 : 2.3) * n;
+    // un groupe doit pouvoir porter son libellé vertical (corps ≥ 0,62 n) : sinon ses lignes sont agrandies
+    const gx = {}; if (o.grp) { const G = {}; rows.forEach((r) => { const k = o.grp(r); (G[k] = G[k] || []).push(r); }); Object.keys(G).forEach((k) => { const need = String(k).length * 0.62 * n * 0.62 / 0.716 + 0.8 * n, have = G[k].reduce((s0, r) => s0 + rowH0(r), 0); if (need > have) G[k].forEach((r) => { gx[r.id] = (need - have) / G[k].length; }); }); }
+    const rowH = (r) => rowH0(r) + (gx[r.id] || 0);
     const y0 = y; let g0 = y, gname = rows.length && o.grp ? o.grp(rows[0]) : '', out = '';
     const flush = (yy) => { if (!gname) return; const gl = String(gname).toUpperCase(), fsG = Math.min(n * 0.8, Math.max(n * 0.42, (yy - g0 - 0.6 * n) / (gl.length * 0.62 / 0.716))); out += Ln(xs[0], g0, xs[1], g0, 0.35) + T(0, 0, gl, fsG, 'middle', false, ` transform="translate(${(xs[0] + 1.25 * n).toFixed(2)} ${((g0 + yy) / 2).toFixed(2)}) rotate(-90)"`) + Ln(xs[0], yy, xs[1], yy, 0.35); };
     rows.forEach((r, k) => {
