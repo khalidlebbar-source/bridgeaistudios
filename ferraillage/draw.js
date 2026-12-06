@@ -1283,6 +1283,12 @@
       sc.text([L - xm, y - 0.10], 'Zone ' + zn.nm, { h: 8.5, color: INK });
       row++;
     });
+    if (g.cab && g.cab.n > 0) {   // tracé des gaines VIPP (paraboles d'about à mi-portée)
+      const C_ = g.cab, Lh = L / 2;
+      for (let i = 0; i < C_.n; i++) { const pts = []; for (let k2 = 0; k2 <= 40; k2++) { const x = L * k2 / 40, t = Math.abs(x - Lh) / Lh; pts.push([x, C_.yM[i] + (C_.yA[i] - C_.yM[i]) * t * t]); }
+        sc.poly(pts, { color: '#1f5fd1', w: 0.9, dash: '8 3', layer: 'KLE-Gaines' }); }
+      sc.text([L * 0.5, h + 0.18], C_.n + ' câbles ' + C_.unit + ' — gaines Ø' + Math.round(C_.dg * 1000) + ' (tracé du plan de câblage)', { h: 8.5, color: '#1f5fd1' });
+    }
     // aciers longitudinaux (lits, filants du talon)
     let k = 0;
     bars.filter((b) => b.zon && b.y != null).forEach((b) => {
@@ -1290,6 +1296,26 @@
       const [za, zb] = b.zon[0], to = [za + (zb - za) * (0.12 + 0.08 * k), h + 0.35 + 0.22 * (k % 3)];
       dalleTag(sc, [to[0], y], to, b, nbLab(b), u); k++;
     });
+    return sc;
+  }
+  /* About de poutre VIPP — ÉLÉVATION : plaques d'ancrage, frettes d'ancrage, barre bouclée, étriers de la zone 0 */
+  function poutreAboutScene(g, bars, u) {
+    const sc = new Scene(u), h = g.hb, Lx = 1.8, C_ = g.cab; if (!C_ || !C_.n) return null;
+    sc.poly([[0, 0], [Lx, 0], [Lx, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    sc.line([Lx, -0.1], [Lx, h + 0.1], { color: DIM, w: 0.5, dash: '4 3' });
+    const fr = bars.find((b) => b.frAnc), bo = bars.find((b) => b.boucle), z0 = bars.find((b) => b.zone && b.zone.nm === '0');
+    if (z0) for (let x = z0.zone.a + z0.zone.s / 2; x < Lx - 0.05; x += z0.zone.s) sc.line([x, 0.03], [x, h - 0.03], { color: barColor(z0), w: 0.7, layer: 'ACIERS', barId: z0.id });
+    C_.yA.forEach((y, i) => {
+      sc.poly([[0, y - 0.13], [0.04, y - 0.13], [0.04, y + 0.13], [0, y + 0.13]], { closed: true, fill: '#555', color: '#333', w: 0.6 });
+      const pts = []; for (let k = 0; k <= 12; k++) { const x = Lx * k / 12, t = 1 - x / (g.Lp / 2); pts.push([x, C_.yM[i] + (y - C_.yM[i]) * t * t]); }
+      sc.poly(pts, { color: '#1f5fd1', w: 0.9, dash: '8 3' });
+      if (fr) [0.08, 0.16, 0.24, 0.32].forEach((x) => sc.line([x, y - 0.15], [x, y + 0.15], { color: barColor(fr), w: 0.8, layer: 'ACIERS', barId: fr.id }));
+    });
+    if (bo) C_.yA.concat([h - 0.12]).slice(0, (bo.count || C_.n + 1)).forEach((y, i) => sc.line([0.05, y + (i < C_.n ? 0.18 : 0)], [0.05 + 0.85, y + (i < C_.n ? 0.18 : 0)], { color: barColor(bo), w: 1.1, layer: 'ACIERS', barId: bo.id }));
+    if (fr) dalleTag(sc, [0.24, C_.yA[0] + 0.1], [0.9, -0.35], fr, nbLab(fr), u);
+    if (bo) dalleTag(sc, [0.6, C_.yA[C_.n - 1] + 0.18], [1.2, h + 0.35], bo, nbLab(bo), u);
+    if (z0) dalleTag(sc, [Lx - 0.2, h * 0.5], [Lx + 0.5, h * 0.7], z0, nbLab(z0), u);
+    dim(sc, [0, h], [Lx, h], 'h', h + 0.15, Lx.toFixed(2), {});
     return sc;
   }
   function poutreLitsScene(g, bars, u) {
@@ -1743,5 +1769,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
 });

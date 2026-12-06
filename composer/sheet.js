@@ -459,6 +459,12 @@
     const sp = an && an.spans ? an.spans[best.k] || an.spans[0] : null, Med = sp ? Math.abs(sp.Melu || 0) * kR : 0;
     const Ved = an && an.pts ? an.pts.reduce((m, q) => Math.max(m, Math.abs(q.VeluMax || 0), Math.abs(q.VeluMin || 0)), 0) * kR : 0;
     const g = { kind: S.tablier.type === 'PPBA' ? 'PPBA' : S.tablier.type, btab: i.btab, etab: i.etab, gtab: i.gtab, b0: i.b0, bt: i.bt, ht: i.ht, gs: i.gs, hb: i.hb, eh: i.eh, Lp: Math.round(best.L * 1000) / 1000, ap: best.ap, Med, Ved, nP: n, nT: sups.length - 1 };
+    if (g.kind === 'VIPP') {   // câbles VIPP : nombre d'après le métré de précontrainte (12T15 ≈ 13,2 kg/m), ancrages répartis sur la hauteur d'about, regroupés dans le talon à mi-portée
+      const pk = (M.metres || []).find((m) => m.key === 'prec'), nPt = Math.max(1, (g.nP || 1) * (g.nT || 1)), kgm = pk ? pk.q / nPt / Math.max(1, g.Lp) : 0;
+      const n = Math.max(2, Math.min(8, Math.round(kgm / 13.2) || 3)), hb = g.hb, yA = [], yM = [];
+      for (let i = 0; i < n; i++) { yA.push(Math.round((0.30 * hb + (hb - 0.25 - 0.30 * hb) * (n === 1 ? 0.5 : i / (n - 1))) * 1000) / 1000); yM.push(Math.round((0.11 + 0.10 * Math.floor(i / 2)) * 1000) / 1000); }
+      g.cab = { n, yA, yM, dg: 0.08, unit: '12T15' };
+    }
     const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.poutre) || {}); R.struct = 'poutre'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).poutre); R2.struct = 'poutre'; return { F, R: R2 }; }   // barres de poutre livrées sur commande, sans recouvrement
     return { F, R };
   }
@@ -1039,9 +1045,14 @@
     }
     if (POU) {   // poutre préfabriquée : coupe type, élévation (cadres par zones), vue éclatée des lits
       const SCL = [50, 75, 100, 125, 150, 200, 250];
-      putV(view((u) => F.ferraillageScene('poutre', g, R.bars.filter((b) => b.place && (b.place.items || b.place.dots)), p, u), 'COUPE TYPE DE LA POUTRE — FERRAILLAGE'), [X0, Y0, wv * 0.45, 0.48 * AH], [10, 20, 25], 'pC', 'ferrT');
-      putV(view((u) => F.poutreElevScene(g, R.bars, u), 'POUTRE — ÉLÉVATION : RÉPARTITION DES CADRES ET ACIERS LONGITUDINAUX'), [X0, Y0 + 0.50 * AH, wv, 0.28 * AH], SCL, 'pE', 'ferrL');
-      if (R.bars.some((b) => b.lit)) putV(view((u) => F.poutreLitsScene(g, R.bars, u), 'ACIERS PRINCIPAUX — VUE ÉCLATÉE DES LITS'), [X0, Y0 + 0.79 * AH, wv, 0.21 * AH], SCL, 'pL', 'ferrL');
+      const drawn = R.bars.filter((b) => b.place && (b.place.items || b.place.dots)), Z = R.bars.filter((b) => b.zone), hZ = 0.40 * AH;
+      putV(view((u) => F.ferraillageScene('poutre', g, drawn, p, u), 'COUPE TYPE DE LA POUTRE — FERRAILLAGE'), [X0, Y0, wv * 0.32, hZ], [10, 20, 25], 'pC', 'ferrT');
+      Z.forEach((z, i) => { const w = wv * 0.68 / Z.length;   // coupes par zone : étriers de la zone, autres aciers communs (plans KLE : zones 0, A, B, C…)
+        putV(view((u) => F.ferraillageScene('poutre', g, drawn.filter((b) => !b.zone || b.id === z.id), p, u), 'COUPE ZONE ' + z.zone.nm + ' — e=' + F.fmtCote(z.zone.s)), [X0 + wv * 0.32 + i * w, Y0, w - GAP, hZ], [20, 25, 50], 'pZ' + i, 'ferrT'); });
+      const ab = F.poutreAboutScene && g.cab ? 0.26 : 0;
+      putV(view((u) => F.poutreElevScene(g, R.bars, u), 'POUTRE — ÉLÉVATION : CADRES, ACIERS LONGITUDINAUX' + (g.cab ? ' ET GAINES' : '')), [X0, Y0 + hZ + GAP, wv * (1 - ab), 0.32 * AH], SCL, 'pE', 'ferrL');
+      if (ab) putV(view((u) => F.poutreAboutScene(g, R.bars, u), 'ABOUT — BARRE BOUCLÉE ET FRETTES D’ANCRAGE'), [X0 + wv * (1 - ab) + GAP, Y0 + hZ + GAP, wv * ab - GAP, 0.32 * AH], [20, 25, 50], 'pA', 'ferrT');
+      if (R.bars.some((b) => b.lit)) putV(view((u) => F.poutreLitsScene(g, R.bars, u), 'ACIERS PRINCIPAUX — VUE ÉCLATÉE DES LITS'), [X0, Y0 + hZ + 0.32 * AH + 2 * GAP, wv, AH - hZ - 0.32 * AH - 2 * GAP], SCL, 'pL', 'ferrL');
       if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
       return s + '</svg>';
     }

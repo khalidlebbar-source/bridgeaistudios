@@ -1115,6 +1115,11 @@
         segs: [{ l: r3(Lp - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, yFt], [btab - c - 0.05, yFt]] }], tag: -1 } });
       // ── about : frettes et barre bouclée ──
       mk({ grp: 'FRETTE & COIN', role: 'Frettes d’about (sous appareil d’appui)', d: 12, kind: 'unite', count: 6, mult: 2, segs: segsOf([[0, 0], [r3(bt - 2 * c), 0], [r3(bt - 2 * c), 0.40], [0, 0.40], [0, 0]]), hooks: [0, 0], sides: [1, -1], closed: true, place: {} });
+      if (g.cab && g.cab.n > 0) {   // VIPP : frettage des ancrages et barre bouclée d'about (plans KLE PK145, Lahdar)
+        const nC = g.cab.n, lb = r3(Math.max(0.80, 50 * 16 / 1000)), wb = r3(Math.max(0.2, (g.ba || b0) - 2 * c - 0.02));
+        mk({ grp: 'FRETTE & COIN', role: 'Frettes d’ancrage (4 quadrillages derrière chaque plaque)', d: 12, kind: 'unite', count: 4 * nC, mult: 2, segs: segsOf([[0, 0], [0.30, 0], [0.30, 0.30], [0, 0.30], [0, 0]]), hooks: [0, 0], sides: [1, -1], closed: true, place: {}, frAnc: true });
+        mk({ grp: 'FRETTE & COIN', role: 'Barre bouclée d’about (une par niveau d’ancrage)', d: 16, kind: 'unite', count: nC + 1, mult: 2, segs: [{ l: lb, a: 180 }, { l: wb, a: 90 }, { l: lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, boucle: true });
+      }
       return bars;
     },
   };
