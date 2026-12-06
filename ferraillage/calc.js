@@ -1182,7 +1182,118 @@
     },
   };
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise };
+  /* Dalle de transition (DT) — plans KLE « Dalle de transition — ferraillage » (Lahdar 16, PK395 19, OA30 09-pl2).
+     Même repère que la dalle : coupe transversale x de 0 à B (largeur), y de 0 à e ; le long de la DT z de 0 (corbeau) à Ld.
+     Dimensionnement (ELU, bande de 1 m, DT sur appuis simples corbeau / remblai) : g = 25 e + 20 hr ; charge d'exploitation
+     répartie équivalente qe (70 kN/m² par défaut) ; M = (1,35 g + 1,5 qe) Ld² / 8 ; As = M / (0,9 d · 435 MPa). */
+  const dt = {
+    id: 'dt', label: 'Dalle de transition',
+    fields: [fld('Ld', 'Longueur de la DT', 4.00, 2, 8), fld('B', 'Largeur de la DT', 9.00, 2, 30), fld('e', 'Épaisseur', 0.30, 0.2, 0.5), fld('hr', 'Remblai sur la DT', 0.60, 0, 2)],
+    derive(g) { return Object.assign({}, g, { W: g.B, L: g.Ld, h: g.e, Bext: g.B, Hext: g.e, lc: 0, dn: 0, er: 0, sups: [] }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.B, 0], [g.B, g.e], [0, g.e]]; },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cDT || 0.05, { B, Ld, e } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const qe = g.qe || 70, gp = 25 * e + 20 * (g.hr == null ? 0.6 : g.hr), Med = (1.35 * gp + 1.5 * qe) * Ld * Ld / 8;
+      // aciers inférieurs longitudinaux : premier couple (Ø, e) qui couvre As
+      let dI = 16, eI = 0.20, As = 0;
+      for (const d of [16, 20, 25, 32]) { const dd = e - c - d / 2000; As = Med / (0.9 * dd * 435e3); const A1 = Math.PI * d * d / 4e6, ee = Math.floor(A1 / As / 0.005) * 0.005; if (ee >= 0.12) { dI = d; eI = Math.min(0.25, r3(ee)); break; } dI = d; eI = 0.10; }
+      dI = ov(dMap, String(id + 1), dI);
+      const dT = dI >= 25 ? 16 : 14, dS = 10, mI = encM(dI), mT = encM(dT), mS = encM(dS);
+      const yLI = c + mT + mI / 2, yTI = c + mT / 2, yTS = e - c - mS / 2, yLS = yTS - mS / 2 - mS / 2;
+      const zA = c, zB = r3(Ld - c), Lb = r3(zB - zA);
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Aciers longitudinaux inférieurs (porteurs)', d: dI, kind: 'filant', esp: eI, distLen: r3(B - 2 * c), mult: 1,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT, yLI], [B - c - mT, yLI]] }], tag: 1 }, zon: [[zA, zB]], nappe: 'inf', y: yLI });
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers longitudinaux supérieurs', d: dS, kind: 'filant', esp: 0.33, distLen: r3(B - 2 * c), mult: 1,
+        segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mS, yLS], [B - c - mS, yLS]] }], tag: -1 }, zon: [[zA, zB]], nappe: 'sup', y: yLS });
+      mk({ grp: 'NAPPE INFÉRIEURE', role: 'Aciers transversaux inférieurs (répartition)', d: dT, kind: 'reparti', esp: 0.25, distLen: Lb, mult: 1,
+        segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTI], [B - c, yTI]] }], tag: { seg: 0, t: 0.35 } }, nappe: 'inf', trans: true });
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers transversaux supérieurs', d: dS, kind: 'reparti', esp: 0.40, distLen: Lb, mult: 1,
+        segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTS], [B - c, yTS]] }], tag: { seg: 0, t: 0.65 } }, nappe: 'sup', trans: true });
+      const lb = 0.40;
+      mk({ grp: 'ARMATURES DE BORD', role: 'U de rive (côté corbeau et côté remblai)', d: 10, kind: 'reparti', esp: 0.25, distLen: r3(B - 2 * c), mult: 2,
+        segs: [{ l: lb, a: 180 }, { l: r3(e - 2 * c), a: -90 }, { l: lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, about: lb });
+      mk({ grp: 'ARMATURES DE BORD', role: 'Filants de rive sur le corbeau', d: 12, kind: 'filant', esp: r3(e - 2 * c - 0.02), distLen: r3(e - 2 * c - 0.02), mult: 1,
+        segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, nappe: 'bord' });
+      const nG = Math.max(2, Math.round((B - 1) / 2) + 1);
+      mk({ grp: 'GOUJONS', role: 'Goujons DT / corbeau (e ≈ 2,00 m)', d: 32, type: 'DX', kind: 'unite', count: nG, mult: 1,
+        segs: [{ l: 0.40, a: 90 }], hooks: [0, 0], sides: [1, -1], place: {} });
+      bars.Med = Med; bars.As = As;
+      return bars;
+    },
+  };
+
+  /* Mur en retour suspendu (MR) — plans KLE « Mur en retour — ferraillage » (Lahdar 15, PK395 18, OA30 09-pl2).
+     Élévation : x le long du mur depuis la reprise de bétonnage sur le garde-grève / sommier (0) jusqu'à l'extrémité (L),
+     y depuis l'arase inférieure à l'encastrement (0) jusqu'au dessus (h) ; hauteur à l'extrémité h2 ; épaisseur e.
+     Coupe horizontale A-A : x le long du mur, y dans l'épaisseur (0 : parement intérieur côté remblai, e : parement extérieur).
+     Efforts (SETRA, mur en retour suspendu) : poussée des terres Ka = 0,33, γ = 20 kN/m³, surcharge 10 kN/m², force de 20 kN en bout ;
+     Mh = 1,35 · Ka (γ hm / 2 + 10) · hm · L² / 2 + 1,5 · 20 · L (axe vertical, aciers horizontaux, face remblai)
+     Mv = 1,35 · 25 · e · A · xG (porte-à-faux vertical, tirant supérieur). */
+  const mr = {
+    id: 'mr', label: 'Mur en retour suspendu',
+    fields: [fld('L', 'Longueur du mur en retour', 3.00, 0.8, 10), fld('h', 'Hauteur à l’encastrement', 3.00, 0.8, 10), fld('h2', 'Hauteur en bout', 0.80, 0.4, 5), fld('e', 'Épaisseur', 0.30, 0.2, 0.6)],
+    derive(g) { const xk = Math.max(0, r3(g.L - Math.max(0, g.h - g.h2))); return Object.assign({}, g, { xk, Bext: g.L, Hext: g.e, A: r3(g.L * g.h - (g.L - xk) * (g.h - g.h2) / 2) }); },
+    validate() { return []; },
+    outline(g) { return [[0, 0], [g.L, 0], [g.L, g.e], [0, g.e]]; },
+    outlineV(g) { return [[0, 0], [g.e, 0], [g.e, g.h], [0, g.h]]; },
+    elev(g) { const d = this.derive(g); return [[0, 0], [d.xk, 0], [g.L, r3(g.h - g.h2)], [g.L, g.h], [0, g.h]]; },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cMR || 0.04, { L, h, h2, e, xk, A } = g, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const hm = A / L, Mh = 1.35 * 0.33 * (20 * hm / 2 + 10) * hm * L * L / 2 + 1.5 * 20 * L, xG = (h * L * L / 2 - (L - xk) * (h - h2) / 2 * (xk + 2 * (L - xk) / 3)) / A;
+      const Mv = 1.35 * 25 * e * A * xG, dH = e - c - 0.012;
+      // aciers horizontaux face remblai (nappe intérieure) : As réparti sur la hauteur moyenne, au moins HA12 e = 0,20
+      const AsH = Mh / (0.9 * dH * 435e3) / Math.max(0.5, hm);   // m²/m de hauteur
+      let dHi = 12, eHi = 0.20; for (const d of [12, 14, 16, 20]) { const ee = r3(Math.floor(Math.PI * d * d / 4e6 / AsH / 0.025) * 0.025); dHi = d; eHi = Math.min(0.20, ee); if (ee >= 0.15) break; }
+      dHi = ov(dMap, String(id + 1), dHi);
+      const la = r3(Math.max(0.60, 40 * dHi / 1000)), mH = encM(dHi), dV = 12, mV = encM(dV);
+      const nHfull = Math.max(1, Math.floor((h2 - 2 * c) / eHi) + 1), nHvar = Math.max(0, Math.floor((h - h2) / eHi));
+      const yInt = c + mV + mH / 2, yExt = e - c - mV - mH / 2, Lfull = r3(L - c + la), Lvar = r3(xk + (L - xk) / 2 - 0 + la);
+      // horizontaux : partie haute sur toute la longueur, partie basse arrêtée sur l'arase biaise (longueur moyenne)
+      mk({ grp: 'ACIERS HORIZONTAUX', role: 'Horizontaux nappe intérieure — partie haute (toute la longueur)', d: dHi, kind: 'reparti', esp: eHi, distLen: r3((nHfull - 1) * eHi), mult: 1,
+        segs: [{ l: Lfull, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[-la, yInt], [L - c, yInt]] }], tag: { seg: 0, t: 0.55 } }, face: 'int', zone: 'haut', rb: la });
+      if (nHvar > 0) mk({ grp: 'ACIERS HORIZONTAUX', role: 'Horizontaux nappe intérieure — partie basse (arrêtés sur l’arase)', d: dHi, kind: 'unite', count: nHvar, mult: 1, esp: eHi,
+        segs: [{ l: Lvar, a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, face: 'int', zone: 'bas', moy: true, rb: la });
+      const dHe = 10, eHe = 0.20, laE = r3(Math.max(0.50, 40 * dHe / 1000));
+      mk({ grp: 'ACIERS HORIZONTAUX', role: 'Horizontaux nappe extérieure — partie haute', d: dHe, kind: 'reparti', esp: eHe, distLen: r3((Math.max(1, Math.floor((h2 - 2 * c) / eHe) + 1) - 1) * eHe), mult: 1,
+        segs: [{ l: r3(L - c + laE), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[-laE, yExt], [L - c, yExt]] }], tag: { seg: 0, t: 0.35 } }, face: 'ext', zone: 'haut', rb: laE });
+      if (nHvar > 0) mk({ grp: 'ACIERS HORIZONTAUX', role: 'Horizontaux nappe extérieure — partie basse', d: dHe, kind: 'unite', count: Math.max(1, Math.floor((h - h2) / eHe)), mult: 1, esp: eHe,
+        segs: [{ l: r3(xk + (L - xk) / 2 + laE), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, face: 'ext', zone: 'bas', moy: true, rb: laE });
+      // verticaux (cadres ouverts en U renversé, deux faces) : longueur moyenne sur l'arase biaise
+      const eV = 0.20, nV = Math.max(2, Math.floor((L - 2 * c) / eV) + 1), hV = r3(A / L - 2 * c);
+      mk({ grp: 'ACIERS VERTICAUX', role: 'Verticaux en U renversé (deux nappes)', d: dV, kind: 'reparti', esp: eV, distLen: r3(L - 2 * c), mult: 1, moy: true,
+        segs: [{ l: hV, a: -90 }, { l: r3(e - 2 * c), a: 0 }, { l: hV, a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, c + mV / 2], [L - c - 0.05, c + mV / 2]] }, { mode: 'poly', pts: [[c + 0.05, e - c - mV / 2], [L - c - 0.05, e - c - mV / 2]] }], tag: 1 }, n: nV });
+      // tirant supérieur (porte-à-faux vertical)
+      const AsT = Mv / (0.9 * Math.max(0.5, h - 0.1) * 435e3), dT = 20, nT = Math.max(3, Math.ceil(AsT / (Math.PI * dT * dT / 4e6)));
+      mk({ grp: 'RENFORTS', role: 'Tirant supérieur (porte-à-faux du mur)', d: dT, kind: 'unite', count: nT, mult: 1,
+        segs: [{ l: r3(L - c + 40 * dT / 1000), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, face: 'top', rb: r3(40 * dT / 1000) });
+      // U de rive en bout de mur et cadre de l'arase biaise
+      mk({ grp: 'RENFORTS', role: 'U de rive en bout de mur', d: 10, kind: 'reparti', esp: 0.20, distLen: r3(h2 - 2 * c), mult: 1,
+        segs: [{ l: 0.40, a: 180 }, { l: r3(e - 2 * c), a: 90 }, { l: 0.40, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[L - c - 0.40, c], [L - c, c], [L - c, e - c], [L - c - 0.40, e - c]] }], tag: { seg: 1, t: 0.5 } } });
+      if (L - xk > 0.2) mk({ grp: 'RENFORTS', role: 'Filants de l’arase biaise', d: 14, kind: 'unite', count: 2, mult: 1,
+        segs: [{ l: r3(Math.hypot(L - xk, h - h2) + 0.40), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {}, face: 'arase' });
+      mk({ grp: 'ÉPINGLES', role: 'Épingles (4 / m², quinconce)', d: 8, kind: 'densite', esp: 4, area: r3(A), mult: 1, maintien: 'epingle',
+        segs: [{ l: r3(e - 2 * c + 0.02), a: 90 }], hooks: [135, 135], sides: [1, -1], place: {} });
+      // placement dans la coupe verticale C-C à l'encastrement (x dans l'épaisseur, y sur la hauteur)
+      const yTop = h - c - mV - mH / 2, yHb = (n, esp) => r3(yTop - (n - 1) * esp);
+      bars.forEach((b) => {
+        if (b.face === 'int' || b.face === 'ext') {
+          const x = b.face === 'int' ? c + mV + encM(b.d) / 2 : e - c - mV - encM(b.d) / 2, n = barCount(b), es = b.esp || 0.2;
+          b.placeV = b.zone === 'haut' ? { dots: [{ mode: 'poly', pts: [[x, yHb(n, es)], [x, yTop]] }], tag: b.face === 'int' ? -1 : 1 }
+            : { dots: [{ mode: 'poly', pts: [[x, c + mV + 0.05], [x, r3(yTop - (Math.floor((h2 - 2 * c) / es) + 1) * es)]] }], tag: b.face === 'int' ? -1 : 1 };
+        } else if (b.grp === 'ACIERS VERTICAUX') b.placeV = { items: [{ pts: [[c + mV / 2, c], [c + mV / 2, h - c - mV / 2], [e - c - mV / 2, h - c - mV / 2], [e - c - mV / 2, c]] }], tag: { seg: 1, t: 0.5 } };
+        else if (b.face === 'top') b.placeV = { dots: [{ mode: 'poly', pts: [[c + mV + 0.03, h - c - mV - 0.04], [e - c - mV - 0.03, h - c - mV - 0.04]] }], tag: 1 };
+        else if (b.face === 'arase') b.placeV = { dots: [{ mode: 'poly', pts: [[c + mV + 0.02, c + mV + 0.02], [e - c - mV - 0.02, c + mV + 0.02]] }], tag: -1 };
+        else if (b.maintien === 'epingle') b.placeV = { items: [0.35, 0.65].map((t) => ({ pts: [[c, r3(h * t)], [e - c, r3(h * t)]], hs: [1, -1] })), tag: { seg: 0, t: 0.5 } };
+      });
+      bars.g = { L, h, h2, e, xk, c, Mh, Mv };
+      return bars;
+    },
+  };
+
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr };
 
   function defaults(struct) {
     const g = {};

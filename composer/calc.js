@@ -203,12 +203,12 @@
     out.usage = out.usage === 'rail' ? 'rail' : 'route';
     out.reglement = out.reglement === 'F61' ? 'F61' : 'EC';
     { const fo = {}, src = out.ferrOver && typeof out.ferrOver === 'object' ? out.ferrOver : {};   // aciers modifiés par l'utilisateur (Ø, espacement) par planche de ferraillage
-      ['dalle', 'poutre', 'hourdis', 'entretoise'].forEach((k) => { const m = src[k]; if (!m || typeof m !== 'object') return; const q = {};
+      ['dalle', 'poutre', 'hourdis', 'entretoise', 'dt', 'mr'].forEach((k) => { const m = src[k]; if (!m || typeof m !== 'object') return; const q = {};
         Object.keys(m).slice(0, 200).forEach((id) => { const o = m[id] || {}, d = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40].includes(+o.d) ? +o.d : 0, e = +o.esp > 0.04 && +o.esp <= 2 ? Math.round(+o.esp * 1000) / 1000 : 0; if (d || e) q[String(id).slice(0, 8)] = Object.assign({}, d ? { d } : {}, e ? { esp: e } : {}); });
         if (Object.keys(q).length) fo[k] = q; });
       out.ferrOver = fo; }
     { const fa = {}, src = out.ferrAdd && typeof out.ferrAdd === 'object' ? out.ferrAdd : {}, DI = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];   // repères ajoutés par l'utilisateur
-      ['dalle', 'poutre', 'hourdis', 'entretoise'].forEach((k) => { const L = Array.isArray(src[k]) ? src[k] : []; const q = [];
+      ['dalle', 'poutre', 'hourdis', 'entretoise', 'dt', 'mr'].forEach((k) => { const L = Array.isArray(src[k]) ? src[k] : []; const q = [];
         L.slice(0, 60).forEach((x) => { if (!x || typeof x !== 'object') return; const d = DI.includes(+x.d) ? +x.d : 0, Lb = +x.L; if (!d || !(Lb > 0 && Lb <= 60)) return;
           q.push({ grp: String(x.grp || 'ARMATURES COMPLÉMENTAIRES').slice(0, 40), role: String(x.role || 'Repère ajouté').slice(0, 80), forme: ['droite', 'L', 'U', 'cadre'].includes(x.forme) ? x.forme : 'droite', d, L: Math.round(Lb * 1000) / 1000,
             b: +x.b > 0 && +x.b <= 10 ? Math.round(+x.b * 1000) / 1000 : 0, n: +x.n > 0 ? Math.min(100000, Math.round(+x.n)) : 0, esp: +x.esp > 0.04 && +x.esp <= 2 ? Math.round(+x.esp * 1000) / 1000 : 0,

@@ -165,6 +165,9 @@
     if (struct === 'poutre') return { outer: F.STRUCTURES.poutre.outline(g), holes: [] };
     if (struct === 'hourdis') return { outer: F.STRUCTURES.hourdis.outline(g), holes: [] };
     if (struct === 'entretoise') return { outer: F.STRUCTURES.entretoise.outline(g), holes: [] };
+    if (struct === 'dt') return { outer: F.STRUCTURES.dt.outline(g), holes: [] };
+    if (struct === 'mr') return { outer: F.STRUCTURES.mr.outline(g), holes: [] };
+    if (struct === 'mrV') return { outer: F.STRUCTURES.mr.outlineV(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -412,7 +415,7 @@
     const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : Math.cos(phi);   // même sens de biais que la vue 3D du béton (y' = y + x·cot φ)
     const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
     // copies : ensemble de l'ouvrage — plots successifs (dz) et blocs juxtaposés (dxs, le long des têtes) ; [[0, 0]] = un plot
-    const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]], tab = ['dalle', 'poutre', 'hourdis', 'entretoise'].indexOf(struct) >= 0;
+    const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]], tab = ['dalle', 'poutre', 'hourdis', 'entretoise', 'dt', 'mr'].indexOf(struct) >= 0;
     const segs = [];   // { a, b, col, w }
     const add = (pts, col, w, id) => { for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], col, w, id }); };
     const shift = (q, cp) => [q[0] + cp[0] * sb, q[1] + cp[1] + cp[0] * cs, q[2]];
@@ -1312,6 +1315,48 @@
     bars.filter((b) => b.zon).forEach((b) => { const y = b.y; sc.line([b.zon[0][0], y], [b.zon[0][1], y], { color: barColor(b), w: 1.8, barId: b.id }); dalleTag(sc, [L * (0.55 + 0.12 * k), y], [L * (0.55 + 0.12 * k) + 0.6, y < h / 2 ? -0.55 : h + 0.4], b, nbLab(b), u); k++; });
     return sc;
   }
+  /* Mur en retour : élévation d'une nappe (intérieure : côté remblai ; extérieure), comme les plans KLE « NAPPE INTÉRIEURE / EXTÉRIEURE » :
+     contour du mur, garde-grève / sommier en amorce, reprise de bétonnage (RB), aciers horizontaux (ancrés au-delà de la RB), verticaux, tirant, U de rive. */
+  function mrElevScene(g, bars, face, u) {
+    const sc = new Scene(u), { L, h, h2 } = g, xk = Math.max(0, L - Math.max(0, h - h2)), P = [[0, 0], [xk, 0], [L, h - h2], [L, h], [0, h]];
+    sc.poly([[-0.9, -0.5], [0, -0.5], [0, h + 0.1], [-0.9, h + 0.1]], { closed: true, fill: '#e6e6e6', w: 0.8, layer: 'KLE-Contour' });
+    sc.text([-0.45, h / 2], 'GARDE-GRÈVE / SOMMIER', { h: 7, rot: 90, color: '#666' });
+    sc.poly(P, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    sc.line([0, -0.7], [0, h + 0.35], { color: '#e00000', w: 0.8, dash: '8 4', layer: 'KLE-Cotation' });
+    sc.text([0.08, -0.62], 'Reprise de bétonnage (RB)', { h: 7.5, anchor: 'start', color: '#e00000' });
+    const c = g.c || 0.04, yAt = (x) => (x <= xk ? 0 : (h - h2) * (x - xk) / Math.max(1e-6, L - xk)), xAt = (y) => (y <= 0 ? xk : xk + (L - xk) * y / Math.max(1e-6, h - h2));
+    let k = 0;
+    const tag = (b, at, to) => { dalleTag(sc, at, to, b, nbLab(b), u); k++; };
+    bars.forEach((b) => {
+      const col = barColor(b), w = b.d >= 16 ? 1.6 : 1.1;
+      if (b.face === face && (b.zone === 'haut' || b.zone === 'bas')) {
+        const n = F.barCount(b), es = b.esp || 0.2, yTop = h - c - 0.03, ys = [];
+        if (b.zone === 'haut') for (let i = 0; i < n; i++) ys.push(yTop - i * es);
+        else { const y0 = yTop - (Math.floor((h2 - 2 * c) / es) + 1) * es; for (let i = 0; i < n; i++) ys.push(y0 - i * es); }
+        ys.filter((y) => y > c).forEach((y) => sc.line([-(b.rb || 0.6), y], [Math.min(L, xAt(y)) - c, y], { color: col, w, layer: 'ACIERS', barId: b.id }));
+        const yy = ys[Math.floor(ys.length / 2)]; if (yy > c) tag(b, [L * (b.zone === 'haut' ? 0.55 : 0.35), yy], [L + 0.6, b.zone === 'haut' ? h - h2 / 2 : (h - h2) * 0.35]);
+      }
+      if (b.grp === 'ACIERS VERTICAUX') {
+        const n = F.barCount(b);
+        for (let i = 0; i < n; i++) { const x = c + 0.05 + (L - 2 * c - 0.10) * (n === 1 ? 0.5 : i / (n - 1)); sc.line([x, yAt(x) + c], [x, h - c], { color: col, w: 0.8, layer: 'ACIERS', barId: b.id }); }
+        tag(b, [L * 0.22, h * 0.25 + yAt(L * 0.22) / 2], [L * 0.22 - 0.5, -0.45]);
+      }
+      if (b.face === 'top') { sc.line([-(b.rb || 0.8), h - c - 0.04], [L - c, h - c - 0.04], { color: col, w: 2.0, layer: 'ACIERS', barId: b.id }); tag(b, [L * 0.75, h - c - 0.04], [L * 0.75 + 0.4, h + 0.45]); }
+      if (b.face === 'arase') { sc.line([xk + c, c + 0.02], [L - c, h - h2 + c], { color: col, w: 1.6, layer: 'ACIERS', barId: b.id }); tag(b, [(xk + L) / 2, (h - h2) / 2 + c], [(xk + L) / 2 + 0.6, (h - h2) / 2 - 0.5]); }
+      if (b.grp === 'RENFORTS' && /U de rive/.test(b.role) && face === 'ext') { const n = F.barCount(b); for (let i = 0; i < n; i++) { const y = h - c - 0.1 - i * (b.esp || 0.2); sc.line([L - c - 0.40, y], [L - c, y], { color: col, w: 1.0, layer: 'ACIERS', barId: b.id }); } tag(b, [L - c - 0.2, h - c - 0.1], [L + 0.6, h - 0.1]); }
+    });
+    return sc;
+  }
+  /* répartition des épingles en quinconce (4 / m² : maille 0,50 × 0,50 décalée) */
+  function mrEpinglesScene(g, bars, u) {
+    const sc = new Scene(u), { L, h, h2 } = g, xk = Math.max(0, L - Math.max(0, h - h2)), P = [[0, 0], [xk, 0], [L, h - h2], [L, h], [0, h]];
+    sc.poly(P, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    const b = bars.find((q) => q.maintien === 'epingle'), col = b ? barColor(b) : '#000', s = 0.50, yAt = (x) => (x <= xk ? 0 : (h - h2) * (x - xk) / Math.max(1e-6, L - xk));
+    for (let y = 0.25, r = 0; y < h - 0.1; y += s / 2, r++) for (let x = 0.20 + (r % 2 ? s / 2 : 0); x < L - 0.1; x += s) if (y > yAt(x) + 0.1) sc.circle([x, y], 0.03, { color: col, fill: col, w: 0.6, barId: b && b.id });
+    sc.line([0.20, -0.25], [0.70, -0.25], { color: DIM, w: 0.7 }); sc.text([0.45, -0.38], '0.50', { h: 8, color: '#e00000' });
+    if (b) dalleTag(sc, [L * 0.5, h * 0.6], [L + 0.5, h * 0.8], b, nbLab(b), u);
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1462,5 +1507,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, barPath, dotPositions, outline };
 });

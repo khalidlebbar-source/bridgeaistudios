@@ -1020,7 +1020,7 @@
   }
   /* ───────── Modifier les aciers des planches de ferraillage des tabliers : Ø et espacement, repère par repère ─────────
      les valeurs saisies sont rangées dans S.ferrOver[planche][repère] = { d, esp } et reprises par toutes les vues (planche, nomenclature, 3D) */
-  const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'] };
+  const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'], 'cof:ferdt': ['dt', 'ferrDT'], 'cof:fermr': ['mr', 'ferrMR'] };
   const F_DIAMS = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
   let ferrEdOpen = false;
   function ferrEdUI() {
@@ -1089,7 +1089,7 @@
         + `<td>${x.esp > 0 && !(x.n > 0) ? `<input data-x="${b.user}" data-f="esp" inputmode="decimal" value="${cm(x.esp)}" aria-label="Espacement du repère ${esc(b.id)} en cm">` : '<span class="na">—</span>'}</td>`
         + `<td class="nb">${nOf(b.id) || ''}</td><td class="pr"><button type="button" data-a="del" data-x="${b.user}" title="Supprimer ce repère">Supprimer</button></td></tr>`; }).join('');
     const tot = q.R.rows.reduce((a, r) => a + r.masse, 0), tot0 = q0.R.rows.reduce((a, r) => a + r.masse, 0);
-    pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
+    pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise', dt: 'dalle de transition', mr: 'mur en retour' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
       + `<div class="fb"><table><thead><tr><th>N°</th><th>Groupe</th><th>Repère</th><th>Ø</th><th>Esp. (cm)</th><th>Nb</th><th>Proposé</th></tr></thead><tbody>${rowsH}${addH}</tbody></table></div>`
       + `<details class="fa"${addH ? ' open' : ''}><summary>＋ Ajouter un repère</summary><div class="fg">`
       + `<label>Groupe<input data-n="grp" placeholder="ARMATURES COMPLÉMENTAIRES"></label><label class="w">Désignation<input data-n="role" placeholder="ex. Renfort sous bossage"></label>`
@@ -1227,11 +1227,11 @@
   }
   /* vue 3D du ferraillage des tabliers (dalle, poutre, hourdis, entretoise) — même caméra que la vue 3D de l'ouvrage */
   let v3f = '', f3c = null; const hide3f = {};
-  const F3_LIST = () => (M && M.T && M.T.famille === 'dalle') ? [['dalle', 'Dalle']] : (M && M.T && M.T.famille === 'poutres') ? [['poutre', 'Poutre'], ['hourdis', 'Hourdis'], ['entretoise', 'Entretoise']] : [];
+  const F3_LIST = () => ((M && M.T && M.T.famille === 'dalle') ? [['dalle', 'Dalle']] : (M && M.T && M.T.famille === 'poutres') ? [['poutre', 'Poutre'], ['hourdis', 'Hourdis'], ['entretoise', 'Entretoise']] : []).concat(C.ferrDT && M && C.ferrDT(M) ? [['dt', 'DT']] : []);
   function ferr3() {
     if (!v3f || !window.FERR || !window.FERR.ferr3DSVG) return null;
     if (f3c && f3c.M === M && f3c.k === v3f) return f3c.q;
-    const fn = { dalle: C.ferrDalle, poutre: C.ferrPoutre, hourdis: C.ferrHourdis, entretoise: C.ferrEntretoise }[v3f];
+    const fn = { dalle: C.ferrDalle, poutre: C.ferrPoutre, hourdis: C.ferrHourdis, entretoise: C.ferrEntretoise, dt: C.ferrDT, mr: C.ferrMR }[v3f];
     let q = null; try { q = fn ? fn(M) : null; } catch (e) { q = null; }
     f3c = { M, k: v3f, q }; return q;
   }
