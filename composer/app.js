@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -2090,6 +2090,7 @@
         if (S.cartouche && S.cartouche.img) { S.cartouche = Object.assign({}, S.cartouche, { img: '', nom: '' }); view = 'plan'; lastGraphic = 'plan'; break; }
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
+      case 'zipAll': dossierDialog(); return;
       case 'consist': consistUI(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
@@ -2507,6 +2508,66 @@
   });
 
   /* ───────── Note de prédimensionnement (impression PDF) ───────── */
+  /* ───────── Dossier complet en un clic : toutes les planches en PDF vectoriel (format A0 / A1 / A2 de chaque planche), DXF, métré, note, projet ───────── */
+  const loadJS = (src) => new Promise((ok, ko) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = () => ko(new Error(src)); document.head.appendChild(e); });
+  async function exportLibs() {
+    if (!window.JSZip) await loadJS('vendor/jszip.min.js');
+    if (!(window.jspdf && window.jspdf.jsPDF)) await loadJS('vendor/jspdf.umd.min.js');
+    if (!window.svg2pdf) await loadJS('vendor/svg2pdf.umd.min.js');
+  }
+  const codeDef = () => { const o = (S.projet.code || S.projet.ouvrage || S.projet.nom || 'OA').normalize('NFD').replace(/[̀-ͯ]/g, ''); const m = o.match(/\b(?:OA|PS|PI|PK)\s*[\d+]+/i); return (m ? m[0] : o.split(/[^A-Za-z0-9]+/).filter(Boolean).slice(0, 2).map((w) => w.slice(0, 3)).join('')).toUpperCase().replace(/\s+/g, '').slice(0, 10) || 'OA'; };
+  function dossierDialog() {
+    if ($('.dlg-back')) return;
+    const n = dosPieces().filter(([k]) => k !== 'note' && k !== 'metre').length;
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<form class="dlg" role="dialog" aria-modal="true" aria-label="Dossier complet"><h3>Dossier complet</h3>
+      <p class="dlgp">${n} planches en PDF vectoriel (chacune à son format), toutes les planches en DXF (calques KLE), le métré, la note de prédimensionnement et le projet, dans un seul fichier ZIP.</p>
+      <label class="dl">Code de l’ouvrage (nom des fichiers)<input name="code" value="${esc(S.projet.code || codeDef())}" spellcheck="false" required></label>
+      <label class="dl">Indice de version<input name="ver" value="${esc(S.projet.version || 'V01')}" spellcheck="false" required></label>
+      <p class="dlgp ex">Exemple : <b>05-<span class="c"></span>-PILES-FERR-<span class="v"></span>.pdf</b></p>
+      <footer><button type="button" data-x>Annuler</button><button type="submit" class="pri">Créer le ZIP</button></footer></form>`;
+    document.body.appendChild(d);
+    const f = d.querySelector('form'), close = () => d.remove(), ex = () => { d.querySelector('.ex .c').textContent = f.code.value.trim().toUpperCase(); d.querySelector('.ex .v').textContent = f.ver.value.trim().toUpperCase(); };
+    ex(); f.addEventListener('input', ex); f.code.focus(); f.code.select();
+    d.addEventListener('mousedown', (ev) => { if (ev.target === d) close(); }); d.querySelector('[data-x]').addEventListener('click', close);
+    f.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
+    f.addEventListener('submit', (ev) => { ev.preventDefault(); const code = f.code.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'), ver = f.ver.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'); S.projet.code = code; S.projet.version = ver; save(); close(); exportDossier(code, ver); });
+  }
+  async function exportDossier(code, ver) {
+    const ov = document.createElement('div'); ov.className = 'dlg-back'; ov.innerHTML = '<div class="dlg expb"><h3>Dossier complet</h3><p class="dlgp" id="expMsg">Chargement…</p><div class="expbar"><i id="expBar"></i></div></div>'; document.body.appendChild(ov);
+    const msg = (t, k) => { ov.querySelector('#expMsg').textContent = t; if (k != null) ov.querySelector('#expBar').style.width = Math.round(k * 100) + '%'; };
+    const pause = () => new Promise((r) => setTimeout(r, 0)), clean = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ').replace(/[^A-Za-z0-9+]+/g, ' ').trim().toUpperCase().replace(/\s+/g, ' ');
+    try {
+      await exportLibs();
+      const zip = new window.JSZip(), J = window.jspdf.jsPDF, nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1, L = [], o = { dims: showDims, format: S.format, tgap: S.tgap };
+      for (let k = 1; k <= nP; k++) L.push(['PLAN D ENSEMBLE' + (nP > 1 ? ' PL' + k : ''), () => C.sheetSVG(M, Object.assign({ planche: k, mise: miseOf('plan' + k) }, o))]);
+      if (C.coffrageList) C.coffrageList(M).forEach(([v, l]) => L.push([clean(l.replace(/^Ferraillage\s+(.*)$/i, '$1 FERR').replace(/^Coffrage\s+(.*)$/i, '$1 COFF')), () => C.coffrageSVG(M, v.slice(4), Object.assign({ mise: miseOf(v) }, o))]));
+      const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden'; document.body.appendChild(host);
+      for (let i = 0; i < L.length; i++) {
+        const [t, mk] = L[i], nn = String(i + 1).padStart(2, '0'), name = `${nn}-${code}-${t.replace(/\s+/g, '-')}-${ver}`;
+        msg('Planche ' + (i + 1) + ' / ' + L.length + ' : ' + t, i / (L.length + 3)); await pause();
+        const svg = mk(); host.innerHTML = svg; const el = host.querySelector('svg'), vb = el.getAttribute('viewBox').split(/\s+/).map(Number), W = vb[2], H = vb[3];
+        const doc = new J({ orientation: W >= H ? 'landscape' : 'portrait', unit: 'mm', format: [W, H], compress: true });
+        await doc.svg(el, { x: 0, y: 0, width: W, height: H });
+        doc.setProperties({ title: name, author: S.projet.bet || 'KLE Ingénierie', creator: 'BridgeAI Studios — Bridge Composer' });
+        zip.file('Plans PDF/' + name + '.pdf', doc.output('arraybuffer'));
+        zip.file('Plans SVG/' + name + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + svg);
+      }
+      host.remove();
+      msg('Plans DXF…', L.length / (L.length + 3)); await pause();
+      zip.file(`${code}-PLANS-${ver}.dxf`, allDXF());
+      msg('Métré et note…', (L.length + 1) / (L.length + 3)); await pause();
+      const css = [...document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
+      zip.file(`${code}-METRE-ESTIMATIF-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Métré et estimation</title><style>${css}\nhtml,body{height:auto;overflow:auto;background:#fff}body{padding:20px}</style></head><body><div class="dock-b">${metreHTML()}</div></body></html>`);
+      buildPrint();
+      zip.file(`${code}-NOTE-PREDIMENSIONNEMENT-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Note de prédimensionnement</title><style>${css}\n#print{display:block!important;max-width:190mm;margin:0 auto}html,body{height:auto;overflow:auto;background:#fff}</style></head><body><div id="print">${$('#print').innerHTML}</div><script>/* Imprimer en PDF : Ctrl+P */</script></body></html>`);
+      zip.file(`${code}-PROJET-${ver}.json`, JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2));
+      msg('Compression…', (L.length + 2) / (L.length + 3)); await pause();
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+      const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = `${code}-DOSSIER-${ver}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+      msg('Dossier prêt : ' + L.length + ' planches PDF, DXF, métré, note et projet.', 1); setTimeout(() => ov.remove(), 2200);
+    } catch (err) { console.error(err); msg('Échec de la création du dossier : ' + (err && err.message || err)); ov.addEventListener('click', () => ov.remove()); }
+  }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';
     const tab = (head, rows, cls) => `<table class="p-tab"><thead><tr>${head.map((x) => `<th>${x}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr${r.cls ? ` class="${r.cls}"` : ''}>${(r.c || r).map((x, i) => `<td${i === 1 && cls ? ' class="l"' : ''}>${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
