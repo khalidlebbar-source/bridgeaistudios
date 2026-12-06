@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('faconXls', 'Bordereau de façonnage et métré par élément (Excel)', 'dxf') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('noteCalc', 'Note de calcul — justification du ferraillage (PDF)', 'pdf') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('faconXls', 'Bordereau de façonnage et métré par élément (Excel)', 'dxf') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -2171,6 +2171,7 @@
       case 'pdf': buildPrint(); window.print(); return;
       case 'zipAll': dossierDialog(); return;
       case 'ferrPar': ferrParDialog(); return;
+      case 'noteCalc': { const w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres surgissantes pour ouvrir la note.'); return; } w.document.write(noteCalcHTML(true)); w.document.close(); return; }
       case 'faconXls': download((S.projet.code || codeDef()) + '-FACONNAGE-METRE-' + (S.projet.version || 'V01') + '.xlsx', faconXLSX(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return;
       case 'verif': verifDossier().then((r) => verifReport(r)); return;
       case 'consist': consistUI(); return;
@@ -2646,6 +2647,7 @@
       buildPrint();
       zip.file(`${code}-NOTE-PREDIMENSIONNEMENT-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Note de prédimensionnement</title><style>${css}\n#print{display:block!important;max-width:190mm;margin:0 auto}html,body{height:auto;overflow:auto;background:#fff}</style></head><body><div id="print">${$('#print').innerHTML}</div><script>/* Imprimer en PDF : Ctrl+P */</script></body></html>`);
       try { zip.file(`${code}-FACONNAGE-METRE-${ver}.xlsx`, faconXLSX()); } catch (e) { console.error(e); }
+      try { zip.file(`${code}-NOTE-CALCUL-FERRAILLAGE-${ver}.html`, noteCalcHTML(false)); } catch (e) { console.error(e); }
       zip.file(`${code}-PROJET-${ver}.json`, JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2));
       msg('Compression…', (L.length + 2) / (L.length + 3)); await pause();
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
@@ -2814,6 +2816,74 @@
       { name: 'Commande 12 m', rows: F2, cols: [7, 6, 10, 12, 12, 14, 14, 10, 10], freeze: 4, landscape: true },
       { name: 'Béton par élément', rows: F3, cols: [14, 30, 9, 12, 12, 12, 12, 16], freeze: 4, landscape: true },
     ]);
+  }
+  /* ───────── Note de calcul — justification du ferraillage : présentation KLE (étapes, formules aérées, tirets, références SETRA / EC2),
+     courbe enveloppe des moments sur tout l'ouvrage (sans remplissage), sections de précontrainte en mm² ───────── */
+  function noteCalcHTML(autoPrint) {
+    const n2 = (v, d) => (v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? 2 : d).replace('.', ',')), H = S.hyp || {}, fyk = 500, gs = 1.15, fyd = fyk / gs;
+    const fck = (t) => +((String(t || '').match(/C(\d+)/) || [0, 30])[1]), ec2 = S.normeBA !== 'BAEL';
+    const eq = (l, r) => `<div class="eq"><span class="l">${l}</span> = <span class="r">${r}</span></div>`, fr_ = (a, b) => `<span class="fr"><span>${a}</span><span>${b}</span></span>`;
+    const step = (t, body) => `<div class="st"><h4>${t}</h4>${body}</div>`, ul = (L) => '<ul>' + L.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+    const sets = ferrSets(), get = (k) => sets.find((x) => x.key === k), asB = (b) => b ? (b.kind === 'reparti' || b.kind === 'filant') && b.esp > 0 ? Math.PI * b.d * b.d / 4 / b.esp / 100 : Math.PI * b.d * b.d / 4 * (b.count || 0) / 100 : 0;   // cm² (par m, ou total)
+    const lab = (b) => b ? (b.kind === 'reparti' || b.kind === 'filant') && b.esp > 0 ? 'HA' + b.d + ' e = ' + n2(b.esp, 3) + ' m' : (b.count || '') + ' HA' + b.d : '—';
+    const fp = S.ferrPar || { c: (H.enrobApp || 4) / 100, cf: (H.enrobFond || 5) / 100, recouv: 50 };
+    let h = '', sec = 0;
+    const T = (t) => `<h2>${++sec}. ${t}</h2>`;
+    // 1. hypothèses
+    h += T('Hypothèses') + ul(['Règlement : ' + (ec2 ? 'NF EN 1992-1-1 et NF EN 1992-2 (Eurocode 2) et annexes nationales' : 'BAEL 91 révisé 99 (Fascicule 62 titre I section I)') + ' ; conception des appuis selon le guide SETRA PP73 ; ponts-dalles selon le guide SETRA PSI-DA / PSI-DP.',
+      'Béton du tablier : ' + (H.betonTab || 'C35/45') + ' ; appuis : ' + (H.betonApp || 'C30/37') + ' ; fondations : ' + (H.betonFond || 'C30/37') + '.',
+      'Aciers passifs : ' + (H.acier || 'B500B') + ' — f<sub>yk</sub> = ' + fyk + ' MPa, γ<sub>s</sub> = ' + n2(gs) + ', f<sub>yd</sub> = ' + n2(fyd, 1) + ' MPa.',
+      'Enrobages : ' + n2(fp.c * 100, 1) + ' cm (élévations), ' + n2(fp.cf * 100, 1) + ' cm (fondations) ; recouvrements et scellements : ' + fp.recouv + ' Ø.',
+      'Bras de levier : z = 0,9 d (sections rectangulaires, flexion simple).']);
+    // 2. courbe enveloppe des moments
+    const an = M.an;
+    if (an && an.pts && an.pts.length) {
+      const P = an.pts, W = 900, Hh = 300, xs = P.map((q) => q.x), x0 = Math.min(...xs), x1 = Math.max(...xs), Mx = Math.max(...P.map((q) => Math.max(q.MeluMax, 0))), Mn = Math.min(...P.map((q) => Math.min(q.MeluMin, 0))), sy = (Hh - 40) / Math.max(1, Mx - Mn);
+      const X = (x) => 40 + (x - x0) / Math.max(1e-6, x1 - x0) * (W - 60), Y = (m) => 26 + (m - Mn) * sy, pl = (k, c, dash) => `<polyline points="${P.map((q) => X(q.x).toFixed(1) + ',' + Y(q[k]).toFixed(1)).join(' ')}" fill="none" stroke="${c}" stroke-width="1.6"${dash ? ' stroke-dasharray="6 4"' : ''}/>`;   // convention française : moments positifs portés vers le bas (côté de la fibre tendue)
+      const sup = M.supports.map((q) => `<line x1="${X(q.x)}" y1="16" x2="${X(q.x)}" y2="${Hh}" stroke="#999" stroke-dasharray="3 3"/><text x="${X(q.x)}" y="11" font-size="11" text-anchor="middle">${q.id}</text>`).join('');
+      const iMax = P.reduce((a, q, i) => (q.MeluMax > P[a].MeluMax ? i : a), 0), iMin = P.reduce((a, q, i) => (q.MeluMin < P[a].MeluMin ? i : a), 0);
+      h += T('Courbe enveloppe des moments fléchissants (ELU)') + `<p>Moments pour la largeur totale du tablier, en kN·m ; moments positifs portés vers le bas (côté de la fibre tendue). Traits seuls, sans remplissage.</p>`
+        + `<svg viewBox="0 0 ${W} ${Hh + 6}" class="fig"><line x1="40" y1="${Y(0)}" x2="${W - 20}" y2="${Y(0)}" stroke="#000" stroke-width="1"/>${sup}${pl('MeluMax', '#c00000')}${pl('MeluMin', '#1f5fd1', true)}`
+        + `<text x="${X(P[iMax].x)}" y="${Y(P[iMax].MeluMax) + 16}" font-size="12" text-anchor="middle" fill="#c00000">M<tspan font-size="9" dy="3">max</tspan><tspan dy="-3"> = ${n2(P[iMax].MeluMax, 0)}</tspan></text>`
+        + (P[iMin].MeluMin > -1 ? '' : `<text x="${X(P[iMin].x) + 8}" y="${Y(P[iMin].MeluMin) - 6}" text-anchor="start" font-size="12" text-anchor="middle" fill="#1f5fd1">M<tspan font-size="9" dy="3">min</tspan><tspan dy="-3"> = ${n2(P[iMin].MeluMin, 0)}</tspan></text>`) + `</svg>`
+        + ul(['Trait plein : enveloppe des moments maximaux M<sub>Ed,max</sub> ;', 'Tirets : enveloppe des moments minimaux M<sub>Ed,min</sub>.']);
+    }
+    // 3. tablier en dalle
+    const D = get('dalle');
+    if (D && an && an.pts) {
+      const g = D.R.geom, hh = g.h || M.h, c = D.R.params.cTab || fp.c, P = an.pts, Mp = Math.max(...P.map((q) => q.MeluMax)) / Math.max(1, M.W), Mn = Math.max(0, -Math.min(...P.map((q) => q.MeluMin))) / Math.max(1, M.W);
+      const d = hh - c - 0.016, z = 0.9 * d, AsI = Mp / (z * fyd * 1000) * 1e4, AsS = Mn / (z * fyd * 1000) * 1e4, I1 = D.R.bars.find((b) => /^LIT1/.test(b.role)), S1 = D.R.bars.find((b) => /^LST1/.test(b.role));
+      const ren = D.R.bars.filter((b) => b.ren), chap = D.R.bars.filter((b) => b.chap), AsIr = asB(I1) + (ren[0] ? asB(ren[0]) : 0), AsSr = asB(S1) + (chap[0] ? asB(chap[0]) : 0);
+      h += T('Tablier en dalle — flexion longitudinale')
+        + step('Étape 1 — Moments de calcul par mètre de largeur', ul(['Largeur du tablier : B = ' + n2(M.W) + ' m ;', 'Moment maximal en travée : M<sub>Ed</sub><sup>+</sup> = ' + n2(Mp * M.W, 0) + ' / ' + n2(M.W) + ' = ' + n2(Mp, 1) + ' kN·m/m ;', 'Moment maximal sur appui : M<sub>Ed</sub><sup>−</sup> = ' + n2(Mn, 1) + ' kN·m/m.']))
+        + step('Étape 2 — Hauteur utile et bras de levier', eq('d', 'h − c − Ø/2 = ' + n2(hh) + ' − ' + n2(c, 3) + ' − 0,016 = ' + n2(d, 3) + ' m') + eq('z', '0,9 · d = ' + n2(z, 3) + ' m'))
+        + step('Étape 3 — Section d’acier inférieure (travée)', eq('A<sub>s,inf</sub>', fr_('M<sub>Ed</sub><sup>+</sup>', 'z · f<sub>yd</sub>') + ' = ' + fr_(n2(Mp, 1) + ' × 10<sup>−3</sup>', n2(z, 3) + ' × ' + n2(fyd, 1)) + ' = ' + n2(AsI, 1) + ' cm²/m') + ul(['Retenu : ' + lab(I1) + (ren[0] ? ' + renforts ' + lab(ren[0]) : '') + ' → A<sub>s</sub> = ' + n2(AsIr, 1) + ' cm²/m ' + (AsIr >= AsI - 1e-6 ? '≥' : '<') + ' ' + n2(AsI, 1) + ' cm²/m ' + (AsIr >= AsI - 1e-6 ? '— vérifié.' : '— <b>à renforcer</b>.')]))
+        + step('Étape 4 — Section d’acier supérieure (appuis)', eq('A<sub>s,sup</sub>', fr_('M<sub>Ed</sub><sup>−</sup>', 'z · f<sub>yd</sub>') + ' = ' + n2(AsS, 1) + ' cm²/m') + ul(['Retenu : ' + lab(S1) + (chap[0] ? ' + chapeaux ' + lab(chap[0]) : '') + ' → A<sub>s</sub> = ' + n2(AsSr, 1) + ' cm²/m ' + (AsSr >= AsS - 1e-6 ? '— vérifié.' : '— <b>à renforcer</b>.')]))
+        + (S.tablier.type === 'PSIDP' && an.prec ? step('Précontrainte', ul(['Section d’acier de précontrainte : A<sub>p</sub> = ' + n2((an.prec.Ap || 0) * 1e6, 0) + ' mm² ;', 'Les aciers passifs longitudinaux sont des aciers de peau et de chapeaux (flexion reprise par la précontrainte).'])) : '');
+    }
+    // 4. poutres VIPP / PPBA
+    const Pt = get('poutre');
+    if (Pt) { const g = Pt.R.geom;
+      h += T('Poutres préfabriquées') + step('Données', ul(['Type : ' + g.kind + ' ; longueur ' + n2(g.Lp) + ' m ; ' + g.nP + ' poutres par travée ;', 'Moment ELU par poutre : M<sub>Ed</sub> = ' + n2(g.Med, 0) + ' kN·m ; effort tranchant ELU par poutre : V<sub>Ed</sub> = ' + n2(g.Ved, 0) + ' kN.']))
+        + (g.cab ? step('Précontrainte', eq('A<sub>p</sub>', g.cab.n + ' câbles × 12 torons × 150 mm² = ' + (g.cab.n * 12 * 150) + ' mm²') + ul(['Tracé des câbles : paraboles des ancrages d’about au talon à mi-portée (plan de câblage) ;', 'Frettage des ancrages : 4 quadrillages HA12 derrière chaque plaque ; barre bouclée d’about par niveau d’ancrage.'])) : '')
+        + step('Étriers d’âme', ul(Pt.R.bars.filter((b) => b.zone).map((b) => 'Zone ' + b.zone.nm + ' : ' + lab(b).replace(/^\d+ /, '') + ' e = ' + n2(b.zone.s, 2) + ' m (' + b.count + ' étriers par demi-poutre).'))) ;
+    }
+    // 5. appuis : semelle, fût, chevêtre (guide SETRA PP73)
+    [['piles', 'Piles'], ['culees', 'Culées']].forEach(([k, t]) => { const A = get(k); if (!A || !A.R.comps) return;
+      h += T(t + ' — ferraillage des éléments (guide SETRA PP73)');
+      A.R.comps.forEach((c) => { const g = c.g || {}, bars = c.bars || [], b1 = bars[0];
+        if (c.struct === 'sem') { const B = g.B, L = g.L, e = g.e, Ned = g.Ned || 0, q = Ned / (B * L), a = Math.max(0.3, (B - (g.D || 1.2)) / 2), Mq = q * a * a / 2, d = e - fp.cf - 0.03, z = 0.9 * d, As = Math.max(Mq / (z * fyd * 1000) * 1e4, 0.0025 * e * 1e4);
+          h += step(c.grp + ' — ' + n2(B) + ' × ' + n2(L) + ' × ' + n2(e) + ' m', ul(['Effort normal ELU : N<sub>Ed</sub> = ' + n2(Ned, 0) + ' kN ;']) + eq('q', fr_('N<sub>Ed</sub>', 'B · L') + ' = ' + fr_(n2(Ned, 0), n2(B) + ' × ' + n2(L)) + ' = ' + n2(q, 1) + ' kPa') + eq('M<sub>Ed</sub>', fr_('q · a²', '2') + ' = ' + fr_(n2(q, 1) + ' × ' + n2(a) + '²', '2') + ' = ' + n2(Mq, 1) + ' kN·m/m') + eq('A<sub>s</sub>', 'max(' + fr_('M<sub>Ed</sub>', 'z · f<sub>yd</sub>') + ' ; 0,25 % · e) = ' + n2(As, 1) + ' cm²/m') + ul(['Retenu : ' + lab(b1) + ' dans les deux sens → ' + n2(asB(b1), 1) + ' cm²/m — ' + (asB(b1) >= As - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.')])); }
+        if (c.struct === 'fut') { const rect = g.rect, Ac = rect ? g.D * (g.b || g.D) : Math.PI * g.D * g.D / 4, bL = bars[0], rho = bL && bL.rho != null ? bL.rho : 0;
+          h += step(c.grp + (rect ? ' — ' + n2(g.D) + ' × ' + n2(g.b) + ' m' : ' — Ø ' + n2(g.D) + ' m'), eq('A<sub>c</sub>', n2(Ac, 3) + ' m²') + eq('A<sub>s,min</sub>', '0,8 % · A<sub>c</sub> = ' + n2(0.008 * Ac * 1e4, 1) + ' cm²') + ul(['Retenu : ' + lab(bL) + (bL && bL.paquet > 1 ? ' en paquets de ' + bL.paquet : '') + ' → ρ = ' + n2(rho * 100, 2) + ' % ' + (rho <= 0.03 + 1e-9 ? '≤ 3 % — vérifié.' : '> 3 % — <b>section du fût à augmenter</b>.'), 'Cerces / cadres : ' + lab(bars.find((b) => /Cerces|Cadres|horizontaux/.test(b.role || ''))) + ' sur toute la hauteur.'])); }
+        if (c.struct === 'chev') { const bS = bars.find((b) => /supérieurs/.test(b.role || '')), bI = bars.find((b) => /inférieurs/.test(b.role || '')), Mm = (bS && bS.Mm) || 0, Mp = (bS && bS.Mp) || 0, d = g.h - fp.c - 0.05, z = 0.9 * d, AsS = Math.max(Mm / (z * fyd * 1000) * 1e4, 0.004 * g.b * g.h * 1e4), AsI = Math.max(Mp / (z * fyd * 1000) * 1e4, 0.0015 * g.b * g.h * 1e4);
+          h += step(c.grp + ' — ' + n2(g.b) + ' × ' + n2(g.h) + ' × ' + n2(g.L) + ' m', ul(['Réaction ELU par appareil d’appui : R = ' + n2(g.R, 0) + ' kN ;', 'Console : M<sub>Ed</sub><sup>−</sup> = Σ R · a = ' + n2(Mm, 0) + ' kN·m ; travée : M<sub>Ed</sub><sup>+</sup> = ' + n2(Mp, 0) + ' kN·m.']) + eq('d', 'h − c − 0,05 = ' + n2(d, 3) + ' m') + eq('A<sub>s,sup</sub>', 'max(' + fr_('M<sub>Ed</sub><sup>−</sup>', 'z · f<sub>yd</sub>') + ' ; 0,40 % · b · h) = ' + n2(AsS, 1) + ' cm²') + eq('A<sub>s,inf</sub>', 'max(' + fr_('M<sub>Ed</sub><sup>+</sup>', 'z · f<sub>yd</sub>') + ' ; 0,15 % · b · h) = ' + n2(AsI, 1) + ' cm²')
+            + ul(['Retenu en face supérieure : ' + lab(bS) + ' → ' + n2(asB(bS), 1) + ' cm² — ' + (asB(bS) >= AsS - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.'), 'Retenu en face inférieure : ' + lab(bI) + ' → ' + n2(asB(bI), 1) + ' cm² — ' + (asB(bI) >= AsI - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.')])); }
+      });
+    });
+    const css = `body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.45;max-width:180mm;margin:12mm auto}h1{font-size:16pt;margin:0 0 2mm}h2{font-size:12.5pt;margin:8mm 0 3mm;border-bottom:1px solid #222;padding-bottom:1mm}h4{font-size:10.5pt;margin:4mm 0 2mm}.sub{color:#444;margin-bottom:6mm}ul{margin:1mm 0 2mm;padding-left:0;list-style:none}li{margin:1.2mm 0}li::before{content:"– ";}.eq{margin:4.5mm 0 4.5mm 12mm;font-family:'Cambria Math','Times New Roman',serif;font-size:11.5pt}.eq .l{font-style:italic}.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 2px}.fr span:first-child{border-bottom:1px solid #111;padding:0 3px}.fr span:last-child{padding:0 3px}.fig{width:100%;margin:3mm 0}.st{page-break-inside:avoid}@media print{body{margin:0 auto}}`;
+    const t0 = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m');
+    return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Note de calcul — ferraillage — ${t0}</title><style>${css}</style></head><body><h1>NOTE DE CALCUL — JUSTIFICATION DU FERRAILLAGE</h1><div class="sub">${t0} — ${esc(S.projet.code || '')} ${esc(S.projet.version || '')} — ${today()}</div>${h}${autoPrint ? '<script>setTimeout(function(){window.print()},400)</' + 'script>' : ''}</body></html>`;
   }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';
