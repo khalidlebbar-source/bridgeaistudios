@@ -1055,8 +1055,48 @@
     if (inp) { inp.focus(); inp.select(); }
     return true;
   }
-  function closeCote() { const d = document.getElementById('coteP'); if (d) d.remove(); $$('#svgHost text.dton').forEach((t) => t.classList.remove('dton')); }
-  document.addEventListener('pointerdown', (ev) => { const d = document.getElementById('coteP'); if (d && !d.contains(ev.target) && !(ev.target.closest && ev.target.closest('text.dt'))) closeCote(); }, true);
+  /* Repère de ferraillage cliqué (ligne de nomenclature ou barre d'une vue) : Ø, espacement, nombre — la planche et le dossier suivent */
+  function barEdit(id, at) {
+    const fv = FER_V[view]; if (!fv || !C[fv[1]] || id == null) return false;
+    let q = null, q0 = null; const keep = M.S.ferrOver;
+    try { q = C[fv[1]](M); M.S.ferrOver = {}; q0 = C[fv[1]](M); } catch (e) { return false; } finally { M.S.ferrOver = keep; }
+    const b = q && q.R.bars.find((x) => String(x.id) === String(id)); if (!b || b.user != null) return false;
+    const b0 = (q0.R.bars.find((x) => String(x.id) === String(id))) || b, k = fv[0], ov = ((S.ferrOver || {})[k] || {})[b.id] || {};
+    const espOk = b.kind !== 'densite' && b.esp > 0 && !(b.kind === 'filant' && b.esp >= b.distLen - 1e-6), nOk = b.kind === 'unite';
+    const cnt = q.R.rows.filter((r) => r.barId === b.id).reduce((a, r) => Math.max(a, r.parElem || 0), 0) || b.count || 0, cm = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',');
+    closeCote();
+    const d = document.createElement('div'); d.className = 'cotep'; d.id = 'coteP';
+    d.innerHTML = `<div class="cph"><b>Repère ${esc(b.id)} · ${esc(b.type || 'HA')}${b.d}${espOk ? ' e=' + cm(b.esp) : ''}</b><button type="button" class="cpx" aria-label="Fermer">×</button></div>`
+      + `<div class="cps">${esc(b.grp || '')} — ${esc(b.role || '')}</div>`
+      + `<div class="cpg"><label>Diamètre<select data-f="d">${F_DIAMS.map((x) => `<option value="${x}"${x === b.d ? ' selected' : ''}>HA${x}</option>`).join('')}</select></label>`
+      + (espOk ? `<label>Espacement<span><input data-f="esp" inputmode="decimal" value="${cm(b.esp)}"> cm</span></label>` : '')
+      + (nOk ? `<label>Nombre par élément<input data-f="n" inputmode="numeric" value="${cnt}"></label>` : '') + '</div>'
+      + `<div class="cpf">Proposé par le calcul : HA${b0.d}${b0.esp > 0 && espOk ? ' e=' + cm(b0.esp) + ' cm' : ''}${nOk ? ' · ' + (b0.count || '') + ' barres' : ''}</div>`
+      + `<div class="cpi"><button type="button" class="cped" data-a="reset"${ov.d || ov.esp || ov.n ? '' : ' disabled'}>Revenir au calcul</button><button type="button" class="cpok">Appliquer</button></div>`;
+    document.body.appendChild(d);
+    d.style.left = Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, at.x + 12)) + 'px'; d.style.top = Math.max(8, Math.min(innerHeight - d.offsetHeight - 8, at.y + 12)) + 'px';
+    const val = (f) => { const e = d.querySelector(`[data-f="${f}"]`); return e ? parseFloat(String(e.value).replace(',', '.')) : NaN; };
+    const apply = () => {
+      S.ferrOver = S.ferrOver || {}; const m = S.ferrOver[k] = S.ferrOver[k] || {}, o = {};
+      const nd = val('d'), ne = val('esp'), nn = val('n');
+      if (nd && nd !== b0.d) o.d = nd;
+      if (espOk && ne > 4 && ne <= 200 && Math.abs(ne / 100 - b0.esp) > 1e-4) o.esp = ne / 100;
+      if (nOk && nn >= 1 && Math.round(nn) !== cnt && !(o.esp)) o.n = Math.round(nn);
+      else if (nOk && ov.n && !(o.esp) && Math.round(nn) === cnt) o.n = ov.n;
+      const was = 'HA' + b.d + (espOk ? ' e' + cm(b.esp) : '') + (nOk ? ' ×' + cnt : '');
+      if (Object.keys(o).length) m[b.id] = o; else delete m[b.id];
+      closeCote(); dosNext = { lab: 'Repère ' + b.id + ' (' + (b.grp || '').toLowerCase() + ')', txt: was + ' → HA' + (o.d || b0.d) + (espOk ? ' e' + cm(o.esp || b0.esp) : '') + (nOk && o.n ? ' ×' + o.n : '') };
+      recompute(true);
+    };
+    d.addEventListener('click', (ev) => { if (ev.target.closest('.cpx')) closeCote(); else if (ev.target.closest('.cpok')) apply();
+      else if (ev.target.closest('[data-a=reset]')) { const m = (S.ferrOver || {})[k]; if (m) delete m[b.id]; closeCote(); dosNext = { lab: 'Repère ' + b.id, txt: 'retour à la proposition du calcul' }; recompute(true); } });
+    d.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeCote(); } else if (ev.key === 'Enter') { ev.preventDefault(); apply(); } });
+    $$('#svgHost [data-nbar="' + b.id + '"], #svgHost [data-bar="' + b.id + '"]').forEach((e) => e.classList.add('dton'));
+    const f0 = d.querySelector('select'); if (f0) f0.focus();
+    return true;
+  }
+  function closeCote() { const d = document.getElementById('coteP'); if (d) d.remove(); $$('#svgHost .dton').forEach((t) => t.classList.remove('dton')); }
+  document.addEventListener('pointerdown', (ev) => { const d = document.getElementById('coteP'); if (d && !d.contains(ev.target) && !(ev.target.closest && ev.target.closest('text.dt,[data-nbar],[data-bar]'))) closeCote(); }, true);
 
   /* ───────── Suivi du dossier : après chaque modification, les pièces dont le contenu a changé sont signalées ───────── */
   let SIG = null, sigTok = 0, sigTm = null, dosNext = null, dosRep = false;
@@ -1096,7 +1136,7 @@
     let t = document.getElementById('dosT'); if (t) t.remove();
     t = document.createElement('div'); t.id = 'dosT'; t.className = 'dost'; t.setAttribute('role', 'status');
     const nav = list.filter(([k]) => k !== 'note');
-    t.innerHTML = `<div class="dsh"><b>${chg ? esc(chg.lab.charAt(0).toUpperCase() + chg.lab.slice(1)) + ' : ' + esc(show(+chg.a.toFixed(3))) + ' → ' + esc(show(+chg.b.toFixed(3))) + ' m' : 'Modification appliquée'}</b><span>${list.length} pièce${list.length > 1 ? 's' : ''} du dossier mise${list.length > 1 ? 's' : ''} à jour</span><button type="button" class="dsu" data-cmd="undo">Annuler</button><button type="button" class="dsx" aria-label="Fermer">×</button></div>`
+    t.innerHTML = `<div class="dsh"><b>${chg ? esc(chg.lab.charAt(0).toUpperCase() + chg.lab.slice(1)) + ' : ' + (chg.txt ? esc(chg.txt) : esc(show(+chg.a.toFixed(3))) + ' → ' + esc(show(+chg.b.toFixed(3))) + ' m') : 'Modification appliquée'}</b><span>${list.length} pièce${list.length > 1 ? 's' : ''} du dossier mise${list.length > 1 ? 's' : ''} à jour</span><button type="button" class="dsu" data-cmd="undo">Annuler</button><button type="button" class="dsx" aria-label="Fermer">×</button></div>`
       + `<div class="dsl">${nav.map(([k, l]) => `<button type="button" data-v="${k}"${k === view ? ' class="on"' : ''}>${esc(l)}</button>`).join('')}${list.some(([k]) => k === 'note') ? '<span>Note de prédimensionnement</span>' : ''}</div>`;
     document.body.appendChild(t);
     t.addEventListener('click', (ev) => { const b = ev.target.closest('.dsl button'); if (b) { setView(b.dataset.v); t.querySelectorAll('.dsl button').forEach((x) => x.classList.toggle('on', x === b)); } else if (ev.target.closest('.dsx') || ev.target.closest('.dsu')) t.remove(); });
@@ -1202,7 +1242,7 @@
   /* ───────── Modifier les aciers des planches de ferraillage des tabliers : Ø et espacement, repère par repère ─────────
      les valeurs saisies sont rangées dans S.ferrOver[planche][repère] = { d, esp } et reprises par toutes les vues (planche, nomenclature, 3D) */
   const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'], 'cof:ferdt': ['dt', 'ferrDT'], 'cof:fermr': ['mr', 'ferrMR'], 'cof:ferpiles': ['piles', 'ferrPiles'], 'cof:ferculees': ['culees', 'ferrCulees'], 'cof:ferpieux': ['pieux', 'ferrPieux'], 'cof:corniche': ['corn', 'ferrCorniche'] };
-  const F_DIAMS = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
+  const F_DIAMS = [6, 8, 10, 12, 14, 16, 20, 25, 32];   // HA40 absent du marché marocain
   let ferrEdOpen = false;
   function ferrEdUI() {
     let btn = $('#ferrEdBtn'), pn = $('#ferrEd');
@@ -1514,7 +1554,7 @@
     const el = $('#svgHost svg'); if (!el) return;
     const m = el.getScreenCTM();
     drag = { x: ev.clientX, y: ev.clientY, vb: vb ? vb.slice() : null, k: 1 / m.a, moved: false, tag: ev.target.closest && ev.target.closest('[data-tag]'),
-      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3, t0: Date.now(), touch: ev.pointerType === 'touch', dt: ev.target.closest && ev.target.closest('text.dt') };
+      cam: Object.assign({}, cam3), pan: ev.shiftKey || mid || pan3, t0: Date.now(), touch: ev.pointerType === 'touch', dt: ev.target.closest && ev.target.closest('text.dt'), nb: ev.target.closest && ev.target.closest('[data-nbar],[data-bar]') };
     cv.setPointerCapture(ev.pointerId);
   });
   let raf = 0;
@@ -1541,6 +1581,7 @@
     }
     if (d.moved) return;
     if (d.tag && d.tag.dataset.tag === 'nota') { closePop(); notaDialog(); return; }
+    if (d.nb && FER_V[view] && ev && ev.clientX != null && barEdit(d.nb.dataset.nbar || d.nb.dataset.bar, { x: ev.clientX, y: ev.clientY })) return;
     if (d.dt && (view.startsWith('plan') || view.startsWith('cof:')) && ev && ev.clientX != null && coteEdit(d.dt, d.tag ? d.tag.dataset.tag : null, { x: ev.clientX, y: ev.clientY })) return;
     if (d.tag) select(d.tag.dataset.tag, { reveal: true, keepView: true, at: ev && ev.clientX != null ? { x: ev.clientX, y: ev.clientY } : null });
     else closePop();

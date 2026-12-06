@@ -181,6 +181,7 @@
       if (b.kind === 'unite' && b.zone && b.zone.b > b.zone.a) { b.count = Math.max(1, Math.round((b.zone.b - b.zone.a) / ov.esp)); b.zone = Object.assign({}, b.zone, { s: ov.esp }); }   // étriers par zone : nombre recalculé
       if (b.n && b.distLen > 0) b.n = Math.floor(b.distLen / ov.esp + 1e-9) + 1;
     }
+    if (ov.n > 0 && b.kind === 'unite') { b.count = Math.round(ov.n); if (b.role) b.role = b.role.replace(/\s*\(nombre imposé\)$/, '') + ' (nombre imposé)'; }   // nombre de barres imposé par l'utilisateur
     if (ov.hooks) b.hooks = ov.hooks.slice(0, 2).map((h) => (HOOKS.includes(+h) ? +h : 0));
     if (ov.segs && ov.segs.length === b.segs.length) b.segs.forEach((s, i) => { if (ov.segs[i] > 0) s.l = ov.segs[i]; });
     return b;

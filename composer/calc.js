@@ -204,7 +204,7 @@
     out.reglement = out.reglement === 'F61' ? 'F61' : 'EC';
     { const fo = {}, src = out.ferrOver && typeof out.ferrOver === 'object' ? out.ferrOver : {};   // aciers modifiés par l'utilisateur (Ø, espacement) par planche de ferraillage
       ['dalle', 'poutre', 'hourdis', 'entretoise', 'dt', 'mr', 'piles', 'culees', 'pieux', 'corn', 'tete'].forEach((k) => { const m = src[k]; if (!m || typeof m !== 'object') return; const q = {};
-        Object.keys(m).slice(0, 200).forEach((id) => { const o = m[id] || {}, d = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40].includes(+o.d) ? +o.d : 0, e = +o.esp > 0.04 && +o.esp <= 2 ? Math.round(+o.esp * 1000) / 1000 : 0; if (d || e) q[String(id).slice(0, 8)] = Object.assign({}, d ? { d } : {}, e ? { esp: e } : {}); });
+        Object.keys(m).slice(0, 200).forEach((id) => { const o = m[id] || {}, d = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40].includes(+o.d) ? +o.d : 0, e = +o.esp > 0.04 && +o.esp <= 2 ? Math.round(+o.esp * 1000) / 1000 : 0; const nn = +o.n >= 1 && +o.n <= 5000 ? Math.round(+o.n) : 0; if (d || e || nn) q[String(id).slice(0, 8)] = Object.assign({}, d ? { d } : {}, e ? { esp: e } : {}, nn ? { n: nn } : {}); });
         if (Object.keys(q).length) fo[k] = q; });
       out.ferrOver = fo; }
     { const fa = {}, src = out.ferrAdd && typeof out.ferrAdd === 'object' ? out.ferrAdd : {}, DI = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];   // repères ajoutés par l'utilisateur

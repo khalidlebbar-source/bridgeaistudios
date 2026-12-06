@@ -1184,6 +1184,7 @@
       const cw = W_[9][1] * n - 1.2 * n, ch = h - 0.5 * n, vw = 150, vh = 150 * ch / cw;
       const cq = croquisSVG(r.shape, ink, vw, Math.max(30, vh)).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/stroke-width="2\.2"/, 'stroke-width="1.3"');
       s += `<svg x="${(xs[9] + 0.6 * n).toFixed(2)}" y="${(y + 0.25 * n).toFixed(2)}" width="${cw.toFixed(2)}" height="${ch.toFixed(2)}" viewBox="0 0 ${vw} ${Math.max(30, vh).toFixed(1)}" preserveAspectRatio="xMidYMid meet">${cq}</svg>`;
+      if (r.barId != null && r.user == null) s += `<rect class="nrow" data-nbar="${E(r.barId)}" x="${xs[1].toFixed(2)}" y="${y.toFixed(2)}" width="${(W - xs[1]).toFixed(2)}" height="${h.toFixed(2)}" fill="transparent"/>`;
       y += h;
       const sep = k === rows.length - 1 || (o.grp && o.grp(rows[k + 1]) !== gn) || (rows[k + 1] && rows[k + 1].barId !== r.barId);
       s += Ln(xs[1], y, W, y, sep ? 0.35 : 0.18);
