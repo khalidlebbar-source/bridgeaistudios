@@ -514,6 +514,7 @@
     const L = (sp.lines || []).find((ln) => ln.app && ln.app.a), nb = (sp.lines || []).reduce((a, ln) => a + (ln.nb || M.sec.bear.length), 0);
     const out = [{ grp: 'BUTÉES', struct: 'butee', g: { lb: 0.80, bb: 0.60, hb: 0.60, n: 2 }, mult: 1 }];
     if (L) out.push({ grp: 'BOSSAGES ET DIFFUSION', struct: 'boss', g: { a: L.app.a / 1000, b: L.app.b / 1000, n: nb }, mult: 1 });
+    out.push({ grp: 'BOSSAGES DE VÉRINAGE', struct: 'boss', verin: true, g: { a: 0.20, b: 0.20, n: Math.max(2, nb) }, mult: 1 });
     return out;
   };
   function ferrPiles(M) {
@@ -875,7 +876,7 @@
       return s + '</svg>';
     }
     if (MUL && (R.key === 'piles' || R.key === 'culees')) {   // plans KLE : coupes d'ensemble transversale et longitudinale, fût, semelle, bossages, butées
-      const by = (st) => R.comps.find((c) => c.struct === st), cS = by('sem'), cF = by('fut'), cC = by('chev'), cG = by('gg'), cB = by('boss'), cT = by('butee');
+      const by = (st) => R.comps.find((c) => c.struct === st && !c.verin), cS = by('sem'), cF = by('fut'), cC = by('chev'), cG = by('gg'), cB = by('boss'), cT = by('butee'), cV = R.comps.find((c) => c.verin);
       const e = cS ? cS.geom.e : 0, H = cF ? cF.geom.H : 0, Lc = cC.geom.L, hC = cC.geom.h, bC = cC.geom.b, D = cF ? cF.geom.D : 0, nm = R.key === 'piles' ? 'PILE' : 'CULÉE';
       const rect = (w, h) => [[0, 0], [w, 0], [w, h], [0, h]];
       const trans = (u) => {
@@ -896,12 +897,19 @@
       const VB = [[longi, nm + ' — COUPE LONGITUDINALE', [20, 25, 50, 75], 'ferrT']];
       if (cF) VB.push([(u) => F.ferraillageScene('fut', cF.geom, cF.bars, cF.params, u), (R.key === 'piles' ? 'FÛT' : 'COLONNES') + ' — COUPE TYPE', [10, 20, 25], 'ferrT']);
       if (cS) VB.push([(u) => F.semPlanScene(Object.assign({}, cS.geom, { cols: cS.g.cols, D: cS.g.D }), cS.bars, u), 'SEMELLE — VUE EN PLAN', [50, 75, 100], 'ferrP']);
+      VB.push([(u) => F.chevPlanScene(Object.assign({}, cC.geom, { D, rect: cF && cF.geom.rect, bf: cF && cF.geom.b, aa: cB ? cB.geom.a : 0.3, ab: cB ? cB.geom.b : 0.4 }), cC.bars, u), (R.key === 'piles' ? 'CHEVÊTRE' : 'SOMMIER') + ' — VUE EN PLAN', [25, 50, 75, 100], 'ferrP']);
       if (cB) VB.push([(u) => F.ferraillageScene('boss', cB.geom, cB.bars, cB.params, u), 'DÉTAILS DES BOSSAGES — VUE EN PLAN', [5, 10, 20], 'ferrT']);
+      if (cB) VB.push([(u) => F.bossCoupeScene(cB.geom, cB.bars, u, 'a'), 'BOSSAGE — COUPE a-a', [5, 10, 20], 'ferrT']);
+      if (cB) VB.push([(u) => F.bossCoupeScene(cB.geom, cB.bars, u, 'b'), 'BOSSAGE — COUPE b-b', [5, 10, 20], 'ferrT']);
+      if (cV) VB.push([(u) => F.ferraillageScene('boss', cV.geom, cV.bars, cV.params, u), 'BOSSAGE DE VÉRINAGE — VUE EN PLAN', [5, 10, 20], 'ferrT']);
       if (cT) VB.push([(u) => F.ferraillageScene('butee', cT.geom, cT.bars, cT.params, u), 'BUTÉE — COUPE', [10, 20, 25], 'ferrT']);
-      const r1 = VB.slice(0, 3), r2 = VB.slice(3), h1 = r2.length ? hB * 0.62 : hB;
-      const wts = [0.45, 0.2, 0.35].slice(0, r1.length), tw = wts.reduce((a, b) => a + b, 0); let xx = X0;
-      r1.forEach((v, i) => { const w = wB * wts[i] / tw; putV(view(v[0], v[1]), [xx, yN, w - GAP, h1 - GAP], v[2], 'mv' + (i + 1), v[3]); xx += w; });
-      r2.forEach((v, i) => { const w = wB / r2.length; putV(view(v[0], v[1]), [X0 + i * w, yN + h1, w - GAP, hB - h1], v[2], 'mv' + (i + 4), v[3]); });
+      const rows = []; for (let i = 0; i < VB.length; i += 3) rows.push(VB.slice(i, i + 3));
+      const hw = rows.map((r, i) => (i === 0 ? 1.5 : 1)), ht = hw.reduce((a, b) => a + b, 0); let yy = yN;
+      rows.forEach((r, ri) => {
+        const hR = hB * hw[ri] / ht, wts = ri === 0 ? [0.45, 0.2, 0.35].slice(0, r.length) : r.map(() => 1), tw = wts.reduce((a, b) => a + b, 0), wR = yy < Y0 + tb0.h + GAP ? wv : wB; let xx = X0;   // à gauche de la nomenclature tant qu'elle descend
+        r.forEach((v, i) => { const w = wR * wts[i] / tw; putV(view(v[0], v[1]), [xx, yy, w - GAP, hR - GAP], v[2], 'mv' + (ri * 3 + i + 1), v[3]); xx += w; });
+        yy += hR;
+      });
       if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });
       return s + '</svg>';
     }
