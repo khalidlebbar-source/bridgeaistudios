@@ -1027,7 +1027,92 @@
     },
   };
 
-  const STRUCTURES = { murT, dalot, dalle };
+  /* Poutre préfabriquée (VIPP, PRAD, PPBA) — ferraillage passif façon plans KLE (Adroum PK145, Lahdar, Kert, CIMAT).
+     Coupe : x de 0 à btab (bord gauche de la table), y depuis la sous-face du talon (0 → hb). Long de la poutre : z de 0 à Lp.
+     g.kind : 'PPBA' (aciers principaux en lits, arrêtés sur l'épure de M) ou 'VIPP' / 'PRAD' (précontrainte : filants constructifs).
+     g.Med (kN·m) et g.Ved (kN) : efforts ELU maximaux d'une poutre ; g.ap : distance about → axe d'appui. */
+  const poutre = {
+    id: 'poutre', label: 'Poutre préfabriquée (VIPP, PRAD, PPBA)',
+    fields: [fld('btab', 'Largeur de table', 1.50, 0.5, 3), fld('etab', 'Épaisseur de table', 0.12, 0.08, 0.3), fld('gtab', 'Gousset de table', 0.07, 0, 0.3), fld('b0', 'Épaisseur d’âme', 0.20, 0.12, 0.6),
+      fld('bt', 'Largeur du talon', 0.80, 0.2, 1.5), fld('ht', 'Hauteur du talon', 0.21, 0.1, 0.6), fld('gs', 'Gousset du talon', 0.25, 0, 0.6), fld('hb', 'Hauteur de la poutre', 2.00, 0.5, 3.5), fld('Lp', 'Longueur de la poutre', 30.55, 5, 60, 0.05)],
+    derive(g) { return Object.assign({}, g, { Bext: g.btab, Hext: g.hb, xc: g.btab / 2 }); },
+    validate() { return []; },
+    outline(g) {
+      const { btab, etab, gtab, b0, bt, ht, gs, hb } = g, xc = btab / 2;
+      const R = [[xc + btab / 2, hb], [xc + btab / 2, hb - etab], [xc + b0 / 2, hb - etab - gtab], [xc + b0 / 2, ht + gs], [xc + bt / 2, ht], [xc + bt / 2, 0]];
+      return R.concat(R.slice().reverse().map((q) => [2 * xc - q[0], q[1]])).filter((q, i, a) => !i || Math.hypot(q[0] - a[i - 1][0], q[1] - a[i - 1][1]) > 1e-9);
+    },
+    propose(g0, params, dMap) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cPoutre || 0.03;
+      const { btab, etab, gtab, b0, bt, ht, gs, hb, Lp } = g, xc = btab / 2, kind = g.kind || 'VIPP', ppba = kind === 'PPBA';
+      const A = (d) => Math.PI * d * d / 4e6, bars = []; let id = 0;
+      const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
+      const d_ = hb + (g.eh || 0.2) - 0.10, z = 0.9 * d_, fyd = 435e3, ap = g.ap || 0.30, Med = g.Med || 0, Ved = g.Ved || 0;
+      // ── étriers : zones d'espacement d'après l'effort tranchant (cot θ = 1,5 ; V décroît linéairement jusqu'à 35 % au milieu) ──
+      const dSt = ov(dMap, 'st', Ved > 900 ? 12 : 10), mSt = encM(dSt), Asw = 2 * A(dSt), cot = ppba ? 1.5 : 2.0;
+      const sMax = Math.min(0.30, 0.75 * d_), grid = [0.10, 0.125, 0.15, 0.20, 0.25, 0.30].filter((v) => v <= sMax + 1e-9);
+      const Vz = (zz) => { const xi = Math.min(1, Math.max(0, (zz - ap) / (Lp / 2 - ap))); return Ved * (1 - 0.65 * xi); };
+      const sOf = (zz) => { const s0 = Vz(zz) > 1 ? Asw * z * fyd * cot / Vz(zz) : sMax; let r = grid[0]; grid.forEach((v) => { if (v <= s0 + 1e-9) r = v; }); return r; };
+      const zones = []; let zc = c;
+      const z0end = Math.min(Lp / 2, ap + 0.60);   // zone 0 : about et appui, pas minimal
+      zones.push({ nm: '0', s: grid[0], a: zc, b: z0end }); zc = z0end;
+      while (zc < Lp / 2 - 1e-6) {
+        const s = sOf(zc); let zb = zc; while (zb < Lp / 2 - 1e-6 && sOf(zb) === s) zb += 0.25;
+        zb = Math.min(Lp / 2, zb); const last = zones[zones.length - 1];
+        if (last.s === s) last.b = zb; else zones.push({ nm: String.fromCharCode(64 + zones.length), s, a: zc, b: zb });
+        zc = zb;
+      }
+      // étrier d'âme : U de la sous-face du talon à la table, crosses à 135° dans la table
+      const yB = c + mSt / 2, yT = hb - c - mSt / 2, xa = xc - b0 / 2 + c + mSt / 2, xb = xc + b0 / 2 - c - mSt / 2;
+      const xta = xc - bt / 2 + c + mSt / 2, xtb = xc + bt / 2 - c - mSt / 2, yTal = ht - c - mSt / 2;
+      zones.forEach((zn) => {
+        const Lz = r3(zn.b - zn.a), n = Math.max(1, Math.round(Lz / zn.s));
+        mk({ grp: 'CADRES ET ETRIERS', role: 'Zone ' + zn.nm + ' — étriers d’âme e=' + fmtCote(zn.s), zone: zn, d: dSt, kind: 'unite', count: n, mult: 2, esp: zn.s, maintien: '',
+          segs: segsOf([[xa, yT], [xa, yB], [xb, yB], [xb, yT]]), hooks: [135, 135], sides: [1, -1],
+          place: { items: [{ pts: [[xa, yT], [xa, yB], [xb, yB], [xb, yT]], hs: [1, -1] }], tag: { seg: 0, t: 0.55 } } });
+      });
+      const nCad = Math.round(zones.reduce((s0, zn) => s0 + (zn.b - zn.a) / Math.max(zn.s, 0.20), 0));
+      mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres du talon', d: 10, kind: 'unite', count: nCad, mult: 2,
+        segs: segsOf([[xta, yTal], [xta, yB], [xtb, yB], [xtb, yTal], [xta, yTal]]), hooks: [0, 0], sides: [1, -1], closed: true, place: { items: [{ pts: [[xta, yTal], [xta, yB], [xtb, yB], [xtb, yTal], [xta, yTal]] }], tag: { seg: 1, t: 0.25 } } });
+      // ── aciers principaux (PPBA) : lits dans le talon, arrêtés sur l'épure ; filants constructifs (VIPP, PRAD) ──
+      const wTal = bt - 2 * c - 2 * mSt;
+      if (ppba && Med > 0) {
+        const Areq = Med / (z * fyd);
+        let dP = 32; for (const d of [20, 25, 32]) { dP = d; const nl = Math.floor((wTal + 1.5 * d / 1000) / (2.5 * d / 1000)); if (nl * A(d) * 4 >= Areq) break; }
+        const mP = encM(dP), nl = Math.max(2, Math.floor((wTal + 0.6 * mP) / (2.2 * mP))), nLits = Math.max(1, Math.ceil(Areq / (nl * A(dP))));
+        for (let k = 0; k < nLits; k++) {
+          const y = c + mSt + mP / 2 + k * 2 * mP, capBelow = k * nl * A(dP);
+          // M(ξ) = Med·4ξ(1−ξ) ⇒ zone où M > MR(lits inférieurs)
+          const ratio = capBelow * z * fyd / Med, half = ratio >= 1 ? 0 : 0.5 * Math.sqrt(1 - Math.min(1, ratio));
+          const la = 0.9 * d_ + 40 * dP / 1000, za = k === 0 ? c : r3(Math.max(c, Lp / 2 - half * Lp - la)), zb = k === 0 ? r3(Lp - c) : r3(Math.min(Lp - c, Lp / 2 + half * Lp + la));
+          const xs = (x0, x1) => [[x0, y], [x1, y]];
+          mk({ grp: 'ACIERS PRINCIPAUX', role: 'Lit n°' + (k + 1) + ' — aciers principaux', d: dP, kind: 'filant', esp: r3((wTal - mP) / Math.max(1, nl - 1)), distLen: r3(wTal - mP), mult: 1, lit: k + 1,
+            segs: [{ l: r3(zb - za), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: xs(xta + mSt / 2 + mP / 2, xtb - mSt / 2 - mP / 2) }], tag: 1 }, zon: [[za, zb]], y });
+        }
+      } else {
+        const dT = 14, mT = encM(dT), y = c + mSt + mT / 2;
+        mk({ grp: 'FILANTS DU TALON', role: 'Filants du talon', d: dT, kind: 'filant', esp: r3((wTal - mT) / 3), distLen: r3(wTal - mT), mult: 1,
+          segs: [{ l: r3(Lp - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xta + mSt / 2 + mT / 2, y], [xtb - mSt / 2 - mT / 2, y]] }, { mode: 'poly', pts: [[xta + mSt / 2 + mT / 2, ht - c - mSt - mT / 2], [xtb - mSt / 2 - mT / 2, ht - c - mSt - mT / 2]] }], tag: 1 }, zon: [[c, r3(Lp - c)]], y });
+      }
+      // ── aciers de peau de l'âme ──
+      const dPe = 12, mPe = encM(dPe), y0 = ht + gs + 0.05, y1 = hb - etab - gtab - 0.05, nPe = Math.max(2, Math.round((y1 - y0) / 0.20) + 1);
+      mk({ grp: 'ACIERS DE PEAU', role: 'Aciers de peau de l’âme (2 faces)', d: dPe, kind: 'filant', esp: r3((y1 - y0) / (nPe - 1)), distLen: r3(y1 - y0), mult: 2,
+        segs: [{ l: r3(Lp - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xa + mSt / 2 + mPe / 2, y0], [xa + mSt / 2 + mPe / 2, y1]] }, { mode: 'poly', pts: [[xb - mSt / 2 - mPe / 2, y0], [xb - mSt / 2 - mPe / 2, y1]] }], tag: 1 } });
+      // ── table : aciers transversaux de tablette et filants ──
+      const dTb = 10, mTb = encM(dTb), yTb = hb - c - mTb / 2;
+      mk({ grp: 'ACIERS DE TABLETTE', role: 'Aciers transversaux de la table', d: dTb, kind: 'reparti', esp: 0.20, distLen: r3(Lp - 2 * c), mult: 1,
+        segs: [{ l: r3(btab - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTb], [btab - c, yTb]] }], tag: { seg: 0, t: 0.2 } } });
+      const yFt = yTb - mTb / 2 - encM(10) / 2;
+      mk({ grp: 'ACIERS DE TABLETTE', role: 'Filants de la table', d: 10, kind: 'filant', esp: 0.25, distLen: r3(btab - 2 * c - 0.1), mult: 1,
+        segs: [{ l: r3(Lp - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, yFt], [btab - c - 0.05, yFt]] }], tag: -1 } });
+      // ── about : frettes et barre bouclée ──
+      mk({ grp: 'FRETTE & COIN', role: 'Frettes d’about (sous appareil d’appui)', d: 12, kind: 'unite', count: 6, mult: 2, segs: segsOf([[0, 0], [r3(bt - 2 * c), 0], [r3(bt - 2 * c), 0.40], [0, 0.40], [0, 0]]), hooks: [0, 0], sides: [1, -1], closed: true, place: {} });
+      return bars;
+    },
+  };
+  const ov = (dMap, k, d) => (dMap && dMap[k]) || d;
+
+  const STRUCTURES = { murT, dalot, dalle, poutre };
 
   function defaults(struct) {
     const g = {};

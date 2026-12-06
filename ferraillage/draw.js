@@ -162,6 +162,7 @@
   function outline(struct, g) {
     if (struct === 'murT') return { outer: F.STRUCTURES.murT.outline(g).outer, holes: [] };
     if (struct === 'dalle') return { outer: F.STRUCTURES.dalle.outline(g), holes: [] };
+    if (struct === 'poutre') return { outer: F.STRUCTURES.poutre.outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1231,6 +1232,48 @@
     sc.line([L * 0.45, -3.3], [L * 0.45 + 1.2, -3.3], { color: '#1f5fd1', w: 1.3, dash: '7 3' }); sc.text([L * 0.45 + 1.4, -3.3], 'Moments résistants des aciers en place', { h: 9, anchor: 'start' });
     return sc;
   }
+
+  /* Poutre préfabriquée : élévation (répartition des cadres par zones, aciers longitudinaux) et vue éclatée des lits (PPBA). */
+  function poutreElevScene(g, bars, u) {
+    const sc = new Scene(u), L = g.Lp, h = g.hb, ap = g.ap || 0.3;
+    sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
+    [[h - g.etab, '6 4'], [g.ht, '6 4'], [g.ht + g.gs, '3 3']].forEach(([y, dash]) => sc.line([0, y], [L, y], { color: DIM, w: 0.6, dash }));
+    [ap, L - ap].forEach((x) => { sc.line([x, -0.25], [x, h + 0.25], { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' }); sc.poly([[x - 0.25, 0], [x + 0.25, 0], [x + 0.25, -0.06], [x - 0.25, -0.06]], { closed: true, fill: '#222', w: 0.5 }); });
+    sc.line([L / 2, -0.4], [L / 2, h + 0.4], { color: '#d000d0', w: 0.6, dash: '14 3 2 3' });
+    // étriers par zones (symétriques)
+    let row = 0;
+    bars.filter((b) => b.zone).forEach((b) => {
+      const zn = b.zone, col = barColor(b), n = b.count, zs = []; for (let i = 0; i < n; i++) zs.push(zn.a + zn.s * (i + 0.5));
+      zs.concat(zs.map((z) => L - z)).forEach((z) => sc.line([z, 0.03], [z, h - 0.03], { color: col, w: 0.8, layer: 'ACIERS', barId: b.id }));
+      const y = -0.30 - 0.22 * (row % 2), xm = (zn.a + zn.b) / 2;
+      [[zn.a, zn.b], [L - zn.b, L - zn.a]].forEach(([a, c]) => { sc.line([a, y + 0.06], [a, y - 0.06], { color: '#c00000', w: 0.6 }); sc.line([c, y + 0.06], [c, y - 0.06], { color: '#c00000', w: 0.6 }); sc.line([a, y], [c, y], { color: '#c00000', w: 0.6 }); });
+      sc.text([xm, y - 0.10], 'Zone ' + zn.nm + ' : ' + n + ' × ' + b.id + ' e=' + F.fmtCote(zn.s), { h: 8.5, color: INK });
+      sc.text([L - xm, y - 0.10], 'Zone ' + zn.nm, { h: 8.5, color: INK });
+      row++;
+    });
+    // aciers longitudinaux (lits, filants du talon)
+    let k = 0;
+    bars.filter((b) => b.zon && b.y != null).forEach((b) => {
+      const col = barColor(b), y = b.y; b.zon.forEach(([za, zb]) => sc.line([za, y], [zb, y], { color: col, w: b.d >= 25 ? 2.0 : 1.5, cap: 'butt', layer: 'ACIERS', barId: b.id }));
+      const [za, zb] = b.zon[0], to = [za + (zb - za) * (0.12 + 0.08 * k), h + 0.35 + 0.22 * (k % 3)];
+      dalleTag(sc, [to[0], y], to, b, nbLab(b), u); k++;
+    });
+    return sc;
+  }
+  function poutreLitsScene(g, bars, u) {
+    const sc = new Scene(u), L = g.Lp, lits = bars.filter((b) => b.lit).sort((a, b) => b.lit - a.lit);
+    if (!lits.length) return null;
+    lits.forEach((b, i) => {
+      const y = i * 0.55, [za, zb] = b.zon[0], col = barColor(b);
+      sc.line([0, y], [L, y], { color: DIM, w: 0.4, dash: '4 3' });
+      sc.line([za, y], [zb, y], { color: col, w: 2.0, cap: 'butt', layer: 'ACIERS', barId: b.id });
+      sc.text([-0.4, y], 'Lit n°' + b.lit, { h: 9, anchor: 'end' });
+      sc.text([(za + zb) / 2, y + 0.16], F.barCount(b) + 'HA' + b.d + ' — L = ' + F.fmtCote(zb - za), { h: 8.5 });
+      if (za > 0.05) { sc.text([za, y - 0.16], 'X=' + F.fmtCote(za), { h: 8, color: '#c00000' }); sc.text([zb, y - 0.16], 'X=' + F.fmtCote(zb), { h: 8, color: '#c00000' }); }
+      dalleTag(sc, [za + 0.6, y], [za + 0.6, y + 0.3], b, '', u);
+    });
+    return sc;
+  }
   function dalleLongiScene(g, bars, params, u) {
     const sc = new Scene(u), L = g.L, h = g.h, sups = g.sups || [];
     sc.poly([[0, 0], [L, 0], [L, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
@@ -1381,5 +1424,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, barPath, dotPositions, outline };
 });
