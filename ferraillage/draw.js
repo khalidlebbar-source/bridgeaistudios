@@ -1563,6 +1563,26 @@
     return sc;
   }
   /* plan coté : vue en plan du cadre et des têtes, points d'implantation repérés (coordonnées locales) */
+  /* Plan de piquetage d'un pont : axe du tracé, axes des appuis (biais), pieux numérotés ; coordonnées X (est), Y (nord) en m, origine retranchée (g.X0, g.Y0). */
+  function piqScene(g, u) {
+    const sc = new Scene(u), o = (P) => [P[0] - g.ox, P[1] - g.oy], AX = '#d000d0';
+    if (g.axe && g.axe.length > 1) sc.poly(g.axe.map(o), { w: 0.9, color: AX, dash: '18 4 3 4', layer: 'KLE-Axe' });
+    (g.sup || []).forEach((q) => {
+      sc.line(o(q.a1), o(q.a2), { color: AX, w: 0.8, dash: '14 3 2 3', layer: 'KLE-Axe' });
+      sc.circle(o(q.P), 0.25, { color: '#000', fill: '#000', w: 0.6 });
+      const tp = o(q.a2); sc.text([tp[0], tp[1] + 1.2], q.id, { h: 11, color: '#000' });
+      sc.text([o(q.P)[0] + 0.6, o(q.P)[1] - 0.9], q.nP, { h: g.det ? 11 : 8, color: '#e00000', anchor: 'start' });
+      (q.pieux || []).forEach((k) => { sc.circle(o(k.P), (k.D || 1) / 2, { color: '#2b2b2b', w: 0.7 }); sc.line([o(k.P)[0] - 0.25, o(k.P)[1]], [o(k.P)[0] + 0.25, o(k.P)[1]], { color: '#2b2b2b', w: 0.5 }); sc.line([o(k.P)[0], o(k.P)[1] - 0.25], [o(k.P)[0], o(k.P)[1] + 0.25], { color: '#2b2b2b', w: 0.5 }); sc.text([o(k.P)[0] + (k.D || 1) * 0.45, o(k.P)[1] + (k.D || 1) * 0.45], k.n, { h: g.det ? 11 : 8, color: '#e00000', anchor: 'start' }); });
+      if (g.det && q.pieux && q.pieux.length) {   // cotes d'implantation des pieux (axe de l'ouvrage horizontal)
+        const U = [...new Set(q.pieux.map((k) => Math.round(o(k.P)[0] * 1000) / 1000))].sort((a, b) => a - b), V = [...new Set(q.pieux.map((k) => Math.round(o(k.P)[1] * 1000) / 1000))].sort((a, b) => a - b), P0 = o(q.P);
+        const yd = Math.min(...V) - (q.pieux[0].D || 1) - 1, xd = Math.max(...U) + (q.pieux[0].D || 1) + 1;
+        [P0[0]].concat(U).sort((a, b) => a - b).reduce((a, b) => { if (b - a > 0.05) dim(sc, [a, yd], [b, yd], 'h', yd - 0.6, (b - a).toFixed(2), {}); return b; });
+        [P0[1]].concat(V).sort((a, b) => a - b).reduce((a, b) => { if (b - a > 0.05) dim(sc, [xd, a], [xd, b], 'v', xd + 0.6, (b - a).toFixed(2), {}); return b; });
+      }
+    });
+    if (g.nord) { const [x, y] = o(g.nord), L = g.Ln || 6; sc.line([x, y - L / 2], [x, y + L / 2], { color: '#000', w: 1 }); sc.poly([[x, y + L / 2 + 1.5], [x - 0.7, y + L / 2 - 0.3], [x + 0.7, y + L / 2 - 0.3]], { closed: true, fill: '#000', color: '#000', w: 0.5 }); sc.text([x, y + L / 2 + 3], 'N', { h: 11, color: '#000' }); }
+    return sc;
+  }
   function planCoteScene(g, u) {
     const sc = new Scene(u), { W, L } = g, pts = g.pts || [];
     sc.poly([[0, 0], [L, 0], [L, W], [0, W]], { closed: true, fill: CONCRETE, w: 1.4 });
@@ -1723,5 +1743,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
 });
