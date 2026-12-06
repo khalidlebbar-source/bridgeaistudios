@@ -1348,19 +1348,28 @@
       const mk = (b) => { b.id = String(++id); bars.push(b); return b; };
       const rect = !!g.rect, Bw = g.b || D, Ac = rect ? D * Bw : Math.PI * D * D / 4, dC = ov(dMap, '2', Math.max(D, Bw) > 1.6 ? 16 : 14), mC = encM(dC);   // cerces KLE : HA14 / HA16 e = 0,15
       const As = Math.max(0.008 * Ac, (g.Ned || 0) * 0.1 / 435e3), per = rect ? 2 * (D + Bw - 4 * c) : 2 * Math.PI * (D / 2 - c - mC);
-      const L0 = pickBars(As, [20, 25, 32], rect ? 8 : 6, per, 0.12, 0.20), dL = ov(dMap, '1', L0.d), mL = encM(dL), n = L0.n, la = r3(Math.max(0.6, 50 * dL / 1000)), ls = r3(Math.max(0.5, 40 * dL / 1000));
+      // pratique KLE : fûts pleins en une seule nappe ; si le pas devient trop serré, paquets de 2 barres (puis de 3, toujours en triangle) ; taux ≤ 3 %
+      let L0 = pickBars(As, [20, 25, 32], rect ? 8 : 6, per, 0.12, 0.20), kP = 1;
+      if (!rect) { const dU = dMap && dMap['1'] ? [dMap['1']] : [20, 25, 32]; let ok = null;
+        for (const k of [1, 2, 3]) { for (const d of dU) { const a = k * Math.PI * d * d / 4e6, nP = Math.max(6, Math.ceil(As / a)); if (per / nP >= (k === 1 ? 0.10 : 0.12)) { ok = { k, d, n: nP }; break; } } if (ok) break; }
+        if (ok) { kP = ok.k; L0 = { d: ok.d, n: ok.n * ok.k }; } }
+      const dL = ov(dMap, '1', L0.d), mL = encM(dL), n = L0.n, la = r3(Math.max(0.6, 50 * dL / 1000)), ls = r3(Math.max(0.5, 40 * dL / 1000));
       let place, ring;
       if (rect) {
         const x0 = c + mC + mL / 2, y0 = c + mC + mL / 2, x1 = D - x0, y1 = Bw - y0;
         place = { dots: [{ mode: 'poly', pts: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, r3(y0 + 0.001)]] }], tag: 1 };
         ring = { items: [{ pts: [[c + mC / 2, c + mC / 2], [D - c - mC / 2, c + mC / 2], [D - c - mC / 2, Bw - c - mC / 2], [c + mC / 2, Bw - c - mC / 2], [c + mC / 2, c + mC / 2]] }], tag: { seg: 0, t: 0.5 } };
       } else {
-        const rL = D / 2 - c - mC - mL / 2, P = circPts(D / 2, D / 2, rL, n, Math.PI / 2);
-        place = { dots: [{ mode: 'poly', pts: P }], tag: 1 };
+        const rL = D / 2 - c - mC - mL / 2, nPos = Math.round(n / kP);
+        if (kP === 1) place = { dots: [{ mode: 'poly', pts: circPts(D / 2, D / 2, rL, n, Math.PI / 2) }], tag: 1 };
+        else { const L = [], da = (mL / 2) / rL; for (let i = 0; i < nPos; i++) { const a = Math.PI / 2 + 2 * Math.PI * i / nPos, at = (r, t) => [r3(D / 2 + r * Math.cos(t)), r3(D / 2 + r * Math.sin(t))];
+            L.push(at(rL, a - da), at(rL, a + da)); if (kP === 3) L.push(at(rL - mL * 0.866, a)); }   // paquet de 2 côte à côte ; paquet de 3 en triangle (jamais aligné)
+          place = { dots: [{ mode: 'list', pts: L }], tag: 1 }; }
         ring = { items: [{ pts: circPoly(D / 2, D / 2, D / 2 - c - mC / 2, 40).concat([[r3(D - c - mC / 2), r3(D / 2)]]) }], tag: { seg: 5, t: 0.5 } };
       }
       const xa = c + mC + mL / 2, xb = D - xa;
-      mk({ grp: 'ARMATURES LONGITUDINALES', role: 'Filants du fût (attentes semelle ' + fmtCote(la) + ', chevêtre ' + fmtCote(ls) + ')', d: dL, kind: 'unite', count: n, mult: 1,
+      const rho = n * Math.PI * dL * dL / 4e6 / Ac, pq = kP > 1 ? ' — ' + Math.round(n / kP) + ' paquets de ' + kP + (kP === 3 ? ' en triangle' : '') : '', rw = rho > 0.03 + 1e-9 ? ' — TAUX ' + (rho * 100).toFixed(2).replace('.', ',') + ' % > 3 % : AGRANDIR LE FÛT' : '';
+      mk({ grp: 'ARMATURES LONGITUDINALES', role: 'Filants du fût' + pq + ' (ρ = ' + (rho * 100).toFixed(2).replace('.', ',') + ' %, attentes semelle ' + fmtCote(la) + ', chevêtre ' + fmtCote(ls) + ')' + rw, rho, paquet: kP, d: dL, kind: 'unite', count: n, mult: 1,
         segs: [{ l: 0.40, a: 180 }, { l: r3(la + H + ls), a: 90 }], hooks: [0, 0], sides: [1, -1], place,
         el: { lines: [[xa - 0.40, -la, xa, -la, xa, H + ls], [xb + 0.40, -la, xb, -la, xb, H + ls]] } });
       const eCe = 0.15, nCe = Math.max(2, Math.floor((H - 0.10) / eCe) + 1), rec = r3(Math.ceil(50 * dC / 1000 / 0.05) * 0.05);

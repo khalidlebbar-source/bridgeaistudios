@@ -595,6 +595,8 @@
           const t = (s - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1);
           pts.push([P[k - 1][0] + (P[k][0] - P[k - 1][0]) * t, P[k - 1][1] + (P[k][1] - P[k - 1][1]) * t]);
         }
+      } else if (ln.mode === 'list') {   // positions données une à une (paquets de barres)
+        ln.pts.slice(0, n).forEach((q) => pts.push(q.slice()));
       } else if (ln.mode === 'stepY') {
         const [A, B] = ln.line;
         for (let i = 0; i < n; i++) { const y = ln.y0 - bar.esp * i; pts.push([A[0] + (B[0] - A[0]) * (y - A[1]) / (B[1] - A[1]), y]); }

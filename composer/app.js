@@ -2693,6 +2693,7 @@
             const tagT = new Set([...root.querySelectorAll('text')].map((t) => t.textContent.trim()));
             const miss = R.bars.filter((b) => b.user == null && !drawn.has(String(b.id)) && ![...tagT].some((t) => t === String(b.id))).map((b) => b.id);
             if (miss.length) items.push({ k: 'warn', t: 'Repères sans représentation ni bulle sur les vues : ' + miss.slice(0, 15).join(', ') + (miss.length > 15 ? '…' : '') });
+            const rh = R.bars.filter((b) => b.rho > 0.03 + 1e-9).map((b) => b.id + ' (' + (b.rho * 100).toFixed(2).replace('.', ',') + ' %)'); if (rh.length) items.push({ k: 'err', t: 'Taux d’acier longitudinal des fûts supérieur à 3 % : ' + rh.join(', ') + ' — agrandir la section' });
             const h40 = R.bars.filter((b) => b.d >= 40).map((b) => b.id); if (h40.length) items.push({ k: 'err', t: 'HA40 (absent du marché marocain) : repères ' + h40.join(', ') });
             const espB = R.bars.filter((b) => b.kind === 'reparti' && b.esp > 0 && (b.esp < 0.07 - 1e-6 || b.esp > 0.30 + 1e-6)).map((b) => b.id + ' (e=' + b.esp.toFixed(3) + ')'); if (espB.length) items.push({ k: 'warn', t: 'Espacements hors 7 – 30 cm : ' + espB.join(', ') });
             const lmax = FER_V[v][0] === 'poutre' ? 40 : (P.lmax || 12), lng = (R.rows || []).filter((r) => r.L > lmax + 1e-6).map((r) => r.id + ' (' + r.L.toFixed(2) + ' m)'); if (lng.length) items.push({ k: 'warn', t: 'Barres plus longues que la longueur commerciale (' + lmax + ' m) : ' + lng.slice(0, 10).join(', ') });
