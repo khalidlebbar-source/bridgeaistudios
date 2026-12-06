@@ -1,7 +1,7 @@
 /* BridgeAI Studios — Bridge Composer : MISE EN PAGE DES PLANCHES (commune à tous les types d'ouvrages).
  * Sur une planche, chaque vue (svg.zone[data-vid]) peut être déplacée à la souris, recevoir une échelle imposée, et être
  * alignée sur une autre (hauts, centres sur une horizontale ou une verticale, bords gauches, même échelle).
- * Échelle : liste, ou boutons − / + (touches − / +). Rotation : le titre de la vue reste horizontal, sous la vue.
+ * Échelle : liste, ou boutons − / + (touches − / +). Rotation : le titre de la vue reste horizontal, au-dessus de la vue.
  * Les réglages sont rangés dans le projet : S.mise[clé de planche][id de vue] = { dx, dy (mm), e (échelle 1/e), r (angle) },
  * et repris par sheet.js (place / placePair) pour l'affichage comme pour les exports SVG, DXF et PDF. */
 (function (root, factory) {
