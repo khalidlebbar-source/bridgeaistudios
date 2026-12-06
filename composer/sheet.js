@@ -556,7 +556,7 @@
   function ferrSheetSVG_(M, F, R, opt) {
     const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params;
     const nota = ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
-      'Recouvrements : ' + p.recouv + ' Ø.', 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.'].join('\n');
+      'Recouvrements : ' + p.recouv + ' Ø.'].concat(g.biais && g.biais < 99.99 ? ['Ouvrage biais (' + fr(g.biais, 1) + ' gr) : aciers transversaux parallèles aux têtes, espacements mesurés le long de l’axe ; largeurs de la coupe B-B mesurées suivant les têtes.'] : [], [ 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.']).join('\n');
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
       + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R_(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
@@ -625,7 +625,7 @@
     };
     const SC = [10, 20, 25, 50, 75, 100, 125, 150, 200];
     const wv = Math.max(80, xt - X0 - 3 * GAP);
-    putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), 'COUPE TRANSVERSALE B-B — FERRAILLAGE'), [X0, Y0, wv, 0.5 * AH], SC, 'fT', 'ferrT');
+    putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), (g.biais && g.biais < 99.99 ? 'COUPE B-B SUIVANT LES TÊTES (BIAIS ' + fr(g.biais, 1) + ' gr) — FERRAILLAGE' : 'COUPE TRANSVERSALE B-B — FERRAILLAGE')), [X0, Y0, wv, 0.5 * AH], SC, 'fT', 'ferrT');
     const wh = (wv - 2 * GAP) / 2;
     putV(view((u) => F.longiScene('dalot', g, R.bars, p, u), 'COUPE LONGITUDINALE A-A — FERRAILLAGE'), [X0, Y0 + 0.5 * AH + GAP, wh, 0.5 * AH - GAP], SC, 'fL', 'ferrL');
     if (F.planFerrScene) putV(view((u) => F.planFerrScene('dalot', g, R.bars, R.rows, u), 'VUE EN PLAN — FERRAILLAGE'), [X0 + wh + 2 * GAP, Y0 + 0.5 * AH + GAP, wh, 0.5 * AH - GAP], SC, 'fP', 'ferrP');

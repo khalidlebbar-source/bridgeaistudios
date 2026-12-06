@@ -84,7 +84,10 @@
   /* ───────── Plan de ferraillage (dalots et cadres fermés, 1 à 4 ouvertures) : moteur des plans KLE (ferraillage/calc.js) ───────── */
   function ferrGeom() {
     const c = S.cadre, F = window.FERR;
-    const g = { n: Math.min(4, c.n), O: c.O, Hi: c.H, et: c.et, ep: c.ep, er: c.er, ei: c.ei, g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000 };
+    // ouvrage biais : aciers transversaux parallèles aux têtes, coupe B-B prise suivant les têtes → largeurs de la coupe × 1/sin φ,
+    // espacement mesuré le long de l'axe de l'ouvrage ; hauteurs inchangées
+    const kb = (M && M.geo && M.geo.kb) || 1, r3 = (v) => Math.round(1000 * v) / 1000;
+    const g = { n: Math.min(4, c.n), O: r3(c.O * kb), Hi: c.H, et: c.et, ep: r3(c.ep * kb), er: c.er, ei: r3(c.ei * kb), g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000, biais: c.biais || 100 };
     return Object.assign(F.defaults('dalot'), g);
   }
   /* aciers modifiés dans le module ferraillage (onglet ouvert par « Modifier les aciers ») : repris ici et rangés dans le projet (S.ferr) */

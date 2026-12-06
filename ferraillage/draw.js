@@ -329,10 +329,13 @@
      positions et orientation des coupes (A-A longitudinale dans l'axe de la 1re cellule, B-B transversale). x : le long du plot (0 → L),
      y : en travers (0 → Bext). ───────── */
   function planFerrScene(struct, g, bars, rows, u) {
-    const sc = new Scene(u), f = F.fmtCote, { L, Bext, ep } = g, cells = g.cells || [ep];
-    sc.poly([[0, 0], [L, 0], [L, Bext], [0, Bext]], { closed: true, fill: CONCRETE, w: 1.4 });
+    const sc = new Scene(u), f = F.fmtCote, { L, ep } = g, cells = g.cells || [ep];
+    // biais φ (g.biais, gr) : la coupe B-B et les aciers transversaux suivent les têtes ; largeurs vraies = largeurs de la coupe × sin φ
+    const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cot = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : -Math.cos(phi) / sb;   // même sens de biais que la vue en plan du coffrage
+    const Bext = g.Bext * sb, Y = (ys) => ys * sb, P = (z, y) => [z + y * cot, y];   // y vrai (perpendiculaire à l'axe), décalage des têtes
+    sc.poly([P(0, 0), P(L, 0), P(L, Bext), P(0, Bext)], { closed: true, fill: CONCRETE, w: 1.4 });
     const hid = { dash: '6 4', w: 0.9, color: '#7b8191' };
-    cells.forEach((x0) => { sc.line([0, x0], [L, x0], hid); sc.line([0, x0 + g.O], [L, x0 + g.O], hid); });
+    cells.forEach((x0) => [Y(x0), Y(x0 + g.O)].forEach((y) => sc.line(P(0, y), P(L, y), hid)));
     const row = (id) => rows.find((r) => r.id === id && !r.suffix) || rows.find((r) => r.barId === id);
     const bar = (id) => bars.find((b) => b.id === id);
     const col = (id) => { const i = bars.findIndex((b) => b.id === id); return i < 0 ? INK : barColor(bars[i], i); };
@@ -340,18 +343,21 @@
     const rT = row('23'), bT = bar('23'), c = 0.05;
     if (rT && bT) {
       const n = rT.n, e = bT.esp, z0 = (L - (n - 1) * e) / 2, k = Math.min(n, 7);
-      for (let i = 0; i < k; i++) { const z = z0 + i * e; sc.line([z, c], [z, Bext - c], { w: 1.6, color: col('23'), layer: 'ACIERS' }); }
-      if (n > k) { const z = z0 + (n - 1) * e; sc.line([z, c], [z, Bext - c], { w: 1.6, color: col('23'), layer: 'ACIERS' }); }
+      const ln = (z) => sc.line(P(z, c), P(z, Bext - c), { w: 1.6, color: col('23'), layer: 'ACIERS' });   // parallèles aux têtes
+      for (let i = 0; i < k; i++) ln(z0 + i * e);
+      if (n > k) ln(z0 + (n - 1) * e);
       const zL = z0 + (n - 1) * e;
-      dim(sc, [z0, Bext], [zL, Bext], 'h', Bext + 22 * u, n + ' cours HA' + bT.d + ' e=' + f(e) + ' (rep. 23) = ' + f(zL - z0), { color: col('23') });
+      dim(sc, P(z0, 0), P(zL, 0), 'h', -32 * u, n + ' cours HA' + bT.d + ' e=' + f(e) + ' (rep. 23) = ' + f(zL - z0), { color: col('23') });
     }
     // filants supérieurs de traverse (24) : cours longitudinaux, espacement e, sur la largeur
     const rF = row('24'), bF = bar('24');
     if (rF && bF) {
-      const n = rF.n, e = bF.esp, y0 = (Bext - (n - 1) * e) / 2, k = Math.min(n, 4), zs = L * 0.62, ze = L - c;
-      for (let i = 0; i < k; i++) { const y = y0 + i * e; sc.line([zs, y], [ze, y], { w: 1.1, color: col('24'), layer: 'ACIERS' }); }
-      const yL = y0 + (n - 1) * e; sc.line([zs, yL], [ze, yL], { w: 1.1, color: col('24'), layer: 'ACIERS' });
-      dim(sc, [L, y0], [L, yL], 'v', L + 24 * u, n + ' cours HA' + bF.d + ' e=' + f(e) + ' (rep. 24)', { color: col('24'), out: true });
+      const n = rF.n, e = bF.esp * sb, y0 = (Bext - (n - 1) * e) / 2, k = Math.min(n, 4), zs = L * 0.62, ze = L - c;   // filants : espacement le long des têtes → e·sin φ en vrai
+      const fl = (y) => sc.line(P(zs, y), P(ze, y), { w: 1.1, color: col('24'), layer: 'ACIERS' });
+      for (let i = 0; i < k; i++) fl(y0 + i * e);
+      const yL = y0 + (n - 1) * e; fl(yL);
+      const xd = Math.max(L, L + Bext * cot) + 24 * u;
+      dim(sc, [L + yL * cot, y0], [L + yL * cot, yL], 'v', xd, n + ' HA' + bF.d + ' e=' + f(bF.esp) + ' (rep. 24)', { color: col('24'), out: true });
     }
     // coupes : B-B transversale (au milieu du plot), A-A longitudinale (dans l'axe de la 1re cellule) — traits mixtes forts aux extrémités, flèches = sens de vue
     const cut = (a, b, lab, dir) => {
@@ -365,11 +371,14 @@
         sc.text([Q[0] - sg * ux * 9 * u + dir[0] * 6 * u, Q[1] - sg * uy * 9 * u + dir[1] * 6 * u], lab, { h: 13, weight: 700 });
       });
     };
-    cut([L / 2, -10 * u], [L / 2, Bext + 10 * u], 'B', [-1, 0]);
-    if (g.xCut != null) cut([-10 * u, g.xCut], [L + 10 * u, g.xCut], 'A', [0, 1]);
-    dim(sc, [0, 0], [L, 0], 'h', -38 * u, f(L));
-    dim(sc, [0, 0], [0, Bext], 'v', -22 * u, f(Bext));
-    sc.text([L / 2, -56 * u], 'Plot vu de dessus : nappe supérieure de la traverse ; piédroits en traits cachés', { h: 10, color: DIM, italic: true });
+    const ex = 10 * u / sb;
+    cut(P(L / 2, -10 * u), P(L / 2, Bext + 10 * u), 'B', [-1, 0]);   // B-B : suivant les têtes (biais)
+    if (g.xCut != null) { const yA = Y(g.xCut); cut(P(-ex, yA), P(L + ex, yA), 'A', [0, 1]); }
+    void ex;
+    dim(sc, [0, 0], [L, 0], 'h', -50 * u, f(L));
+    dim(sc, [Math.min(0, Bext * cot) - 6 * u, 0], [Math.min(0, Bext * cot) - 6 * u, Bext], 'v', Math.min(0, Bext * cot) - 24 * u, f(Bext));
+    sc.text([L / 2 + Bext * cot / 2, -68 * u], 'Nappe sup. de traverse ; piédroits en traits cachés', { h: 10, color: DIM, italic: true });
+    if (cot) sc.text([L / 2 + Bext * cot / 2, -82 * u], 'Biais ' + String(+(+g.biais).toFixed(1)).replace('.', ',') + ' gr : aciers transversaux // aux têtes', { h: 10, color: DIM, italic: true });
     return sc;
   }
 
