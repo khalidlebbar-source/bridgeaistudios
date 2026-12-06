@@ -144,7 +144,7 @@
      ≤ 1/50 pour les coupes et détails, ou l'échelle qu'elle aurait en A0 si celle-ci est déjà plus petite), sans réduction forcée
      et sans planche supplémentaire. opt.format : 'A0' | 'A1' | 'A2' impose le format. */
   let REC = null;
-  const LONGV = /^(zl|zp|kl|kv|ke|cv|cl|cp|cs|ce|zt)$/;
+  const LONGV = /^(zl|zp|kl|kv|ke|cv|cl|cp|cs|ce|zt|cb)$/;
   function withFmt(opt, draw, count) {
     const f = opt && FORMATS[opt.format] ? opt.format : null;
     if (f) { setFmt(f); return draw(); }
@@ -534,6 +534,28 @@
     if (!(f.B > 0)) return null;
     return { grp: 'SEMELLE', struct: 'sem', g: { B: f.B, L: f.L, e: f.e, Ned: (sp.elu || 0) * 1.1, D, s: 2.7, cols: xs }, mult: 1, params: { cSem: 0.05 } };
   }
+  /* Plan de câblage VIPP : tracé parabolique par câble, ordonnées aux sections L/10, pertes de précontrainte (EC2 5.10) */
+  function ferrCab(M) {
+    const q = ferrPoutre(M); if (!q || !q.R.geom.cab || !q.F.cabScene) return null;
+    const F = q.F, g0 = q.R.geom, C_ = g0.cab, L = g0.Lp, L2 = L / 2, xs = [0, 1, 2, 3, 4, 5].map((j) => Math.round(L * j / 10 * 1000) / 1000), f3 = (v) => fr(v, 3);
+    const Ap1 = 12 * 150, fpk = 1860, Ep = 195000, mu = 0.19, kk = 0.005, ga = 0.006, s0 = Math.min(0.8 * fpk, 0.9 * 1640), Ecm = 22000 * Math.pow((35 + 8) / 10, 0.3);
+    const nb = Math.max(1, (M.sec.nbPoutres || M.sec.bear.length || 1)), A = (M.sec.Aprefa > 0 ? M.sec.Aprefa / nb : 0.85), table = []; let Pm = 0, sDif = 0, nota = [];
+    for (let i = 0; i < C_.n; i++) {
+      const yA = C_.yA[i], yM = C_.yM[i], al = 2 * (yA - yM) / L2, Lc = L + 2 * 0.40 + (8 / 3) * (yA - yM) * (yA - yM) / L;   // longueur entre ancrages + surlongueurs de mise en tension
+      const sM = s0 * Math.exp(-mu * (al + kk * L2)), ds = (s0 - sM) / L2, lam = Math.min(L2, Math.sqrt(ga * Ep / Math.max(1e-6, ds))), sA = s0 - 2 * ds * lam + ds * 0, sMg = lam < L2 ? sM : sM - (ga * Ep - ds * L2 * L2) / L2;
+      const sc0 = C_.n * Ap1 * sMg / 1e6 / A, dEl = 0.5 * Ep / Ecm * sc0, sPi = sMg - dEl, dPr = sPi * 0.66 * 2.5 * Math.exp(9.1 * sPi / fpk) * Math.pow(500, 0.75 * (1 - sPi / fpk)) * 1e-5, dDf = (3e-4 * Ep + 0.8 * dPr + Ep / Ecm * 2 * sc0 * 0.7) / (1 + Ep / Ecm * C_.n * Ap1 / 1e6 / A * 1.2), sInf = sPi - dDf;
+      Pm += Ap1 * sInf / 1000; sDif = dDf;
+      table.push({ c: ['C' + (i + 1)].concat(xs.map((x) => { const t = 1 - x / L2; return f3(yM + (yA - yM) * t * t); })).concat([fr(Lc, 2), fr(sMg, 0), fr(sInf, 0), fr(Ap1 * sInf / 1000, 0)]) });
+      if (i === 0) nota.push('Pertes (câble C1) : frottement σ = σ<sub>p0</sub> e<sup>−μ(α + kx)</sup>, μ = 0,19, k = 0,005 rad/m, α = ' + fr(al, 3) + ' rad → σ(L/2) = ' + fr(sM, 0) + ' MPa ; recul d’ancrage g = 6 mm, longueur d’influence λ = ' + fr(lam, 2) + ' m ; raccourcissement élastique ' + fr(dEl, 0) + ' MPa ; pertes différées (retrait, fluage, relaxation classe 2) ' + fr(dDf, 0) + ' MPa.');
+    }
+    const g = { L, hb: g0.hb, cab: C_, k: 5, xs };
+    const R = { struct: 'cote', cab: true, geom: g, poutre: g0, bars: q.R.bars, params: Object.assign({}, F.DEFAULT_PARAMS), rows: [], recap: [], table,
+      tabTitle: 'Tableau des câbles — ordonnées (m) aux sections S0 à S5 .', tabCols: [['Câble', 12]].concat(xs.map((x, j) => ['S' + j, 15])).concat([['L (m)', 15], ['σ<sub>pm0</sub> (MPa)', 20], ['σ<sub>p∞</sub> (MPa)', 20], ['P<sub>∞</sub> (kN)', 18]]),
+      title: 'POUTRES — PLAN DE CÂBLAGE',
+      nota: ['Câbles ' + C_.n + ' × ' + C_.unit + ' par poutre, acier T15S Y1860 (f<sub>pk</sub> = 1860 MPa, f<sub>p0,1k</sub> = 1640 MPa) ; A<sub>p</sub> = 12 × 150 = ' + Ap1 + ' mm² par câble, soit ' + (C_.n * Ap1) + ' mm² par poutre.', 'Gaines feuillard Ø' + Math.round(C_.dg * 1000) + ' ; injection au coulis de ciment après mise en tension.', 'Tension à l’ancrage σ<sub>p0</sub> = min(0,8 f<sub>pk</sub> ; 0,9 f<sub>p0,1k</sub>) = ' + fr(s0, 0) + ' MPa, soit P<sub>0</sub> = ' + fr(Ap1 * s0 / 1000, 0) + ' kN par câble ; mise en tension par les deux extrémités.', 'Tracé parabolique symétrique : y(x) = y<sub>M</sub> + (y<sub>A</sub> − y<sub>M</sub>)(1 − 2x/L)² ; L = ' + fr(L, 2) + ' m (longueur de la poutre).'].concat(nota).concat(['Force utile à mi-portée après toutes pertes : P<sub>∞</sub> = ' + fr(Pm, 0) + ' kN par poutre.', 'Ordre de mise en tension : câbles bas d’abord, symétriquement ; 50 % des câbles à 3 jours (f<sub>cm</sub> ≥ 25 MPa), solde à 7 jours.']).map((t) => t.replace(/<\/?su[bp]>/g, '')) };
+    R.tabCols = R.tabCols.map(([t, w]) => [t.replace(/<\/?su[bp]>/g, ''), w]);
+    return { F, R };
+  }
   /* Plan de piquetage : axes d'appui (intersection avec l'axe du tracé) et axes des pieux, en coordonnées du tracé */
   function ferrPiq(M) {
     const F = FERRmod(M); if (!F || !F.piqScene || !C.xyAt) return null;
@@ -656,7 +678,7 @@
     if (M.supports.some((x) => x.kind === 'pile')) L.push(['cof:piles', 'Coffrage piles']);
     M.supports.filter((x) => x.kind === 'culee').forEach((c) => L.push(['cof:' + c.id, 'Coffrage culée ' + c.id]));
     if (M.T.famille === 'dalle' && FERRmod(M)) L.push(['cof:ferdalle', 'Ferraillage tablier']);
-    if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab && FERRmod(M)) L.push(['cof:ferpoutre', 'Ferraillage poutres'], ['cof:ferhourdis', 'Ferraillage hourdis'], ['cof:ferentretoise', 'Ferraillage entretoises']);
+    if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab && FERRmod(M)) L.push(['cof:ferpoutre', 'Ferraillage poutres'], ...(M.S.tablier.type === 'VIPP' ? [['cof:cablage', 'Plan de câblage']] : []), ['cof:ferhourdis', 'Ferraillage hourdis'], ['cof:ferentretoise', 'Ferraillage entretoises']);
     if (FERRmod(M) && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.dt && x.geo.dt.L > 0)) { if (M.supports.some((x) => (x.lines || []).some((ln) => ln.app && ln.app.a))) L.push(['cof:app', 'Appareils d’appui & joints']); if (M.S.usage !== 'rail') L.push(['cof:corniche', 'Corniche & GC']); } { if (pileRef(M)) L.push(['cof:ferpiles', 'Ferraillage piles']); L.push(['cof:ferculees', 'Ferraillage culées']); } L.push(['cof:ferdt', 'Ferraillage DT']);
     if (FERRmod(M) && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.retours && x.geo.retours.mode && x.geo.retours.mode !== 'aucun' && x.geo.retours.L > 0.5)) L.push(['cof:fermr', 'Ferraillage MR']);
     if (FERRmod(M) && M.supports.some((x) => x.fo && x.fo.mode === 'pieux')) L.push(['cof:ferpieux', 'Ferraillage pieux']);
@@ -673,6 +695,7 @@
     if (which === 'ferculees') { const q = ferrCulees(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'corniche') { const q = ferrCorniche(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'app') { const q = ferrApp(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'cablage') { const q = ferrCab(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'piquetage') { const q = ferrPiq(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferpieux') { const q = ferrPieux(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferhourdis') { const q = ferrHourdis(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
@@ -848,7 +871,7 @@
     const topN = cart[1] - GAP, nb = notaBlock(notaF, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? (R.title || 'PLAN COTÉ — IMPLANTATION') : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL || R.piq ? S.tablier.type + ' — travées ' + trvTxt(S.travees) + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? (R.title || 'PLAN COTÉ — IMPLANTATION') : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL || R.piq || R.cab ? S.tablier.type + ' — travées ' + trvTxt(S.travees) + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
@@ -899,7 +922,11 @@
       return s + '</svg>';
     }
     if (COT) {
-      if (R.piq) {   // vue d'ensemble, puis détail d'une culée et d'une pile (numéros des pieux lisibles)
+      if (R.cab) {   // demi-élévation dilatée, puis about (ancrages)
+        const H1 = (Y1 - Y0) * 0.55; putV(view((u) => F.cabScene(g, u), 'POUTRE — DEMI-ÉLÉVATION : TRACÉ DES CÂBLES'), [X0, Y0, wv, H1], [25, 50, 75, 100, 125, 200], 'cb', 'ferrL');
+        putV(view((u) => F.poutreAboutScene(R.poutre, R.bars, u), 'ABOUT : ANCRAGES ET FRETTAGE'), [X0, Y0 + H1 + GAP, wv * 0.5, Y1 - Y0 - H1 - GAP], [20, 25, 50], 'ca', 'ferrL');
+      }
+      else if (R.piq) {   // vue d'ensemble, puis détail d'une culée et d'une pile (numéros des pieux lisibles)
         const H1 = (Y1 - Y0) * (g.sup.some((q) => q.pieux.length) ? 0.42 : 1); putV(view((u) => F.piqScene(g, u), 'VUE EN PLAN — POINTS DE PIQUETAGE'), [X0, Y0, wv, H1], [200, 250, 500, 750, 1000, 1500, 2000, 2500], 'pq', 'ferrP');
         const det = [g.sup.find((q) => /^C/.test(q.id) && q.pieux.length), g.sup.find((q) => /^P/.test(q.id) && q.pieux.length)].filter(Boolean);   // détails cotés des appuis sur pieux
         det.forEach((q, i) => { const pts = [q.a1, q.a2].concat(q.pieux.map((k) => k.P)), xs = pts.map((a) => a[0]), ys = pts.map((a) => a[1]), ox = Math.min(...xs) - 4, oy = Math.min(...ys) - 4;

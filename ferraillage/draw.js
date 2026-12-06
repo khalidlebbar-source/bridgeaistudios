@@ -1609,6 +1609,19 @@
   }
   /* plan coté : vue en plan du cadre et des têtes, points d'implantation repérés (coordonnées locales) */
   /* Plan de piquetage d'un pont : axe du tracé, axes des appuis (biais), pieux numérotés ; coordonnées X (est), Y (nord) en m, origine retranchée (g.X0, g.Y0). */
+  /* Plan de câblage VIPP — DEMI-ÉLÉVATION (hauteurs dilatées ×k) : tracé des câbles, ordonnées aux sections L/10 */
+  function cabScene(g, u) {
+    const sc = new Scene(u), C_ = g.cab, L2 = g.L / 2, k = g.k || 5, h = g.hb * k, AX = '#d000d0';
+    sc.poly([[0, 0], [L2, 0], [L2, h], [0, h]], { closed: true, fill: CONCRETE, w: 1.2, layer: 'KLE-Contour' });
+    sc.line([L2, -1.2], [L2, h + 1.2], { color: AX, w: 0.8, dash: '14 3 2 3', layer: 'KLE-Axe' }); sc.text([L2, h + 1.6], 'Axe de symétrie', { h: 8.5, color: AX });
+    (g.xs || []).forEach((x, j) => { sc.line([x, -0.25], [x, h + 0.25], { color: DIM, w: 0.4, dash: '4 3' }); sc.text([x, -0.9], 'S' + j, { h: 8.5, color: '#000' }); sc.text([x, -1.6], 'x = ' + F.fmtCote(x), { h: 9, color: '#c00000' }); });
+    const col = ['#1f5fd1', '#0a7d3b', '#a0399e', '#c0392b', '#2b7bb9', '#6d4c41', '#00838f', '#5e35b1'];
+    for (let i = 0; i < C_.n; i++) { const pts = []; for (let q = 0; q <= 40; q++) { const x = L2 * q / 40, t = 1 - x / L2; pts.push([x, (C_.yM[i] + (C_.yA[i] - C_.yM[i]) * t * t) * k]); }
+      sc.poly(pts, { color: col[i % col.length], w: 1.1, layer: 'KLE-Cables' }); sc.text([-0.3, C_.yA[i] * k], 'C' + (i + 1), { h: 9, anchor: 'end', color: col[i % col.length] }); }
+    dim(sc, [L2, 0], [L2, h], 'v', L2 + 0.8, F.fmtCote(g.hb), {});
+    sc.text([L2 * 0.5, h + 1.6], 'Hauteurs dilatées ×' + k + ' — ordonnées mesurées depuis la fibre inférieure de la poutre', { h: 9, color: '#555' });
+    return sc;
+  }
   function piqScene(g, u) {
     const sc = new Scene(u), o = (P) => [P[0] - g.ox, P[1] - g.oy], AX = '#d000d0';
     if (g.axe && g.axe.length > 1) sc.poly(g.axe.map(o), { w: 0.9, color: AX, dash: '18 4 3 4', layer: 'KLE-Axe' });
@@ -1788,5 +1801,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, cabScene, barPath, dotPositions, outline };
 });

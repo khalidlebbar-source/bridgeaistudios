@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('noteCalc', 'Note de calcul — justification du ferraillage (PDF)', 'pdf') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('faconXls', 'Bordereau de façonnage et métré par élément (Excel)', 'dxf') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('noteCalc', 'Note de calcul — justification du ferraillage (PDF)', 'pdf') + di('noteData', 'Données de la note (hydraulique, séisme, démolition)', 'edit') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('planXls', 'Planning des travaux et suivi de chantier (Excel)', 'dxf') + di('variantes', 'Variantes — enregistrer et comparer', 'justif') + di('optim', 'Optimiser le découpage en travées', 'justif') + di('memoire', 'Mémoire technique (PDF)', 'pdf') + di('cctp', 'CCTP (PDF)', 'pdf') + di('bpde', 'Bordereau des prix — détail estimatif (PDF)', 'pdf') + di('iqoa', 'Inspection détaillée IQOA (rapport)', 'edit') + di('visa', 'Fiche de visa d’un document', 'edit') + di('conv', 'Conventions KLE', 'justif') + di('voix', 'Dictée vocale des données', 'edit') + di('faconXls', 'Bordereau de façonnage et métré par élément (Excel)', 'dxf') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -2140,11 +2140,11 @@
   }
   const today = () => new Date().toLocaleDateString('fr-FR');
   /* DXF de toutes les planches, telles qu'affichées (plan d'ensemble + plans de coffrage), calques KLE */
-  function allDXF() {
+  function allDXF(each) {
     const sh = [], nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1;
     for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: withAnn(C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'plan' + k) });
     if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: withAnn(C.coffrageSVG(M, v.slice(4), { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf(v) }), v) }));
-    return C.sheetsDXF(sh);
+    return each ? sh.map((q) => ({ name: q.name, dxf: C.sheetsDXF([q]) })) : C.sheetsDXF(sh);
   }
   const saveJSON = () => download('composer-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2), 'application/json');
 
@@ -2171,6 +2171,17 @@
       case 'pdf': buildPrint(); window.print(); return;
       case 'zipAll': dossierDialog(); return;
       case 'ferrPar': ferrParDialog(); return;
+      case 'noteData': noteDataDialog(); return;
+      case 'planXls': download((S.projet.code || codeDef()) + '-PLANNING-SUIVI-' + (S.projet.version || 'V01') + '.xlsx', planningXLSX(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return;
+      case 'variantes': variantesDialog(); return;
+      case 'optim': optimDialog(); return;
+      case 'memoire': docWin('MÉMOIRE TECHNIQUE', memoireHTML(), true); return;
+      case 'cctp': docWin('CAHIER DES CLAUSES TECHNIQUES PARTICULIÈRES', cctpHTML(), true); return;
+      case 'bpde': docWin('BORDEREAU DES PRIX — DÉTAIL ESTIMATIF', bpdeHTML(), true); return;
+      case 'iqoa': iqoaDialog(); return;
+      case 'visa': visaDialog(); return;
+      case 'conv': docWin('CONVENTIONS KLE', conventionsHTML(), false); return;
+      case 'voix': voiceInput(); return;
       case 'noteCalc': { const w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres surgissantes pour ouvrir la note.'); return; } w.document.write(noteCalcHTML(true)); w.document.close(); return; }
       case 'faconXls': download((S.projet.code || codeDef()) + '-FACONNAGE-METRE-' + (S.projet.version || 'V01') + '.xlsx', faconXLSX(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return;
       case 'verif': verifDossier().then((r) => verifReport(r)); return;
@@ -2640,7 +2651,7 @@
       }
       host.remove();
       msg('Plans DXF…', L.length / (L.length + 3)); await pause();
-      zip.file(`${code}-PLANS-${ver}.dxf`, allDXF());
+      zip.file(`${code}-PLANS-${ver}.dxf`, allDXF()); allDXF(true).forEach((q) => zip.file('Plans DXF/' + q.name.replace(/[\\/:*?"<>|]/g, '-') + '.dxf', q.dxf));
       msg('Métré et note…', (L.length + 1) / (L.length + 3)); await pause();
       const css = [...document.querySelectorAll('style')].map((x) => x.textContent).join('\n');
       zip.file(`${code}-METRE-ESTIMATIF-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Métré et estimation</title><style>${css}\nhtml,body{height:auto;overflow:auto;background:#fff}body{padding:20px}</style></head><body><div class="dock-b">${metreHTML()}</div></body></html>`);
@@ -2648,6 +2659,9 @@
       zip.file(`${code}-NOTE-PREDIMENSIONNEMENT-${ver}.html`, `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(code)} — Note de prédimensionnement</title><style>${css}\n#print{display:block!important;max-width:190mm;margin:0 auto}html,body{height:auto;overflow:auto;background:#fff}</style></head><body><div id="print">${$('#print').innerHTML}</div><script>/* Imprimer en PDF : Ctrl+P */</script></body></html>`);
       try { zip.file(`${code}-FACONNAGE-METRE-${ver}.xlsx`, faconXLSX()); } catch (e) { console.error(e); }
       try { zip.file(`${code}-NOTE-CALCUL-FERRAILLAGE-${ver}.html`, noteCalcHTML(false)); } catch (e) { console.error(e); }
+      try { zip.file(`${code}-PLANNING-SUIVI-${ver}.xlsx`, planningXLSX()); } catch (e) { console.error(e); }
+      const docF = (t, b) => `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(t)}</title><style>${DOC_CSS}</style></head><body><h1>${esc(t)}</h1><div class="sub">${esc(S.projet.ouvrage || S.projet.nom || '')} — ${esc(code)} ${esc(ver)} — ${today()}</div>${b}</body></html>`;
+      try { zip.file(`Pièces écrites/${code}-MEMOIRE-TECHNIQUE-${ver}.html`, docF('MÉMOIRE TECHNIQUE', memoireHTML())); zip.file(`Pièces écrites/${code}-CCTP-${ver}.html`, docF('CAHIER DES CLAUSES TECHNIQUES PARTICULIÈRES', cctpHTML())); zip.file(`Pièces écrites/${code}-BPDE-${ver}.html`, docF('BORDEREAU DES PRIX — DÉTAIL ESTIMATIF', bpdeHTML())); } catch (e) { console.error(e); }
       zip.file(`${code}-PROJET-${ver}.json`, JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2));
       msg('Compression…', (L.length + 2) / (L.length + 3)); await pause();
       const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
@@ -2701,6 +2715,7 @@
             const rh = R.bars.filter((b) => b.rho > 0.03 + 1e-9).map((b) => b.id + ' (' + (b.rho * 100).toFixed(2).replace('.', ',') + ' %)'); if (rh.length) items.push({ k: 'err', t: 'Taux d’acier longitudinal des fûts supérieur à 3 % : ' + rh.join(', ') + ' — agrandir la section' });
             const h40 = R.bars.filter((b) => b.d >= 40).map((b) => b.id); if (h40.length) items.push({ k: 'err', t: 'HA40 (absent du marché marocain) : repères ' + h40.join(', ') });
             const espB = R.bars.filter((b) => b.kind === 'reparti' && b.esp > 0 && (b.esp < 0.07 - 1e-6 || b.esp > 0.30 + 1e-6)).map((b) => b.id + ' (e=' + b.esp.toFixed(3) + ')'); if (espB.length) items.push({ k: 'warn', t: 'Espacements hors 7 – 30 cm : ' + espB.join(', ') });
+            conflits(R, FER_V[v][0]).forEach((t) => items.push({ k: 'warn', t }));
             const lmax = FER_V[v][0] === 'poutre' ? 40 : (P.lmax || 12), lng = (R.rows || []).filter((r) => r.L > lmax + 1e-6).map((r) => r.id + ' (' + r.L.toFixed(2) + ' m)'); if (lng.length) items.push({ k: 'warn', t: 'Barres plus longues que la longueur commerciale (' + lmax + ' m) : ' + lng.slice(0, 10).join(', ') });
             const nota = root.querySelector('[data-tag="nota"]'); if (!nota || !/enrobage/i.test(nota.textContent)) items.push({ k: 'err', t: 'Enrobage non précisé dans le NOTA' });
             if (!nota || !/(recouvrement|scellement|ancrage)/i.test(nota.textContent)) items.push({ k: 'warn', t: 'Longueur de recouvrement / scellement non précisée dans le NOTA (KLE : 50 Ø par défaut)' });
@@ -2709,6 +2724,21 @@
         out.push({ v, lab, items });
       }
     } finally { host.remove(); ov.remove(); }
+    return out;
+  }
+  /* Conflits d'armatures : espacement libre < max(1,5 Ø ; 2 cm), gaines / étriers dans l'âme et le talon, passage de l'aiguille vibrante */
+  function conflits(R, key) {
+    const out = [], c0 = ((S.ferrPar || {}).c || 0.03), Fb = window.FERR && window.FERR.barCount ? window.FERR.barCount : (b) => b.n || 0, lim = (d) => Math.max(1.5 * d, 20);
+    const comps = R.comps && R.comps.length ? R.comps : [{ struct: R.struct, g: R.geom || {}, bars: R.bars }];
+    comps.forEach((c) => { const g = c.g || {}, bs = c.bars || [];
+      bs.filter((b) => b.kind === 'reparti' && b.esp > 0 && b.d).forEach((b) => { const de = b.d * Math.sqrt(b.kP || 1), cl = b.esp * 1000 - de; if (cl < lim(de) - 0.5) out.push('Repère ' + b.id + ' : espacement libre ' + Math.round(cl) + ' mm < ' + Math.round(lim(de)) + ' mm (HA' + b.d + ' e = ' + fr(b.esp, 3) + ')'); });
+      if (c.struct === 'chev' && g.b) { const cad = bs.find((b) => /^Cadres|tri/.test(b.role || '')) || { d: 16 }; bs.filter((b) => /Aciers (supérieurs|inférieurs)/.test(b.role || '')).forEach((b) => { const n = Fb(b), cl = n > 1 ? ((g.b - 2 * c0) * 1000 - 2 * cad.d - n * b.d) / (n - 1) : 999; if (cl < lim(b.d) - 0.5) { const nl = Math.ceil(n * (b.d + lim(b.d)) / ((g.b - 2 * c0) * 1000 - 2 * cad.d + lim(b.d))); out.push('Repère ' + b.id + ' : ' + n + ' HA' + b.d + ' sur ' + fr(g.b, 2) + ' m → espacement libre ' + Math.round(Math.max(0, cl)) + ' mm en un lit ; à disposer en ' + nl + ' lits'); } }); }
+      if (c.struct === 'fut' && g.D) { const L = bs.find((b) => /longitudinales/i.test(b.role || '')), ce = bs.find((b) => /Cerces|Cadres/.test(b.role || '')) || { d: 14 }; if (L) { const per = g.rect ? 2 * ((g.D - 2 * c0) + ((g.b || g.D) - 2 * c0)) : Math.PI * (g.D - 2 * c0 - 2 * ce.d / 1000), nb = Fb(L) / Math.max(1, L.kP || 1), de = L.d * Math.sqrt(L.kP || 1), cl = per * 1000 / Math.max(1, nb) - de; if (cl < lim(de) - 0.5) out.push('Fût — repère ' + L.id + ' : espacement libre des filants ' + Math.round(cl) + ' mm < ' + Math.round(lim(de)) + ' mm'); } }
+      if (c.struct === 'dalle' || key === 'dalle') { const top = bs.filter((b) => /LIT[34]|supérieur/i.test(b.role || '') && b.esp > 0); top.forEach((b) => { if ((b.esp * 1000 - b.d) < 80) out.push('Repère ' + b.id + ' : maille supérieure trop serrée pour l’aiguille vibrante (vide < 80 mm) — prévoir des cheminées de vibration'); }); }
+    });
+    if (key === 'poutre' && R.geom && R.geom.cab) { const g = R.geom, et = (R.bars.find((b) => /tri/.test(b.role || '')) || { d: 12 }).d, cP = 0.03, dg = g.cab.dg * 1000;
+      const ame = g.b0 * 1000 - 2 * cP * 1000 - 2 * et; if (ame < dg + 2 * 20) out.push('Poutre : âme de ' + Math.round(g.b0 * 1000) + ' mm — gaine Ø' + Math.round(dg) + ' + étriers HA' + et + ' : jeu ' + Math.round(ame - dg) + ' mm < 40 mm (passage du béton)');
+      const nb = Math.max(...Object.values(g.cab.yM.reduce((a, y) => { a[y] = (a[y] || 0) + 1; return a; }, {}))), tal = g.bt * 1000 - 2 * cP * 1000 - 2 * et, need = nb * dg + (nb + 1) * Math.max(dg, 40); if (tal < need) out.push('Poutre : talon de ' + Math.round(g.bt * 1000) + ' mm — ' + nb + ' gaines Ø' + Math.round(dg) + ' côte à côte demandent ' + Math.round(need + 2 * cP * 1000 + 2 * et) + ' mm'); }
     return out;
   }
   function verifReport(res, onGo) {
@@ -2881,9 +2911,258 @@
             + ul(['Retenu en face supérieure : ' + lab(bS) + ' → ' + n2(asB(bS), 1) + ' cm² — ' + (asB(bS) >= AsS - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.'), 'Retenu en face inférieure : ' + lab(bI) + ' → ' + n2(asB(bI), 1) + ' cm² — ' + (asB(bI) >= AsI - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.')])); }
       });
     });
+    h += noteExtra({ n2, eq, fr_, step, ul, T, get, asB, lab, fp, fyd, fck, H });
     const css = `body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.45;max-width:180mm;margin:12mm auto}h1{font-size:16pt;margin:0 0 2mm}h2{font-size:12.5pt;margin:8mm 0 3mm;border-bottom:1px solid #222;padding-bottom:1mm}h4{font-size:10.5pt;margin:4mm 0 2mm}.sub{color:#444;margin-bottom:6mm}ul{margin:1mm 0 2mm;padding-left:0;list-style:none}li{margin:1.2mm 0}li::before{content:"– ";}.eq{margin:4.5mm 0 4.5mm 12mm;font-family:'Cambria Math','Times New Roman',serif;font-size:11.5pt}.eq .l{font-style:italic}.fr{display:inline-flex;flex-direction:column;vertical-align:middle;text-align:center;margin:0 2px}.fr span:first-child{border-bottom:1px solid #111;padding:0 3px}.fr span:last-child{padding:0 3px}.fig{width:100%;margin:3mm 0}.st{page-break-inside:avoid}@media print{body{margin:0 auto}}`;
     const t0 = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m');
     return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Note de calcul — ferraillage — ${t0}</title><style>${css}</style></head><body><h1>NOTE DE CALCUL — JUSTIFICATION DU FERRAILLAGE</h1><div class="sub">${t0} — ${esc(S.projet.code || '')} ${esc(S.projet.version || '')} — ${today()}</div>${h}${autoPrint ? '<script>setTimeout(function(){window.print()},400)</' + 'script>' : ''}</body></html>`;
+  }
+  /* ═══════ Pièces écrites et outils de projet : planning, variantes, optimisation, mémoire, CCTP / BPDE, IQOA, visa, conventions, dictée ═══════ */
+  const DOC_CSS = `body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.45;max-width:180mm;margin:12mm auto}h1{font-size:16pt;margin:0 0 2mm}h2{font-size:12.5pt;margin:8mm 0 3mm;border-bottom:1px solid #222;padding-bottom:1mm}h3{font-size:11pt;margin:5mm 0 2mm}.sub{color:#444;margin-bottom:6mm}ul{margin:1mm 0 2mm;padding-left:0;list-style:none}li{margin:1.2mm 0}li::before{content:"– "}table{border-collapse:collapse;width:100%;margin:2mm 0 4mm;font-size:9.5pt}th,td{border:1px solid #444;padding:1.2mm 2mm;vertical-align:top}th{background:#eceff3;text-align:left}td.n{text-align:right;white-space:nowrap}.cl{font-weight:bold}.box{border:1px solid #444;padding:3mm;margin:3mm 0}.sig td{height:18mm}@media print{body{margin:0 auto}.noprint{display:none}}`;
+  function docWin(title, body, print) {
+    const w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres surgissantes pour ouvrir le document.'); return; }
+    const t0 = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + trvStr(M.S.travees) + ' m');
+    w.document.write(`<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>${esc(title)} — ${t0}</title><style>${DOC_CSS}</style></head><body><h1>${esc(title)}</h1><div class="sub">${t0} — ${[S.projet.moa, ((S.projet.code || '') + ' ' + (S.projet.version || '')).trim(), today()].filter(Boolean).map(esc).join(' — ')}</div>${body}${print ? '<script>setTimeout(function(){window.print()},400)</' + 'script>' : ''}</body></html>`); w.document.close();
+  }
+  const n0_ = (v, d) => (v == null || !isFinite(v) ? '—' : (+v).toLocaleString('fr-FR', { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }));
+  const LI = (L) => '<ul>' + L.filter(Boolean).map((x) => '<li>' + x + '</li>').join('') + '</ul>';
+  /* ── Planning des travaux (cadences KLE usuelles, en semaines) ── */
+  function planning(MM) {
+    MM = MM || M; const sp = MM.supports, piles = sp.filter((x) => x.kind === 'pile'), cul = sp.filter((x) => x.kind === 'culee'), nPieux = sp.reduce((a, x) => a + (x.fo && x.fo.mode === 'pieux' ? (x.fo.n || 0) : 0), 0);
+    const nT = MM.S.travees.length, prefa = MM.T.famille === 'poutres', nPou = prefa ? Math.max(1, MM.sec.bear.length) * nT : 0, T = [], add = (t, d, after, lot) => { const s0 = after == null ? 0 : Math.max(...[].concat(after).map((i) => T[i].s + T[i].d)); T.push({ t, s: s0, d: Math.max(1, Math.ceil(d)), lot }); return T.length - 1; };
+    const i0 = add('Installation de chantier, accès, implantation', 4, null, 'Préparation');
+    const iF = nPieux ? add('Pieux forés (' + nPieux + ' u, 1 atelier, 1 pieu / jour)', nPieux / 5, i0, 'Fondations') : add('Fouilles et béton de propreté', Math.max(2, sp.length / 2), i0, 'Fondations');
+    const iS = add('Semelles (' + sp.length + ' appuis, 2 ateliers)', Math.max(2, sp.length / 2) + 1, nPieux ? T.length > 1 ? (iF) : i0 : iF, 'Fondations'); T[iS].s = Math.max(T[iF].s + 2, T[iS].s - Math.ceil(T[iF].d * 0.6));
+    const iP = piles.length ? add('Fûts et chevêtres (' + piles.length + ' piles, 2 ateliers)', piles.length * 1.5 + 2, iS, 'Appuis') : iS;
+    const iC = add('Culées : murs de front, garde-grève, murs en retour', 6, iS, 'Appuis');
+    let iT;
+    if (prefa) { const iA = add('Aire de préfabrication, bancs et moules', 4, i0, 'Tablier'); const iPf = add('Préfabrication des poutres (' + nPou + ' u, 2 / semaine)', nPou / 2, iA, 'Tablier'); const iPo = add('Pose des poutres à la grue (' + nPou + ' u, 4 / semaine)', nPou / 4, [iP, iC], 'Tablier'); T[iPo].s = Math.max(T[iPo].s, T[iPf].s + 3); T[iPo].d = Math.max(T[iPo].d, T[iPf].s + T[iPf].d - T[iPo].s + 1);
+      iT = add('Hourdis, entretoises et dallettes de continuité (' + nT + ' travées)', nT * 1.5 + 2, iPo, 'Tablier'); T[iT].s = T[iPo].s + 2; }
+    else iT = add((MM.T.famille === 'dalle' ? 'Dalle coulée en place sur cintre' : 'Tablier') + ' (' + nT + ' travées, 3 semaines / travée)', nT * 3, [iP, iC], 'Tablier');
+    if (MM.T.famille === 'poutres' && T[iT].s + T[iT].d < T[iT].s) T[iT].s = 0;
+    const iQ = add('Équipements : étanchéité, corniches, dispositifs de retenue, joints, enrobés', 6, iT, 'Équipements');
+    const iD = add('Dalles de transition, remblais techniques, perrés', 4, [iC, iT], 'Équipements');
+    add('Épreuves de chargement, finitions et repli', 3, [iQ, iD], 'Réception');
+    return T;
+  }
+  const delai = (MM) => { const T = planning(MM); return Math.max(...T.map((t) => t.s + t.d)); };
+  function planningXLSX() {
+    const ST = { txt: 0, b: 1, n2: 2, n0: 3, b0: 4, hd: 5, b2: 6, ti: 8, it: 9 }, T = planning(), W = delai(M), ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom;
+    const P = [[{ v: 'PLANNING PRÉVISIONNEL DES TRAVAUX', s: ST.ti }], [{ v: ouv + ' — délai global ' + W + ' semaines (≈ ' + Math.ceil(W / 4.33) + ' mois), cadences à ajuster par l’entreprise', s: ST.it }], [],
+      ['N°', 'Lot', 'Tâche', 'Début (sem.)', 'Durée (sem.)', 'Fin (sem.)'].map((v) => ({ v, s: ST.hd })).concat(Array.from({ length: W }, (_, k) => ({ v: k + 1, s: ST.hd })))];
+    T.forEach((t, i) => { const r = P.length + 1; P.push([{ v: i + 1, s: ST.n0 }, t.lot, t.t, { v: t.s + 1, s: ST.n0 }, { v: t.d, s: ST.n0 }, { f: `D${r}+E${r}-1`, v: t.s + t.d, s: ST.n0 }].concat(Array.from({ length: W }, (_, k) => (k >= t.s && k < t.s + t.d ? { v: '■', s: ST.hd } : '')))); });
+    // suivi des livraisons d'aciers : quantités du dossier par planche et par Ø, livraisons à saisir
+    const sets = ferrSets();
+    const L = [[{ v: 'SUIVI DES LIVRAISONS D’ACIERS', s: ST.ti }], [{ v: ouv + ' — saisir les bons de livraison (kg) ; l’écart se calcule par rapport au dossier', s: ST.it }], [], ['Planche', 'Ø', 'Dossier (kg)', 'Livraison 1', 'Livraison 2', 'Livraison 3', 'Livraison 4', 'Livré cumulé (kg)', 'Écart (kg)', 'Avancement'].map((v) => ({ v, s: ST.hd }))];
+    const l0 = L.length + 1;
+    sets.forEach(({ lab, R }) => { const by = {}; R.rows.forEach((r) => { by[r.d] = (by[r.d] || 0) + (r.masse || 0); }); Object.keys(by).sort((a, b) => a - b).forEach((d) => { const rr = L.length + 1; L.push([lab, { v: +d, s: ST.n0 }, { v: by[d], s: ST.n0 }, '', '', '', '', { f: `SUM(D${rr}:G${rr})`, v: 0, s: ST.n0 }, { f: `H${rr}-C${rr}`, v: -by[d], s: ST.n0 }, { f: `IF(C${rr}>0,H${rr}/C${rr},0)`, v: 0, s: 12 }]); }); });
+    const lN = L.length; L.push([{ v: 'TOTAL', s: ST.b }, '', { f: `SUM(C${l0}:C${lN})`, s: ST.b0 }, { f: `SUM(D${l0}:D${lN})`, s: ST.b0 }, { f: `SUM(E${l0}:E${lN})`, s: ST.b0 }, { f: `SUM(F${l0}:F${lN})`, s: ST.b0 }, { f: `SUM(G${l0}:G${lN})`, s: ST.b0 }, { f: `SUM(H${l0}:H${lN})`, s: ST.b0 }, { f: `H${lN + 1}-C${lN + 1}`, s: ST.b0 }, { f: `IF(C${lN + 1}>0,H${lN + 1}/C${lN + 1},0)`, s: 12 }]);
+    // béton : quantités du métré, coulages à saisir
+    const B = [[{ v: 'SUIVI DES BÉTONS ET DES QUANTITÉS', s: ST.ti }], [{ v: ouv + ' — quantités du métré ; saisir les quantités mises en œuvre', s: ST.it }], [], ['Code', 'Désignation', 'Unité', 'Dossier', 'Réalisé', 'Écart', 'Avancement'].map((v) => ({ v, s: ST.hd }))];
+    M.metres.filter((m) => m.u !== '%').forEach((m) => { const rr = B.length + 1; B.push([m.code, m.des, m.u, { v: m.q, s: ST.n2 }, '', { f: `E${rr}-D${rr}`, v: -m.q, s: ST.n2 }, { f: `IF(D${rr}>0,E${rr}/D${rr},0)`, v: 0, s: 12 }]); });
+    return C.xlsxWorkbook([
+      { name: 'Planning', rows: P, cols: [5, 13, 56, 9, 9, 9].concat(Array.from({ length: W }, () => 3)), freeze: 4, landscape: true, active: true },
+      { name: 'Suivi aciers', rows: L, cols: [30, 6, 12, 11, 11, 11, 11, 14, 12, 11], freeze: 4, landscape: true },
+      { name: 'Suivi quantités', rows: B, cols: [8, 60, 7, 12, 12, 12, 11], freeze: 4, landscape: true },
+    ]);
+  }
+  /* ── Variantes : enregistrement de l'état courant et comparaison (coût, aciers, béton, délai) ── */
+  const varKpi = (MM) => ({ beton: MM.kpi.beton, acier: MM.kpi.acier, prec: MM.kpi.prec, metal: MM.kpi.metal, total: MM.total, parM2: MM.kpi.parM2, delai: delai(MM), trv: MM.S.travees.slice(), type: MM.T.nom, h: MM.h });
+  function variantesDialog() {
+    if ($('.dlg-back')) return; S.variantes = S.variantes || [];
+    const cur = varKpi(M), V = S.variantes, row = (k, x, i) => `<tr><td><b>${esc(x.nom)}</b><br><small>${esc(x.k.type)} — ${trvStr(x.k.trv)} m — h = ${fr(x.k.h, 2)} m</small></td><td class="n">${n0_(x.k.beton)}</td><td class="n">${n0_(x.k.acier / 1000, 1)}</td><td class="n">${n0_(x.k.prec / 1000, 1)}</td><td class="n">${n0_(x.k.total / 1e6, 2)}</td><td class="n">${n0_(x.k.parM2)}</td><td class="n">${x.k.delai}</td><td>${i == null ? '<i>projet courant</i>' : `<button type="button" data-r="${i}">Rétablir</button> <button type="button" data-d="${i}" aria-label="Supprimer">✕</button>`}</td></tr>`;
+    const best = (f) => Math.min(...[cur].concat(V.map((x) => x.k)).map((k) => k[f]));
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<div class="dlg vrep" role="dialog" aria-modal="true" aria-label="Variantes"><h3>Variantes du projet</h3><p class="dlgp">Enregistrez l’état courant comme variante, modifiez le projet, puis comparez. Coût hors taxes (${esc(S.devise || 'MAD')}), délai en semaines (planning prévisionnel).</p>
+      <div class="vlist"><table class="vtab"><thead><tr><th>Variante</th><th>Béton (m³)</th><th>Aciers (t)</th><th>Précontr. (t)</th><th>Coût (M)</th><th>Coût / m²</th><th>Délai (sem.)</th><th></th></tr></thead><tbody>${row(0, { nom: 'Projet courant', k: cur })}${V.map((x, i) => row(0, x, i)).join('')}</tbody></table>
+      <p class="dlgp">Plus économique : ${n0_(best('total') / 1e6, 2)} M — plus court : ${best('delai')} semaines.</p></div>
+      <footer><label class="dl" style="flex:1">Nom de la variante<input name="nv" value="Variante ${V.length + 1}"></label><button type="button" data-s class="pri">Enregistrer l’état courant</button><button type="button" data-x>Fermer</button></footer></div>`;
+    document.body.appendChild(d); const close = () => d.remove();
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return;
+      if (b.hasAttribute('data-x')) return close();
+      if (b.hasAttribute('data-s')) { const snap = JSON.parse(JSON.stringify(S)); delete snap.variantes; V.push({ nom: d.querySelector('[name=nv]').value || 'Variante', date: today(), k: cur, S: snap }); save(); close(); variantesDialog(); return; }
+      if (b.dataset.d != null) { V.splice(+b.dataset.d, 1); save(); close(); variantesDialog(); return; }
+      if (b.dataset.r != null) { const keep = V; S = C.normalize(Object.assign(JSON.parse(JSON.stringify(V[+b.dataset.r].S)), { variantes: keep })); SVc = null; recompute(true); save(); close(); } });
+  }
+  /* ── Optimisation : nombre de travées pour la longueur franchie, dans le domaine d'emploi du type ── */
+  function optimDialog() {
+    if ($('.dlg-back')) return;
+    const Lt = M.S.travees.reduce((a, x) => a + x, 0), dom = (M.T.dom && (M.T.dom[S.usage] || M.T.dom.route)) || [10, 50], res = [];
+    for (let n = 1; n <= 40; n++) { [1, 0.8].forEach((kr) => { if (n < 3 && kr !== 1) return; const Lc = Lt / (n - 2 + 2 * kr), tr = n === 1 ? [Lt] : Array.from({ length: n }, (_, i) => (i === 0 || i === n - 1 ? kr * Lc : Lc)).map((x) => Math.round(x * 100) / 100); if (Math.max(...tr) > dom[1] + 1e-6 || Lc < dom[0] - 1e-6 || Math.min(...tr) < 0.75 * dom[0]) return;
+      try { const S2 = JSON.parse(JSON.stringify(S)); delete S2.variantes; S2.travees = tr; const hp = (S2.piles && S2.piles.hauteurs) || []; while (hp.length < n - 1) hp.push(hp[hp.length - 1] || 6); hp.length = Math.max(0, n - 1); S2.ferrOver = {}; S2.ferrAdd = {}; const M2 = C.compute(C.normalize(S2)); res.push({ tr, k: varKpi(M2) }); } catch (e) { /* configuration invalide */ } }); }
+    res.sort((a, b) => a.k.total - b.k.total); const cur = M.total;
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<div class="dlg vrep" role="dialog" aria-modal="true" aria-label="Optimisation"><h3>Optimisation du découpage en travées</h3><p class="dlgp">Longueur franchie conservée (${fr(Lt, 2)} m), type ${esc(M.T.nom)}, domaine d’emploi ${dom[0]} – ${dom[1]} m ; travées égales ou travées de rive à 0,8 L. Classement par coût total (métré et prix unitaires du projet).</p>
+      <div class="vlist"><table class="vtab"><thead><tr><th>Travées (m)</th><th>Béton (m³)</th><th>Aciers (t)</th><th>Coût (M)</th><th>Écart</th><th>Délai (sem.)</th><th></th></tr></thead><tbody>${res.slice(0, 12).map((x, i) => `<tr${i === 0 ? ' class="best"' : ''}><td>${x.tr.length} : ${trvStr(x.tr)}</td><td class="n">${n0_(x.k.beton)}</td><td class="n">${n0_(x.k.acier / 1000, 1)}</td><td class="n">${n0_(x.k.total / 1e6, 2)}</td><td class="n">${(x.k.total >= cur ? '+' : '') + n0_((x.k.total / cur - 1) * 100, 1)} %</td><td class="n">${x.k.delai}</td><td><button type="button" data-i="${i}">Appliquer</button></td></tr>`).join('') || '<tr><td colspan="7">Aucune configuration dans le domaine d’emploi.</td></tr>'}</tbody></table></div>
+      <p class="dlgp">À confirmer par les contraintes du site (lit de l’oued, voies franchies, gabarits) que l’optimisation ne connaît pas.</p><footer><button type="button" data-x>Fermer</button></footer></div>`;
+    document.body.appendChild(d); const close = () => d.remove();
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return; if (b.hasAttribute('data-x')) return close(); if (b.dataset.i != null) { setValue('travees.all', res[+b.dataset.i].tr.map((t) => fr(t, 2)).join(' + ')); S = C.normalize(S); recompute(true); save(); close(); } });
+  }
+  /* ── Mémoire technique / descriptif ── */
+  function memoireHTML() {
+    const H = S.hyp || {}, sp = M.supports, piles = sp.filter((x) => x.kind === 'pile'), fo = (sp.find((x) => x.fo) || {}).fo || {}, ob = (S.trace && S.trace.obstacle) || {}, prefa = M.T.famille === 'poutres', W = delai(M), k = M.kpi;
+    let h = '<h2>1. Objet</h2>' + LI(['Le présent mémoire décrit l’ouvrage ' + esc(S.projet.ouvrage || S.projet.nom || '') + (S.projet.lieu ? ', situé ' + esc(S.projet.lieu) : '') + ', ses matériaux et les méthodes d’exécution retenues.', S.projet.moa ? 'Maître d’ouvrage : ' + esc(S.projet.moa) + '.' : '', 'Phase : ' + esc(S.projet.phase || 'Projet') + '.']);
+    h += '<h2>2. Description de l’ouvrage</h2>' + LI(['Type : ' + esc(M.T.nom) + ' — ' + esc(M.T.titre || '') + ' ;', 'Travées : ' + trvStr(M.S.travees) + ' = ' + fr(M.Ltot, 2) + ' m ; ' + (M.T.cont || S.tablier.continu ? 'tablier continu' : 'travées indépendantes') + ' ;', 'Largeur utile ' + fr(M.W, 2) + ' m ; biais ' + fr(S.biais || 100, 1) + ' gr ; hauteur du tablier ' + fr(M.h, 2) + ' m (élancement L/' + Math.round(Math.max(...M.S.travees) / M.h) + ') ;', prefa ? M.sec.bear.length + ' poutres par travée, entraxe ' + fr(M.sec.entraxe || 0, 2) + ' m, hourdis général coulé en place sur prédalles ;' : '', 'Usage : ' + (S.usage === 'rail' ? 'pont-rail' : 'pont-route') + ' ; ' + (ob.type ? 'obstacle franchi : ' + esc(ob.nom || ob.type) + ' ;' : '')]);
+    h += '<h2>3. Appuis et fondations</h2>' + LI([sp.filter((x) => x.kind === 'culee').length + ' culées et ' + piles.length + ' piles ;', fo.mode === 'pieux' ? 'Fondations profondes : pieux forés Ø' + fr(fo.D || 1, 2) + ' m, longueur ' + fr(fo.Lp || 15, 2) + ' m, groupes sous semelles de liaison ;' : 'Fondations superficielles sur semelles ;', 'Appareils d’appui en élastomère fretté ; butées transversales sur chaque ligne d’appui.']);
+    h += '<h2>4. Matériaux</h2>' + LI(['Béton du tablier ' + esc(H.betonTab || 'C35/45') + ', des appuis ' + esc(H.betonApp || 'C30/37') + ', des fondations ' + esc(H.betonFond || 'C25/30') + ' ;', 'Aciers passifs HA FeE500 ; diamètre maximal HA32 ; paquets de trois barres disposés en triangle ;', (k.prec > 0 ? 'Précontrainte : ' + esc(H.precontrainte || 'T15S — Y1860') + ', procédé à agrément, gaines feuillard injectées au coulis ;' : ''), 'Enrobages : ' + fr(((S.ferrPar || {}).c || 0.03) * 100, 1) + ' cm (élévations), ' + fr(((S.ferrPar || {}).cf || 0.05) * 100, 1) + ' cm (fondations) ; recouvrements ' + ((S.ferrPar || {}).recouv || 50) + ' Ø.']);
+    h += '<h2>5. Équipements</h2>' + LI(['Étanchéité par feuille préfabriquée monocouche soudée, couche de roulement en béton bitumineux ;', 'Corniches préfabriquées, dispositifs de retenue, garde-corps ;', 'Joints de chaussée aux abouts ; gargouilles et descentes d’eau ;', 'Dalles de transition aux deux extrémités.']);
+    h += '<h2>6. Méthodes d’exécution</h2>' + LI([fo.mode === 'pieux' ? 'Pieux forés à la boue ou sous tubage, contrôle par auscultation sonique (tubes fixés aux cages) ;' : 'Fouilles blindées si nécessaire, béton de propreté ;', 'Fûts coffrés en coffrage métallique, chevêtres sur étaiement ;', prefa ? 'Préfabrication des poutres sur aire de chantier, mise en tension en deux phases, pose à la grue en tandem, contreventement provisoire jusqu’au coulage de l’hourdis ;' : 'Tablier coulé en place sur cintre, par travée, avec reprise sur le cinquième de portée ;', 'Équipements après coulage et décintrement ; épreuves de chargement avant mise en service.']);
+    h += '<h2>7. Quantités principales et délai</h2><table><tr><th>Quantité</th><th>Valeur</th></tr><tr><td>Béton</td><td class="n">' + n0_(k.beton) + ' m³</td></tr><tr><td>Aciers passifs</td><td class="n">' + n0_(k.acier / 1000, 1) + ' t</td></tr>' + (k.prec > 0 ? '<tr><td>Aciers de précontrainte</td><td class="n">' + n0_(k.prec / 1000, 1) + ' t</td></tr>' : '') + '<tr><td>Surface du tablier</td><td class="n">' + n0_(k.surf) + ' m²</td></tr><tr><td>Montant estimé HT</td><td class="n">' + n0_(M.total) + ' ' + esc(S.devise || 'MAD') + '</td></tr><tr><td>Délai prévisionnel</td><td class="n">' + W + ' semaines</td></tr></table>';
+    return h;
+  }
+  /* ── CCTP (prescriptions par nature d'ouvrage) et BPDE (bordereau des prix — détail estimatif) ── */
+  const CCTP_ART = { betonPref: 'Béton des poutres préfabriquées : classe de résistance du tablier, ciment CEM I 52,5, étuvage éventuel soumis au maître d’œuvre ; tolérances de forme ± 5 mm.', betonTab: 'Béton coulé en place du tablier : classe indiquée aux plans, vibration interne, cure par produit de cure ou arrosage pendant 7 jours.', betonApp: 'Béton des appuis : classe indiquée aux plans, reprises de bétonnage traitées (repiquage et humidification).', betonFond: 'Béton des fondations : classe indiquée aux plans, ciment adapté à l’agressivité du sol (rapport géotechnique).', betonProp: 'Béton de propreté dosé à 150 kg/m³, épaisseur 10 cm.', coffSoigne: 'Coffrages soignés pour parements vus : contreplaqué bakélisé ou métal, joints étanches, huile de décoffrage non tachante.', coffOrd: 'Coffrages ordinaires pour parements cachés.', acierHA: 'Aciers HA FeE500 B500B certifiés ; façonnage à froid aux mandrins KLE ; ligatures à chaque croisement en zones d’about et une sur deux ailleurs ; cales béton.', prec: 'Précontrainte par post-tension, procédé titulaire d’un ATE ; mise en tension contrôlée (allongements ± 5 %) ; injection au coulis dans les 15 jours.', pieu: 'Pieux forés : tolérance d’implantation ± 5 cm, verticalité 1 %, recépage du béton pollué, auscultation sonique de 100 % des pieux.', fouilles: 'Fouilles en terrain de toute nature, blindage si nécessaire, épuisements à la charge de l’entreprise.', remblaiT: 'Remblais techniques en matériaux sélectionnés D ≤ 80 mm, compactés par couches de 30 cm (q3 / q4).', elasto: 'Appareils d’appui en élastomère fretté NF EN 1337-3, posés sur mortier de calage.', joint: 'Joints de chaussée à souffle adapté, pose selon la notice du fournisseur après réglage des appareils d’appui.', etanch: 'Étanchéité par feuille préfabriquée monocouche soudée en plein, relevés en rive, contrôle d’adhérence.', enrobe: 'Couche de roulement en béton bitumineux, épaisseur 8 cm, compacité contrôlée.', retenue: 'Dispositifs de retenue de niveau défini au marché, ancrages scellés dans la longrine.', gardeCorps: 'Garde-corps métalliques galvanisés, montants tous les 1,50 m.', corniche: 'Corniches préfabriquées, éléments de 1,00 m, joints mastic.', gargouille: 'Gargouilles en fonte ou PVC Ø100 avec crapaudine, tous les 12 m environ.' };
+  function cctpHTML() {
+    const used = [...new Set(M.metres.map((m) => m.key))].filter((k) => CCTP_ART[k]); let h = '<h2>1. Dispositions générales</h2>' + LI(['Travaux exécutés conformément aux Eurocodes et au Fascicule 65 (exécution des ouvrages en béton) ;', 'Documents d’exécution soumis au visa du maître d’œuvre avant tout commencement ;', 'Contrôle intérieur de l’entreprise selon un plan d’assurance qualité (PAQ).']);
+    h += '<h2>2. Prescriptions par nature d’ouvrage</h2>' + used.map((k, i) => { const m = M.metres.find((x) => x.key === k); return '<h3>2.' + (i + 1) + ' ' + esc(m.des.replace(/\s*\(.*\)$/, '')) + '</h3>' + LI([CCTP_ART[k]]); }).join('');
+    h += '<h2>3. Épreuves et réception</h2>' + LI(['Épreuves de chargement statiques (et dynamiques pour les ponts-rails) selon le Fascicule 61 ;', 'Levé contradictoire des profils et des cotes d’appui ;', 'Dossier des ouvrages exécutés (DOE) remis avant réception.']);
+    return h;
+  }
+  function bpdeHTML() {
+    const lots = {}; M.metres.forEach((m) => { (lots[m.lot] = lots[m.lot] || []).push(m); });
+    let h = '<h2>Bordereau des prix</h2><table><tr><th>Prix n°</th><th>Désignation et mode de métré</th><th>Unité</th><th>Prix unitaire HT</th></tr>' + M.metres.filter((m) => m.u !== '%').map((m) => '<tr><td>' + esc(m.code) + '</td><td>' + esc(m.des) + (m.rows && m.rows[0] ? '<br><small>Métré : ' + esc(m.rows[0].o || m.rows[0].t || '') + '</small>' : '') + (CCTP_ART[m.key] ? '<br><small>Ce prix rémunère : ' + esc(CCTP_ART[m.key]) + '</small>' : '') + '</td><td>' + esc(m.u) + '</td><td class="n">' + n0_(m.pu, 2) + '</td></tr>').join('') + '</table>';
+    h += '<h2>Détail estimatif</h2><table><tr><th>Prix n°</th><th>Désignation</th><th>Unité</th><th>Quantité</th><th>PU HT</th><th>Montant HT</th></tr>' + Object.keys(lots).map((l) => '<tr><th colspan="6">' + esc(l) + '</th></tr>' + lots[l].map((m) => '<tr><td>' + esc(m.code) + '</td><td>' + esc(m.des) + '</td><td>' + esc(m.u) + '</td><td class="n">' + n0_(m.q, 2) + '</td><td class="n">' + n0_(m.pu, 2) + '</td><td class="n">' + n0_(m.mt, 2) + '</td></tr>').join('')).join('') + '<tr><th colspan="5">TOTAL HT</th><th class="n">' + n0_(M.total, 2) + '</th></tr><tr><td colspan="5">TVA 20 %</td><td class="n">' + n0_(M.total * 0.2, 2) + '</td></tr><tr><th colspan="5">TOTAL TTC</th><th class="n">' + n0_(M.total * 1.2, 2) + '</th></tr></table>';
+    return h;
+  }
+  /* ── Inspection IQOA : cotation par partie d'ouvrage, classe de l'ouvrage = la plus défavorable ── */
+  const IQ_P = [['fond', 'Fondations et appuis — parties enterrées, affouillements'], ['app', 'Appuis — fûts, chevêtres, culées, murs'], ['aa', 'Appareils d’appui'], ['tab', 'Tablier — structure porteuse'], ['eq', 'Équipements — étanchéité, joints, corniches, retenue, évacuation des eaux'], ['abo', 'Abords — remblais, talus, protections']];
+  const IQ_C = ['1', '2', '2E', '3', '3U', 'NE'], IQ_L = { 1: 'bon état apparent', 2: 'défauts des équipements ou désordres mineurs', '2E': 'désordres mineurs à traiter pour éviter une évolution', 3: 'structure altérée, travaux à programmer', '3U': 'structure gravement altérée, travaux urgents', NE: 'non évalué' };
+  function iqoaDialog() {
+    if ($('.dlg-back')) return; const Q = S.iqoa || { date: today(), insp: '', p: {} };
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<form class="dlg vrep" role="dialog" aria-modal="true" aria-label="Inspection IQOA"><h3>Inspection détaillée — cotation IQOA</h3><p class="dlgp">Cotez chaque partie d’ouvrage et décrivez les désordres observés ; le rapport reprend la classe la plus défavorable.</p>
+      <div class="vlist"><label class="dl">Date de la visite<input name="date" value="${esc(Q.date)}"></label><label class="dl">Inspecteur<input name="insp" value="${esc(Q.insp || '')}"></label>
+      ${IQ_P.map(([k, l]) => { const p = Q.p[k] || { c: 'NE', o: '' }; return `<fieldset><legend>${l}</legend><label class="dl">Classe<select name="c_${k}">${IQ_C.map((c) => `<option${p.c === c ? ' selected' : ''}>${c}</option>`).join('')}</select></label><label class="dl">Désordres et observations<textarea name="o_${k}" rows="2">${esc(p.o)}</textarea></label></fieldset>`; }).join('')}
+      <label class="dl">Recommandations<textarea name="rec" rows="3">${esc(Q.rec || '')}</textarea></label></div>
+      <footer><button type="button" data-x>Fermer</button><button type="submit" class="pri">Enregistrer et éditer le rapport</button></footer></form>`;
+    document.body.appendChild(d); const fm = d.querySelector('form'), close = () => d.remove();
+    d.querySelector('[data-x]').addEventListener('click', close); fm.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
+    fm.addEventListener('submit', (ev) => { ev.preventDefault(); const p = {}; IQ_P.forEach(([k]) => { p[k] = { c: fm['c_' + k].value, o: fm['o_' + k].value }; }); S.iqoa = { date: fm.date.value, insp: fm.insp.value, rec: fm.rec.value, p }; save(); close(); docWin('RAPPORT D’INSPECTION DÉTAILLÉE — IQOA', iqoaHTML(), false); });
+  }
+  function iqoaHTML() {
+    const Q = S.iqoa || { p: {} }, rk = (c) => ['NE', '1', '2', '2E', '3', '3U'].indexOf(c), worst = IQ_P.map(([k]) => (Q.p[k] || {}).c || 'NE').reduce((a, c) => (rk(c) > rk(a) ? c : a), 'NE');
+    return '<h2>1. Identification</h2>' + LI([esc(S.projet.ouvrage || S.projet.nom || ''), (S.projet.lieu ? esc(S.projet.lieu) + ' ;' : ''), 'Type : ' + esc(M.T.nom) + ', travées ' + trvStr(M.S.travees) + ' m ;', 'Visite du ' + esc(Q.date || '') + (Q.insp ? ' — inspecteur : ' + esc(Q.insp) : '') + '.'])
+      + '<h2>2. Cotation par partie d’ouvrage</h2><table><tr><th>Partie</th><th>Classe</th><th>Désordres et observations</th></tr>' + IQ_P.map(([k, l]) => { const p = Q.p[k] || { c: 'NE', o: '' }; return '<tr><td>' + l + '</td><td class="cl">' + p.c + '</td><td>' + esc(p.o || '—').replace(/\n/g, '<br>') + '</td></tr>'; }).join('') + '</table>'
+      + '<div class="box"><b>Classe de l’ouvrage : ' + worst + '</b> — ' + IQ_L[worst] + '.</div>' + '<h2>3. Recommandations</h2>' + LI(String(Q.rec || 'Néant.').split(/\n+/).map(esc)) + LI(['Classes : 1 bon état ; 2 défauts des équipements ou désordres mineurs ; 2E désordres à traiter (risque d’évolution) ; 3 structure altérée ; 3U travaux urgents.']);
+  }
+  /* ── Fiche de visa d'un document de l'entreprise ── */
+  function visaDialog() {
+    if ($('.dlg-back')) return; const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<form class="dlg" role="dialog" aria-modal="true" aria-label="Fiche de visa"><h3>Fiche de visa — fiche d’observations</h3>
+      <label class="dl">Document examiné (titre)<input name="doc" required></label><label class="dl">Référence et indice<input name="ref"></label><label class="dl">Émetteur (entreprise)<input name="emet"></label>
+      <label class="dl">Observations (une par ligne)<textarea name="obs" rows="7"></textarea></label>
+      <label class="dl">Avis<select name="avis"><option value="VSO">VSO — visa sans observation</option><option value="VAO" selected>VAO — visa avec observations</option><option value="VAO-R">VAO avec retour — à reprendre et à soumettre de nouveau</option><option value="REF">Refusé</option></select></label>
+      <footer><button type="button" data-x>Annuler</button><button type="submit" class="pri">Éditer la fiche</button></footer></form>`;
+    document.body.appendChild(d); const fm = d.querySelector('form'), close = () => d.remove();
+    d.querySelector('[data-x]').addEventListener('click', close); fm.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
+    fm.addEventListener('submit', (ev) => { ev.preventDefault(); const o = fm.obs.value.split(/\n+/).map((x) => x.trim()).filter(Boolean), av = { VSO: 'VSO — visa sans observation', VAO: 'VAO — visa avec observations', 'VAO-R': 'VAO avec retour — document à reprendre et à soumettre de nouveau', REF: 'Refusé' }[fm.avis.value];
+      close(); docWin('FICHE DE VISA', '<table><tr><th>Document</th><td>' + esc(fm.doc.value) + '</td></tr><tr><th>Référence</th><td>' + esc(fm.ref.value) + '</td></tr><tr><th>Émetteur</th><td>' + esc(fm.emet.value) + '</td></tr><tr><th>Date d’examen</th><td>' + today() + '</td></tr></table><h2>Observations</h2>' + (o.length ? '<table><tr><th>N°</th><th>Observation</th><th>Réponse de l’émetteur</th></tr>' + o.map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(x) + '</td><td></td></tr>').join('') + '</table>' : LI(['Néant.'])) + '<div class="box"><b>Avis : ' + esc(av) + '</b></div><table class="sig"><tr><th>Établi par</th><th>Vérifié par</th><th>Approuvé par</th></tr><tr><td>' + esc(S.projet.dessine || '') + '</td><td>' + esc(S.projet.verifie || '') + '</td><td>' + esc(S.projet.valide || '') + '</td></tr></table>', false); });
+  }
+  /* ── Conventions KLE ── */
+  function conventionsHTML() {
+    const F = window.FERR || {}, MD = F.MANDRIN_KLE || {};
+    return '<h2>1. Dessin</h2>' + LI(['Jamais de jaune, ni pour les traits ni pour les textes ;', 'Hauteurs de texte NF EN ISO 3098 : 1,8 mm au moins au tirage (2,5 · 3,5 · 5 · 7 mm) ;', 'Format automatique A0 / A1 / A2 selon les vues ;', 'Nomenclature au format KLE (repère, Ø, croquis coté, nombre, longueur, masse) ;', 'Calques KLE : KLE-Contour, KLE-Axe, ACIERS, KLE-Gaines, KLE-Cables, cotations.'])
+      + '<h2>2. Ferraillage</h2>' + LI(['Diamètre maximal HA32 (le HA40 n’est pas disponible au Maroc) ;', 'Paquets de trois barres toujours disposés en triangle ;', 'Fûts : taux d’acier longitudinal ≤ 3 % ;', 'Enrobages par défaut 3 cm, 5 cm en milieu agressif — toujours demandés au projeteur ;', 'Recouvrements 50 Ø par défaut — toujours demandés au projeteur ;', 'Espacement libre ≥ max(1,5 Ø ; 2 cm) ; maille supérieure laissant passer l’aiguille vibrante ;', 'Barres livrées en 12 m (découpe optimisée), sauf poutres préfabriquées (sur commande).'])
+      + (Object.keys(MD).length ? '<h3>Mandrins KLE</h3><table><tr><th>Ø (mm)</th><th>Mandrin (cm)</th></tr>' + Object.keys(MD).map((k) => '<tr><td>HA' + k + '</td><td class="n">' + (typeof MD[k] === 'object' ? JSON.stringify(MD[k]) : MD[k]) + '</td></tr>').join('') + '</table>' : '')
+      + '<h2>3. Notes de calcul</h2>' + LI(['Présentation en tirets ; raisonnements posés comme la résolution d’un problème (étapes, formules aérées) ;', 'Argumentation par les guides SETRA et les Eurocodes ;', 'Sections d’acier de précontrainte en mm² ;', 'Courbe enveloppe des moments sur tout l’ouvrage, sans remplissage ;', 'Répartition transversale des ponts-dalles par Guyon-Massonnet ;', 'Vocabulaire : « tabliers juxtaposés », « classe II ».'])
+      + '<h2>4. Démolition au-dessus des voies</h2>' + LI(['Scier d’abord en long, en bandes solidaires des rives ; tendre la grue au poids de la bande ; scier ensuite en travers ;', 'Jamais une bande seule sur sa portée ; vérifier l’état « scié d’un côté, tenu par la grue, encastré de l’autre ».']);
+  }
+  /* ── Dictée : commandes vocales simples en français ── */
+  const NUMW = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, onze: 11, douze: 12, treize: 13, quatorze: 14, quinze: 15, seize: 16, vingt: 20, trente: 30, quarante: 40, cinquante: 50 };
+  function vToast(title, lines) { let t = document.getElementById('vocT'); if (t) t.remove(); t = document.createElement('div'); t.id = 'vocT'; t.className = 'dost'; t.setAttribute('role', 'status'); t.innerHTML = '<div class="dsh"><b>' + esc(title) + '</b></div><div style="padding:0 12px 10px">' + lines.map(esc).join('<br>') + '</div>'; document.body.appendChild(t); setTimeout(() => t.remove(), 6000); }
+  function voiceParse(t) {
+    t = ' ' + String(t || '').toLowerCase().replace(/(\d)\s*virgule\s*(\d)/g, '$1.$2').replace(/(\d),(\d)/g, '$1.$2') + ' '; Object.keys(NUMW).forEach((w) => { t = t.replace(new RegExp('\\b' + w + '\\b', 'g'), String(NUMW[w])); });
+    const out = [], num = '(\\d+(?:\\.\\d+)?)';
+    let m = t.match(new RegExp(num + '\\s*(?:travées?)\\s*(?:de)?\\s*' + num)) || t.match(new RegExp('travées?\\s*' + num + '\\s*(?:fois|x|×)\\s*' + num));
+    if (m) out.push(['travees.all', Array.from({ length: Math.min(40, +m[1]) }, () => m[2]).join(' + '), m[1] + ' travées de ' + m[2] + ' m']);
+    else if ((m = t.match(/travées?\s*((?:\d+(?:\.\d+)?\s*(?:plus|\+|et)?\s*)+)/))) { const L = m[1].match(/\d+(?:\.\d+)?/g) || []; if (L.length) out.push(['travees.all', L.join(' + '), 'travées ' + L.join(' + ') + ' m']); }
+    if ((m = t.match(new RegExp('biais\\s*(?:de)?\\s*' + num)))) out.push(['biais', +m[1], 'biais ' + m[1] + ' gr']);
+    if ((m = t.match(new RegExp('(?:hauteur des piles|piles? de)\\s*' + num)))) out.push(['piles.all', +m[1], 'piles de ' + m[1] + ' m']);
+    if ((m = t.match(/\b(vipp|ppba|psida|psidp|psi da|psi dp|prp|mixte)\b/))) out.push(['tablier.type', m[1].replace(' ', '').toUpperCase(), 'type ' + m[1].replace(' ', '').toUpperCase()]);
+    if (/pont[- ]rail|ferroviaire/.test(t)) out.push(['usage', 'rail', 'pont-rail']); else if (/pont[- ]route|routier/.test(t)) out.push(['usage', 'route', 'pont-route']);
+    if ((m = t.match(new RegExp('pieux?\\s*(?:de|diamètre)?\\s*' + num)))) out.push(['fond.diam', +m[1] > 5 ? +m[1] / 100 : +m[1], 'pieux Ø' + m[1]]);
+    return out;
+  }
+  function voiceInput() {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const apply = (txt) => { const A = voiceParse(txt); if (!A.length) { vToast('Dictée', ['« ' + txt + ' »', 'Aucune commande reconnue. Exemples : « 3 travées de 25 », « biais 80 », « piles de 7,5 », « PSIDA », « pont-rail ».']); return; }
+      A.forEach(([k, v]) => { if (k === 'piles.all') { S.piles.hauteurs = S.piles.hauteurs.map(() => v); SVc = null; } else setValue(k, v); }); S = C.normalize(S); recompute(true); save();
+      vToast('Dictée appliquée', ['« ' + txt + ' »'].concat(A.map((a) => '→ ' + a[2]))); };
+    if (!SR) { const t = prompt('La dictée n’est pas disponible dans ce navigateur. Tapez la commande (ex. « 3 travées de 25, biais 80 ») :'); if (t) apply(t); return; }
+    const r = new SR(); r.lang = 'fr-FR'; r.interimResults = false; r.maxAlternatives = 1;
+    r.onresult = (ev) => apply(ev.results[0][0].transcript); r.onerror = (ev) => alert('Dictée interrompue : ' + ev.error); r.start();
+    vToast('Dictée', ['Parlez : « 3 travées de 25 », « biais 80 », « piles de 7,5 »…']);
+  }
+  /* Données complémentaires de la note (hydraulique, séisme, levage, démolition) — S.noteD */
+  const ND0 = { Q: 0, B: 0, Ks: 30, I: 0.5, d50: 2, A: 0.10, Sg: 1.2, Ii: 1.3, q: 1.5, dem: false, bd: 1.5 };
+  const ND = () => Object.assign({}, ND0, S.noteD || {});
+  function noteDataDialog() {
+    if ($('.dlg-back')) return; const D = ND();
+    const f = (k, l, u) => `<label class="dl">${l}${u ? ' (' + u + ')' : ''}<input name="${k}" value="${String(D[k]).replace('.', ',')}" inputmode="decimal"></label>`;
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<form class="dlg" role="dialog" aria-modal="true" aria-label="Données de la note"><h3>Données complémentaires de la note</h3><p class="dlgp">Laissez 0 pour ne pas traiter un chapitre.</p>
+      <fieldset><legend>Hydraulique (ouvrage sur oued)</legend>${f('Q', 'Débit de projet Q', 'm³/s')}${f('B', 'Largeur du lit mineur B (0 = 60 % de la longueur)', 'm')}${f('Ks', 'Strickler K<sub>s</sub>', 'm^1/3/s')}${f('I', 'Pente du lit', '%')}${f('d50', 'Diamètre médian d<sub>50</sub>', 'mm')}</fieldset>
+      <fieldset><legend>Séisme (RPS 2000)</legend>${f('A', 'Accélération de zone A', 'g')}${f('Sg', 'Coefficient de site S', '')}${f('Ii', 'Coefficient d’importance I', '')}${f('q', 'Coefficient de comportement q', '')}</fieldset>
+      <fieldset><legend>Démolition d’un tablier existant</legend><label class="dr"><input type="checkbox" name="dem"${D.dem ? ' checked' : ''}><span>Traiter la démolition par phases</span></label>${f('bd', 'Largeur des bandes sciées', 'm')}</fieldset>
+      <footer><button type="button" data-x>Annuler</button><button type="submit" class="pri">Enregistrer</button></footer></form>`;
+    document.body.appendChild(d); const fm = d.querySelector('form'), close = () => d.remove();
+    d.querySelector('[data-x]').addEventListener('click', close); fm.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
+    fm.addEventListener('submit', (ev) => { ev.preventDefault(); const o = {}; Object.keys(ND0).forEach((k) => { if (k === 'dem') o.dem = fm.dem.checked; else { const v = parseFloat(String(fm[k].value).replace(',', '.')); o[k] = isFinite(v) ? v : ND0[k]; } }); S.noteD = o; save(); close(); });
+  }
+  function noteExtra(K) {
+    const { n2, eq, fr_, step, ul, T, get, asB, lab, fp, fyd, fck, H } = K, D = ND(), g9 = 9.81, an = M.an;
+    let h = '';
+    const fckA = fck(H.betonApp || 'C30/37'), fckT = fck(H.betonTab || 'C35/45'), fcdA = fckA / 1.5, fctm = (f) => 0.3 * Math.pow(f, 2 / 3);
+    // ── effort tranchant ──
+    const P = get('piles'), Pt = get('poutre'), Dl = get('dalle'); let tv = '';
+    if (P && P.R.comps) { const c = P.R.comps.find((x) => x.struct === 'chev'); if (c) { const g = c.g, bS = c.bars.find((b) => /supérieurs/.test(b.role || '')), cad = c.bars.find((b) => /^(Cadres|Étriers)/.test(b.role || '')), xa = (g.xa || []).slice().sort((a, b) => a - b), xs = (g.xs || [g.L / 2]);
+      const V = Math.max(g.R || 0, xa.filter((x) => x < xs[0]).length * (g.R || 0)), d = g.h - fp.c - 0.05, z = 0.9 * d, Asws = V / (z * fyd * 1000) * 1e4, nb = cad && /intérieurs/.test(cad.role || '') ? 4 : (g.b > 1.4 ? 4 : 2), Ar = cad ? nb * Math.PI * cad.d * cad.d / 4 / 100 / (cad.esp || 0.15) : 0;
+      tv += step('Chevêtre des piles', ul(['Effort tranchant au nu du fût : V<sub>Ed</sub> = ' + n2(V, 0) + ' kN ;']) + eq('A<sub>sw</sub>/s', fr_('V<sub>Ed</sub>', 'z · f<sub>yd</sub> · cot θ') + ' = ' + fr_(n2(V, 0) + ' × 10<sup>−3</sup>', n2(z, 3) + ' × ' + n2(fyd, 1) + ' × 1') + ' = ' + n2(Asws, 1) + ' cm²/m') + eq('V<sub>Rd,max</sub>', '0,5 · ν · b · z · f<sub>cd</sub> = ' + n2(0.5 * 0.6 * (1 - fckA / 250) * g.b * z * fcdA * 1000, 0) + ' kN') + ul(['Retenu : ' + nb + ' branches ' + lab(cad).replace(/^\d+ /, '') + ' e = ' + n2(cad ? cad.esp : 0, 3) + ' m → ' + n2(Ar, 1) + ' cm²/m — ' + (Ar >= Asws - 1e-6 ? 'vérifié.' : '<b>à renforcer</b>.')])); } }
+    if (Pt) { const g = Pt.R.geom, z0 = Pt.R.bars.find((b) => b.zone && b.zone.nm === '0'), d = (g.hb || 2) - 0.10, z = 0.9 * d, Asws = (g.Ved || 0) / (z * fyd * 1000) * 1e4, Ar = z0 ? 2 * Math.PI * z0.d * z0.d / 4 / 100 / z0.zone.s : 0;
+      tv += step('Poutres — zone d’appui (zone 0)', eq('A<sub>sw</sub>/s', fr_('V<sub>Ed</sub>', 'z · f<sub>yd</sub>') + ' = ' + fr_(n2(g.Ved, 0) + ' × 10<sup>−3</sup>', n2(z, 3) + ' × ' + n2(fyd, 1)) + ' = ' + n2(Asws, 1) + ' cm²/m') + ul(['Retenu : étriers 2 branches HA' + (z0 ? z0.d : '') + ' e = ' + n2(z0 ? z0.zone.s : 0) + ' m → ' + n2(Ar, 1) + ' cm²/m' + (Ar >= Asws - 1e-6 ? ' — vérifié.' : ' — compléments par la précontrainte (effort tranchant réduit de la composante verticale des câbles relevés) à justifier sur le plan de câblage.')])); }
+    if (Dl && an && an.pts) { const Vm = Math.max(...an.pts.map((q) => Math.max(Math.abs(q.VeluMax || 0), Math.abs(q.VeluMin || 0)))) / Math.max(1, M.W), d = (Dl.R.geom.h || M.h) - fp.c - 0.016, k = Math.min(2, 1 + Math.sqrt(0.2 / d)), I1 = Dl.R.bars.find((b) => /^LIT1/.test(b.role)), rho = Math.min(0.02, asB(I1) / 1e4 / d), vRd = Math.max(0.12 * k * Math.pow(100 * rho * fckT, 1 / 3), 0.035 * Math.pow(k, 1.5) * Math.sqrt(fckT)) * d * 1000;
+      tv += step('Dalle — effort tranchant par mètre de largeur', ul(['V<sub>Ed</sub> = ' + n2(Vm, 0) + ' kN/m ;']) + eq('k', '1 + √(200 / d) = ' + n2(k, 2)) + eq('V<sub>Rd,c</sub>', '0,12 · k · (100 ρ<sub>l</sub> f<sub>ck</sub>)<sup>1/3</sup> · b · d = ' + n2(vRd, 0) + ' kN/m') + ul([Vm <= vRd ? 'V<sub>Ed</sub> ≤ V<sub>Rd,c</sub> : pas d’armatures d’effort tranchant requises (épingles de montage seulement).' : 'V<sub>Ed</sub> > V<sub>Rd,c</sub> : armatures d’effort tranchant requises sur les zones d’appui ;']) + (Vm > vRd ? (() => { const A = Vm / (0.9 * d * fyd * 1000) * 1e4, ep = Dl.R.bars.find((b) => /pingle/i.test(b.role || '')), sp = ep ? (ep.esp || 0.30) : 0.30, nm = A * sp * sp, dd = [10, 12, 14, 16, 20].find((x) => Math.PI * x * x / 400 >= nm) || 20; return eq('A<sub>sw</sub>/s', fr_('V<sub>Ed</sub>', '0,9 d · f<sub>yd</sub>') + ' = ' + n2(A, 1) + ' cm²/m par mètre de largeur') + ul(['Épingles HA' + dd + ' à maille ' + n2(sp) + ' × ' + n2(sp) + ' m (' + n2(Math.PI * dd * dd / 400, 2) + ' cm² ≥ ' + n2(nm, 2) + ' cm² par épingle) sur une bande de ' + n2(Math.max(1, 2 * d), 2) + ' m de part et d’autre des lignes d’appui.']); })() : '')); }
+    if (tv) h += T('Effort tranchant (EC2 6.2, modèle bielles-tirants, θ = 45°)') + tv;
+    // ── ELS ──
+    if (Dl && an && an.pts) { const g = Dl.R.geom, d = (g.h || M.h) - fp.c - 0.016, z = 0.9 * d, Ms = Math.max(...an.pts.map((q) => q.MelsMax || 0)) / Math.max(1, M.W), I1 = Dl.R.bars.find((b) => /^LIT1/.test(b.role)), ren = Dl.R.bars.find((b) => b.ren), As = (asB(I1) + asB(ren)) / 1e4, ss = Ms / (z * As) / 1000;
+      h += T('États limites de service — dalle') + eq('σ<sub>s</sub>', fr_('M<sub>Eds</sub>', 'z · A<sub>s</sub>') + ' = ' + fr_(n2(Ms, 1) + ' × 10<sup>−3</sup>', n2(z, 3) + ' × ' + n2(As * 1e4, 1) + ' × 10<sup>−4</sup>') + ' = ' + n2(ss, 0) + ' MPa') + ul(['Limite (EC2 7.2) : 0,8 f<sub>yk</sub> = 400 MPa — ' + (ss <= 400 ? 'vérifié.' : '<b>dépassée</b>.'), 'Maîtrise de la fissuration : ' + (ss <= 240 ? 'σ<sub>s</sub> ≤ 240 MPa, ouverture w<sub>k</sub> ≤ 0,3 mm avec Ø ≤ 25 mm (tableau 7.2N).' : 'contrainte élevée : réduire le diamètre ou l’espacement (tableaux 7.2N / 7.3N).')]); }
+    // ── semelles sur pieux : bielles ──
+    let bl = ''; [['piles', P], ['culees', get('culees')]].forEach(([k, A]) => { if (!A || !A.R.comps) return; const sp = k === 'piles' ? M.supports.find((x) => x.kind === 'pile' && x.fo && x.fo.mode === 'pieux') : M.supports.find((x) => x.kind === 'culee' && x.fo && x.fo.mode === 'pieux'); const c = A.R.comps.find((x) => x.struct === 'sem'); if (!sp || !c) return;
+      const fo = sp.fo, N = sp.elu || 0, e = c.g.e, d = e - fp.cf - 0.05, s1 = fo.s || 3, bF = (P && P.R.comps.find((x) => x.struct === 'fut') || { g: { D: 1.2 } }).g.D || 1.2, nP = fo.n || 4, Np = N / nP, T1 = Np * (s1 / 2 - bF / 4) / d * ((fo.m || 2)), As = T1 / (fyd * 1000) * 1e4, b1 = c.bars[0], Ar = asB(b1) * (c.g.B || 1);
+      bl += step((k === 'piles' ? 'Semelle des piles' : 'Semelle des culées') + ' — ' + nP + ' pieux Ø' + n2(fo.D) + ', entraxe ' + n2(s1) + ' m', ul(['N<sub>Ed</sub> = ' + n2(N, 0) + ' kN ; effort par pieu N<sub>p</sub> = ' + n2(Np, 0) + ' kN ;']) + eq('T', 'm · N<sub>p</sub> · ' + fr_('s/2 − b/4', 'd') + ' = ' + fr_(n2(fo.m || 2, 0) + ' × ' + n2(Np, 0) + ' × (' + n2(s1 / 2) + ' − ' + n2(bF / 4) + ')', n2(d, 3)) + ' = ' + n2(T1, 0) + ' kN') + eq('A<sub>s</sub>', fr_('T', 'f<sub>yd</sub>') + ' = ' + n2(As, 1) + ' cm²') + ul(['Aciers inférieurs dans la largeur de la semelle : ' + lab(b1) + ' → ' + n2(Ar, 1) + ' cm² — ' + (Ar >= As - 1e-6 ? 'vérifié (tirants concentrés sur les têtes de pieux, bandes de largeur 3 Ø pieu).' : '<b>à renforcer</b>.')])); });
+    if (bl) h += T('Semelles sur pieux — méthode des bielles (guide SETRA PP73)') + bl;
+    // ── pieux : portance (Fascicule 62 titre V, méthode pressiométrique) ──
+    const sp = M.supports.find((x) => x.fo && x.fo.mode === 'pieux'), cs = S.sps && (S.sps.couches || S.sps.layers);
+    if (sp) { const fo = sp.fo, Dp = fo.D || 1, Lp = fo.Lp || 15, Ap = Math.PI * Dp * Dp / 4, per = Math.PI * Dp;
+      if (cs && cs.length) { let Qs = 0, z = 0; const rows = []; cs.forEach((c) => { const z1 = Math.max(0, c.z1 != null ? c.z1 : c.z || 0), z2 = Math.min(Lp, c.z2 != null ? c.z2 : z1 + 1), pl = (c.pl || c.ple || 1); if (z2 <= z1) return; const qs = Math.min(0.12, Math.max(0.02, pl * 0.04)); Qs += qs * 1000 * per * (z2 - z1); rows.push('Couche ' + n2(z1) + ' – ' + n2(z2) + ' m : p<sub>l</sub>* = ' + n2(pl, 2) + ' MPa → q<sub>s</sub> = ' + n2(qs * 1000, 0) + ' kPa'); });
+        const last = cs.filter((c) => (c.z1 != null ? c.z1 : c.z || 0) < Lp).pop() || cs[cs.length - 1], ple = last.pl || last.ple || 1, Qp = 1.1 * ple * 1000 * Ap, Qu = Qp + Qs, Qc = 0.5 * Qp + 0.7 * Qs;
+        h += T('Pieux — portance (Fascicule 62 titre V, méthode pressiométrique)') + ul(rows) + eq('Q<sub>pu</sub>', 'k<sub>p</sub> · p<sub>le</sub>* · A = 1,1 × ' + n2(ple, 2) + ' × ' + n2(Ap, 3) + ' = ' + n2(Qp, 0) + ' kN') + eq('Q<sub>su</sub>', 'Σ q<sub>s</sub> · π D · h = ' + n2(Qs, 0) + ' kN') + eq('Q<sub>c</sub>', '0,5 Q<sub>pu</sub> + 0,7 Q<sub>su</sub> = ' + n2(Qc, 0) + ' kN') + ul(['ELU fondamental : Q<sub>u</sub>/1,4 = ' + n2(Qu / 1.4, 0) + ' kN ≥ N<sub>pieu</sub> = ' + n2(fo.Npieu || 0, 0) + ' kN — ' + (Qu / 1.4 >= (fo.Npieu || 0) ? 'vérifié.' : '<b>insuffisant : allonger ou élargir les pieux</b>.'), 'ELS caractéristique : Q<sub>c</sub>/1,1 = ' + n2(Qc / 1.1, 0) + ' kN.', 'Frottement q<sub>s</sub> estimé d’après p<sub>l</sub>* (courbes Q1 à Q5, pieux forés) : à confirmer avec le rapport géotechnique.']);
+      } else h += T('Pieux — portance') + ul(['Effort par pieu : N = ' + n2(fo.Npieu || 0, 0) + ' kN (Ø' + n2(Dp) + ', L = ' + n2(Lp) + ' m) ;', 'Importer un sondage pressiométrique (Géotechnique) pour la justification de la portance selon le Fascicule 62 titre V.']);
+    }
+    // ── appareils d'appui ──
+    const apl = []; M.supports.forEach((x) => { const seen = {}; (x.lines || []).forEach((l) => { if (!l.app || !l.app.a) return; const k = l.app.des + '|' + Math.round(l.app.sigma * 100); if (seen[k]) return; seen[k] = 1; apl.push([x.id, l]); }); });
+    if (apl.length) h += T('Appareils d’appui en élastomère fretté (guide SETRA)') + ul(apl.map(([id, l]) => id + ' : ' + l.app.des + ' — R<sub>ELU</sub> = ' + n2(l.Rb || l.elu / Math.max(1, l.nb || 1), 0) + ' kN ; σ<sub>m</sub> = ' + n2(l.app.sigma, 2) + ' MPa ' + (l.app.sigma <= 15 ? '≤ 15 MPa — vérifié.' : '> 15 MPa — <b>appareil à agrandir</b>.')));
+    // ── hydraulique ──
+    if (D.Q > 0) { const ob = (S.trace && S.trace.obstacle) || {}, pil = M.supports.filter((x) => x.kind === 'pile'), bP = 1.2, B0 = Math.max(5, (D.B > 0 ? D.B : 0.6 * M.Ltot) - pil.length * bP), I = D.I / 100;
+      let y = 1; for (let it = 0; it < 60; it++) { const Ar = B0 * y, R = Ar / (B0 + 2 * y), Qy = D.Ks * Ar * Math.pow(R, 2 / 3) * Math.sqrt(I); y *= Math.pow(D.Q / Math.max(1e-6, Qy), 0.6); }
+      const V = D.Q / (B0 * y), Fr = V / Math.sqrt(g9 * y), al = pil.length * bP / (B0 + pil.length * bP), Dh = 0.9 * (0.9 + 5 * Fr * Fr - 0.6) * (al + 15 * Math.pow(al, 4)) * V * V / (2 * g9), f = 1.76 * Math.sqrt(D.d50), dl = 0.47 * Math.pow(D.Q / f, 1 / 3), ys = 2.0 * y * Math.pow(bP / y, 0.65) * Math.pow(Fr, 0.43);
+      h += T('Hydraulique') + ul(['Débit de projet Q = ' + n2(D.Q, 1) + ' m³/s ; K<sub>s</sub> = ' + n2(D.Ks, 0) + ' ; pente I = ' + n2(D.I, 2) + ' % ; largeur mouillée nette (piles déduites) B = ' + n2(B0, 1) + ' m.']) + eq('Q', 'K<sub>s</sub> · B y · R<sub>h</sub><sup>2/3</sup> · I<sup>1/2</sup> → y<sub>n</sub> = ' + n2(y, 2) + ' m') + eq('V', 'Q / (B y) = ' + n2(V, 2) + ' m/s ; F<sub>r</sub> = ' + n2(Fr, 2)) + eq('Δh', 'remous des piles (Yarnell) = ' + n2(Dh, 2) + ' m') + eq('d<sub>g</sub>', 'affouillement général (Lacey) 0,47 (Q/f)<sup>1/3</sup> = ' + n2(dl, 2) + ' m') + eq('y<sub>s</sub>', 'affouillement local des piles (HEC-18) = ' + n2(ys, 2) + ' m') + ul(['PHE ≈ fond + y<sub>n</sub> + Δh' + (ob.zFond ? ' = ' + n2(ob.zFond + y + Dh, 2) + ' NGM' : '') + ' ; revanche à vérifier sous l’intrados (≥ ' + n2(ob.revanche || 1, 2) + ' m) ;', 'Fondations à descendre sous la cote d’affouillement ; protection des appuis en enrochements.']); }
+    // ── séisme RPS 2000 ──
+    if (D.A > 0) { const k = D.A * D.Sg * D.Ii * 2.5 / D.q, rows = M.supports.map((x) => { const W = x.G || 0, F = k * W; return x.id + ' : W = ' + n2(W, 0) + ' kN → F<sub>h</sub> = ' + n2(F, 0) + ' kN'; }), Wt = M.supports.reduce((a, x) => a + (x.G || 0), 0);
+      h += T('Séisme (RPS 2000, méthode pseudo-statique)') + eq('k<sub>h</sub>', fr_('A · S · I · D', 'q') + ' = ' + fr_(n2(D.A, 2) + ' × ' + n2(D.Sg, 2) + ' × ' + n2(D.Ii, 2) + ' × 2,5', n2(D.q, 2)) + ' = ' + n2(k, 3)) + ul(rows.concat(['Butées transversales : chaque ligne d’appui doit reprendre F<sub>h</sub> du tablier qu’elle porte ; armatures des butées A<sub>s</sub> ≥ F<sub>h</sub> / f<sub>yd</sub> ;', 'Effort total : ' + n2(k * Wt, 0) + ' kN (plateau du spectre, D = 2,5).'])); }
+    // ── levage des poutres ──
+    if (Pt) { const g = Pt.R.geom, m3 = ((M.metres || []).find((m) => /^1\.1$/.test(m.code)) || {}).q || 0, nPt = Math.max(1, (g.nP || 1) * (g.nT || 1)), Pp = m3 / nPt * 25;
+      if (Pp > 0) h += T('Pose des poutres préfabriquées') + eq('P', 'V · γ<sub>b</sub> = ' + n2(m3 / nPt, 2) + ' × 25 = ' + n2(Pp, 0) + ' kN (' + n2(Pp / g9, 1) + ' t)') + ul(['Levage en tandem à deux grues : charge par grue ≈ 0,5 · P × 1,10 (répartition) + accessoires = ' + n2(0.55 * Pp / g9 + 2, 1) + ' t, à comparer à la capacité de chaque grue à la portée de travail ;', 'Points de levage au droit des abouts (crosses de levage) ; poutre posée sur calages provisoires puis sur appareils d’appui ;', 'Stabilité au déversement pendant la pose : contreventement provisoire des poutres jusqu’au coulage de l’hourdis et des entretoises.']); }
+    // ── démolition ──
+    if (D.dem) { const Lm = Math.max(...M.S.travees), hh = M.h, q = D.bd * hh * 25, Pb = q * Lm, Me = q * Lm * Lm / 2 - Pb * Lm;
+      h += T('Démolition d’une travée par phases') + ul(['Phase 1 : sciage en long en bandes de ' + n2(D.bd) + ' m solidaires des rives ;', 'Phase 2 : mise en tension de la grue au poids de la bande ;', 'Phase 3 : sciage en travers à une extrémité, bande tenue par la grue, puis sciage à l’autre extrémité et évacuation ;', 'Une bande n’est jamais laissée seule sur sa portée.'])
+        + eq('q', 'b · h · γ<sub>b</sub> = ' + n2(D.bd) + ' × ' + n2(hh) + ' × 25 = ' + n2(q, 1) + ' kN/m') + eq('P', 'q · L = ' + n2(q, 1) + ' × ' + n2(Lm) + ' = ' + n2(Pb, 0) + ' kN (' + n2(Pb / g9, 1) + ' t) = tension de la grue T')
+        + ul(['État vérifié : bande sciée d’un côté, tenue par la grue au droit de la coupe, encastrée de l’autre ;']) + eq('M<sub>enc</sub>', 'q L²/2 − T · L = ' + n2(q * Lm * Lm / 2, 0) + ' − ' + n2(Pb * Lm, 0) + ' = ' + n2(Me, 0) + ' kN·m') + eq('V<sub>enc</sub>', 'q L − T = 0 kN')
+        + ul(['Le moment à l’encastrement change de signe (fibre inférieure tendue) : |M<sub>enc</sub>| = ' + n2(Math.abs(Me), 0) + ' kN·m à comparer au moment résistant de la bande avec les aciers inférieurs existants ;', 'Si la résistance est insuffisante : réduire la largeur des bandes.']);
+    }
+    // ── pont-rail ──
+    if (S.usage === 'rail' && an && an.pts) { const Ms = Math.max(...an.pts.map((q) => q.MelsMax || 0)), Lm = Math.max(...M.S.travees), Ec = 11000 * Math.pow(fckT + 8, 1 / 3), Ig = M.W * Math.pow(M.h, 3) / 12, dl = 5 * Ms * Lm * Lm / (48 * Ec * 1000 * Ig);
+      h += T('Pont-rail — contrôles de déformation (NF EN 1990 annexe A2)') + eq('δ', '5 M L² / (48 E I) ≈ ' + n2(dl * 1000, 1) + ' mm') + ul(['Limite de confort (vitesse ≤ 200 km/h) : L/600 = ' + n2(Lm / 600 * 1000, 1) + ' mm — ' + (dl <= Lm / 600 ? 'vérifié.' : '<b>à examiner</b>.'), 'Inertie brute de la section pleine (estimation) ; gauchissement et rotations d’about à vérifier sur le modèle détaillé.']); }
+    return h;
   }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';
