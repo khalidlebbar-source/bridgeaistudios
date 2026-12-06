@@ -407,20 +407,28 @@
      cam = { yaw, pitch, zoom, panX, panY } (comme la vue 3D de l'ouvrage) ; opt = { width, height, hide: { id: true } }. */
   function ferr3DSVG(struct, g, bars, rows, cam, opt) {
     opt = opt || {};
-    const L0 = g.L, L = opt.zmax ? Math.min(L0, opt.zmax) : L0, Bext = g.Bext, c = 0.05, hide = opt.hide || {};   // zmax : tranche du plot (lisibilité)
+    const L0 = g.L || g.Lp || g.Le, L = opt.zmax ? Math.min(L0, opt.zmax) : L0, Bext = g.Bext, c = 0.05, hide = opt.hide || {};   // zmax : tranche du plot (lisibilité)
     const grp = (id) => (+id < 10 || +id >= 30 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');   // radier ou semelles (portique : 1-7, 31-37)
     const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : Math.cos(phi);   // même sens de biais que la vue 3D du béton (y' = y + x·cot φ)
     const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
     // copies : ensemble de l'ouvrage — plots successifs (dz) et blocs juxtaposés (dxs, le long des têtes) ; [[0, 0]] = un plot
-    const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]];
+    const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]], tab = ['dalle', 'poutre', 'hourdis', 'entretoise'].indexOf(struct) >= 0;
     const segs = [];   // { a, b, col, w }
     const add = (pts, col, w, id) => { for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], col, w, id }); };
     const shift = (q, cp) => [q[0] + cp[0] * sb, q[1] + cp[1] + cp[0] * cs, q[2]];
     const rowN = (id) => { const r = rows.find((q) => q.barId === id); return r ? r.n : 0; };
     bars.forEach((bar, i) => {
-      if (hide[bar.id] || hide[grp(bar.id)] || bar.kind === 'densite') return;
+      if (hide[bar.id] || (!tab && hide[grp(bar.id)]) || bar.kind === 'densite' || bar.about) return;
+      if (tab && (hide['n:' + (bar.trans ? 'trans' : bar.nappe || bar.grp)] || hide['g:' + bar.grp])) return;
       const col = barColor(bar, i), w = Math.max(1, F.encM(bar.d) * 120), pl = bar.place || {};
-      if (bar.kind === 'reparti' && pl.items && pl.items.length) {   // barres de la coupe, répétées le long du plot
+      if (bar.kind === 'unite' && pl.items && pl.items.length) {   // étriers / cadres (poutres) : par zone d'espacement, symétriques
+        const zs = [];
+        if (bar.zone) { const zn = bar.zone, s = Math.max(0.05, zn.s || 0.2); for (let z = zn.a + s / 2; z < zn.b + 1e-9; z += s) { zs.push(z); if ((bar.mult || 1) > 1) zs.push(L0 - z); } }
+        else { const n = Math.max(1, (bar.count || 1) * (bar.mult || 1)); for (let k = 0; k < n; k++) zs.push(c + (L0 - 2 * c) * (n === 1 ? 0.5 : k / (n - 1))); }
+        zs.filter((z) => z <= L + 1e-9).forEach((z) => pl.items.forEach((it) => add(it.pts.map((q) => W3(q[0], q[1], z)), col, w, bar.id)));
+      } else if (bar.kind === 'filant' && pl.dots && bar.zon && bar.zon.length) {   // filants des tabliers : par zone [za, zb] (lits arrêtés, chapeaux, renforts)
+        bar.zon.forEach((zn) => { const za = Math.max(0, zn[0]), zb = Math.min(L, zn[1]); if (zb <= za) return; dotPositions(bar).forEach((pts) => pts.forEach((q) => add([W3(q[0], q[1], za), W3(q[0], q[1], zb)], col, w, bar.id))); });
+      } else if (bar.kind === 'reparti' && pl.items && pl.items.length) {   // barres de la coupe, répétées le long du plot
         const n = rowN(bar.id) || F.barCount(bar), e = bar.esp, z0 = (L0 - (n - 1) * e) / 2;
         for (let k = 0; k < n; k++) { const z = z0 + k * e; if (z > L + 1e-9) break; pl.items.forEach((it) => add(it.pts.map((q) => W3(q[0], q[1], z)), col, w, bar.id)); }
       } else if (bar.kind === 'filant' && pl.dots) {               // filants : le long du plot

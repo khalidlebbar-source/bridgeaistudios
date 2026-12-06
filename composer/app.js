@@ -1059,15 +1059,18 @@
       + `<div class="p3sec"><div class="p3t">Phases<span><button type="button" data-a="all">Tout</button><button type="button" data-a="none">Rien</button></span></div><ol class="p3l">`
       + L.map(([k, l], i) => { const c = rgb(k); return `<li class="ph3row" data-i="${i}"><span class="n">${i + 1}</span><span class="sw" style="background:rgb(${c.join(',')})">${PH_ICO[k] || ''}</span><span class="lb" title="${esc(l)}">${esc(l)}</span><label class="tg"><input type="checkbox" data-ph="${k}"${hide3[k] ? '' : ' checked'} aria-label="${esc(l)}"><i></i></label></li>`; }).join('')
       + `</ol></div>`
+      + f3Panel()
       + `<div class="p3sec"><div class="p3t">Affichage</div><div class="p3bt"><button type="button" data-t="fit">Ajuster la vue</button><button type="button" data-t="pan">✥ Déplacer</button><button type="button" data-t="wire">Fil de fer</button></div></div>`
       + `<div class="p3sec"><div class="p3t">Exporter</div><div class="p3bt"><button type="button" data-t="video" class="pri">⬇ Vidéo de la séquence</button><button type="button" data-t="png">Image de la vue</button></div><p class="p3n">Vidéo 1920 × 1080, vue courante, une phase toutes les 1,8 s.</p></div>`;
     ph.hidden = false;
     ph.oninput = (e) => { if (e.target.id === 'ph3r') { stopSeq(); setStage(+e.target.value); } };
     ph.onchange = (e) => {
       if (e.target.id === 'ph3v') { seqSpeed = +e.target.value; return; }
+      if (e.target.dataset.fg != null) { hide3f['g:' + e.target.dataset.fg] = !e.target.checked; draw3D(); return; }
       const k = e.target.dataset.ph; if (!k) return; stopSeq(); hide3[k] = !e.target.checked; draw3D(); syncPanel();
     };
     ph.onclick = (e) => {
+      const bf = e.target.closest('button[data-f]'); if (bf) { stopSeq(); v3f = bf.dataset.f; Object.keys(hide3f).forEach((k) => delete hide3f[k]); draw3D(); render3Panel(); return; }
       const b = e.target.closest('button'); if (!b) { const row = e.target.closest('.ph3row'); if (row && !e.target.closest('.tg')) { stopSeq(); setStage(+row.dataset.i + 1); } return; }
       const a = b.dataset.a, t = b.dataset.t, n = L.length, k = Math.max(0, stageOf());
       if (a === 'play') return playSeq();
@@ -1139,9 +1142,28 @@
     document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
     btn.disabled = false; btn.textContent = old;
   }
+  /* vue 3D du ferraillage des tabliers (dalle, poutre, hourdis, entretoise) — même caméra que la vue 3D de l'ouvrage */
+  let v3f = '', f3c = null; const hide3f = {};
+  const F3_LIST = () => (M && M.T && M.T.famille === 'dalle') ? [['dalle', 'Dalle']] : (M && M.T && M.T.famille === 'poutres') ? [['poutre', 'Poutre'], ['hourdis', 'Hourdis'], ['entretoise', 'Entretoise']] : [];
+  function ferr3() {
+    if (!v3f || !window.FERR || !window.FERR.ferr3DSVG) return null;
+    if (f3c && f3c.M === M && f3c.k === v3f) return f3c.q;
+    const fn = { dalle: C.ferrDalle, poutre: C.ferrPoutre, hourdis: C.ferrHourdis, entretoise: C.ferrEntretoise }[v3f];
+    let q = null; try { q = fn ? fn(M) : null; } catch (e) { q = null; }
+    f3c = { M, k: v3f, q }; return q;
+  }
   function draw3D() {
-    const w = Math.max(260, cv.clientWidth), h = Math.max(180, cv.clientHeight);
+    const w = Math.max(260, cv.clientWidth), h = Math.max(180, cv.clientHeight), q = ferr3();
+    if (q) { $('#svgHost').innerHTML = q.F.ferr3DSVG(q.R.struct, q.R.geom, q.R.bars, q.R.rows, cam3, { width: w, height: h, hide: hide3f }); return; }
     $('#svgHost').innerHTML = C.render3D(model3, cam3, { width: w, height: h, wire, sel: picked ? tagOf(selId) : null, hide: hide3 });
+  }
+  function f3Panel() {
+    const L = F3_LIST(); if (!L.length || !window.FERR) return '';
+    const q = ferr3(), grps = q ? [...new Set(q.R.bars.filter((b) => b.kind !== 'densite' && !b.about).map((b) => b.grp))] : [];
+    return `<div class="p3sec" id="ph3f"><div class="p3t">Ferraillage du tablier</div><div class="p3bt">`
+      + [['', 'Béton']].concat(L).map(([k, l]) => `<button type="button" data-f="${k}"${k === v3f ? ' class="on"' : ''}>${esc(l)}</button>`).join('') + `</div>`
+      + (grps.length ? `<ol class="p3l p3f">` + grps.map((g) => { const i0 = q.R.bars.findIndex((b) => b.grp === g), col = q.F.barColor ? q.F.barColor(q.R.bars[i0], i0) : '#888'; return `<li class="ph3frow"><span class="sw" style="background:${col}"></span><span class="lb" title="${esc(g)}">${esc(g)}</span><label class="tg"><input type="checkbox" data-fg="${esc(g)}"${hide3f['g:' + g] ? '' : ' checked'} aria-label="${esc(g)}"><i></i></label></li>`; }).join('') + `</ol><p class="p3n">Nappes affichées une à une : décocher pour masquer. Vue proposée d'après le calcul (plans de ferraillage).</p>` : '')
+      + `</div>`;
   }
   function applyVB() { const el = $('#svgHost svg'); if (el && view !== '3d') el.setAttribute('viewBox', vb.map((v) => v.toFixed(2)).join(' ')); }
   function applySel() {
