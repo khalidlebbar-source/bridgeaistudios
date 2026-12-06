@@ -1401,8 +1401,15 @@
         el: { lines: Array.from({ length: nP }, (_, k) => [c, r3(yI + 0.18 + (yS - yI - 0.36) * (nP === 1 ? 0.5 : k / (nP - 1))), L - c, r3(yI + 0.18 + (yS - yI - 0.36) * (nP === 1 ? 0.5 : k / (nP - 1)))]) } });
       const Asw = Vm / (zz * 435e3 * 2.0), nBr = b > 1.4 ? 4 : 2, eC = Math.max(0.10, Math.min(0.20, Math.floor(nBr * Math.PI * dCd * dCd / 4e6 / Math.max(1e-6, Asw) / 0.025) * 0.025));
       const nCd = Math.max(2, Math.floor((L - 2 * c) / eC) + 1), cad = [[c + mCd / 2, c + mCd / 2], [b - c - mCd / 2, c + mCd / 2], [b - c - mCd / 2, h - c - mCd / 2], [c + mCd / 2, h - c - mCd / 2], [c + mCd / 2, c + mCd / 2]];
-      mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres extérieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(cad), hooks: [135, 135], sides: [1, -1], closed: true, place: { items: [{ pts: cad }], tag: { seg: 0, t: 0.3 } },
+      if (b <= 2.8) mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres extérieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(cad), hooks: [135, 135], sides: [1, -1], closed: true, place: { items: [{ pts: cad }], tag: { seg: 0, t: 0.3 } },
         el: { rep: { x0: c, x1: L - c, y0: c, y1: h - c, step: eC, dir: 'v' } } });
+      else {   // grande largeur : U inférieur + chapeau supérieur recouvrant (cadre en deux pièces, comme les plans KLE)
+        const x0 = c + mCd / 2, x1 = b - c - mCd / 2, y0 = c + mCd / 2, y1 = h - c - mCd / 2, lc = r3(Math.min(h - 2 * c - mCd, Math.max(0.5, 40 * dCd / 1000)));
+        const uI = [[x0, y1], [x0, y0], [x1, y0], [x1, y1]], uS = [[x0 + mCd, r3(y1 - lc)], [x0 + mCd, y1], [x1 - mCd, y1], [x1 - mCd, r3(y1 - lc)]];
+        mk({ grp: 'CADRES ET ETRIERS', role: 'Étriers en U inférieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(uI), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: uI }], tag: { seg: 1, t: 0.3 } },
+          el: { rep: { x0: c, x1: L - c, y0: c, y1: h - c, step: eC, dir: 'v' } } });
+        mk({ grp: 'CADRES ET ETRIERS', role: 'Chapeaux supérieurs (fermeture des U) e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(uS), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: uS }], tag: { seg: 1, t: 0.7 } } });
+      }
       if (nBr === 4) { const xi = b / 3, ci = [[xi, c + mCd / 2], [b - xi, c + mCd / 2], [b - xi, h - c - mCd / 2], [xi, h - c - mCd / 2], [xi, c + mCd / 2]];
         mk({ grp: 'CADRES ET ETRIERS', role: 'Cadres intérieurs e=' + eC.toFixed(2), d: dCd, kind: 'unite', count: nCd, mult: 1, esp: eC, segs: segsOf(ci), hooks: [135, 135], sides: [1, -1], closed: true, place: { items: [{ pts: ci }], tag: { seg: 2, t: 0.6 } } }); }
       const nF = Math.max(1, xa.length);
