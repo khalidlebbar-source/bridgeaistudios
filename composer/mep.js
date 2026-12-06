@@ -71,11 +71,11 @@
       const z0 = sel.length ? zoneOf(sel[0]) : null, ech = z0 ? +z0.dataset.ech : 0;
       let h = '<b>Mise en page</b>';
       if (!sel.length) h += '<span>Glissez une vue pour la déplacer (repères d’alignement magnétiques) · cliquez-la pour la sélectionner (Maj ou Ctrl : plusieurs)</span>';
-      else if (sel.length === 1) h += '<span>Maj ou Ctrl + clic sur une autre vue pour les aligner</span>';
       else {
         h += `<button type="button" data-mep="ech:-1" title="Réduire : échelle inférieure (touche −)">−</button><label>Échelle 1/<select data-mep="ech">${(ECHS.includes(ech) ? ECHS : ECHS.concat(ech).sort((a, c) => a - c)).map((e) => `<option value="${e}"${e === ech ? ' selected' : ''}>${e}</option>`).join('')}</select></label><button type="button" data-mep="ech:1" title="Agrandir : échelle supérieure (touche +)">+</button>`;
         const r0 = cur(sel[0]).r || 0;
         h += `<span class="sep"></span><button type="button" data-mep="rot:90" title="Tourner de 90° (sens trigonométrique)">⟲ 90°</button><button type="button" data-mep="rot:-90" title="Tourner de 90° (sens horaire)">⟳ 90°</button><label>Angle <input type="number" data-mep="ang" value="${r0}" step="1" style="width:58px"> °</label>`;
+        if (sel.length === 1) h += '<span class="sep"></span><span>Maj ou Ctrl + clic sur une autre vue pour aligner</span>';
         if (sel.length > 1) h += '<span class="sep"></span><span>Aligner</span>'
           + '<button type="button" data-mep="al:left" title="Aligner à gauche">⇤ Gauche</button><button type="button" data-mep="al:cx" title="Centrer (sur une même verticale)">⇅ Centre</button><button type="button" data-mep="al:right" title="Aligner à droite">⇥ Droite</button>'
           + '<button type="button" data-mep="al:top" title="Aligner en haut">⤒ Haut</button><button type="button" data-mep="al:cy" title="Aligner au milieu (sur une même horizontale)">⇹ Milieu</button><button type="button" data-mep="al:bottom" title="Aligner en bas">⤓ Bas</button>'
