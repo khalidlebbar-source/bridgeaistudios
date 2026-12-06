@@ -62,7 +62,7 @@
 
   /* ───────── Onglets, vues ───────── */
   function renderBar() {
-    const T = [['plan', 'Plan de coffrage'], ['ferr', 'Plan de ferraillage'], ['3d', 'Vue 3D'], ['metre', 'Métré & estimation']];
+    const T = [['plan', 'Plan de coffrage'], ['ferr', 'Plan de ferraillage']].concat(canTete() ? [['ferrT', 'Ferraillage têtes']] : [], [['3d', 'Vue 3D'], ['metre', 'Métré & estimation']]);
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
       + (view === '3d' && can3F() ? '<span class="sep"></span><button type="button" class="btn' + (v3 === 'beton' ? ' on' : '') + '" data-cmd="v3:beton">Béton</button> <button type="button" class="btn' + (v3 === 'ferr' ? ' on' : '') + '" data-cmd="v3:ferr">Ferraillage</button>'
         + (v3 === 'ferr' ? ' ' + [['radier', S.cadre.type === 'portique' ? 'Semelles' : 'Radier'], ['piedroits', 'Piédroits'], ['traverse', 'Traverse']].map(([k, l]) => `<button type="button" class="btn${f3.hide[k] ? '' : ' on'}" data-cmd="f3:${k}" title="Afficher / masquer">${l}</button>`).join(' ')
@@ -107,6 +107,8 @@
     return F.compute('dalot', ferrGeom(), Object.assign({ norme: S.normeBA || 'EC2' }, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }), L.overrides || {});
   }
   window.addEventListener('storage', (ev) => { if (ev.key && S.ferrKey && ev.key === 'ferr.lien.' + S.ferrKey && pullFerr() && view === 'ferr') renderView(); });
+  const canTete = () => !!(window.FERR && C.ferrTete && S.cadre.type !== 'portique' && S.cadre.tete && S.cadre.tete.type === 'U');
+  function teteSheet() { const q = C.ferrTete ? C.ferrTete(M) : null; return q ? C.ferrSheetSVG(M, q.F, q.R, { mise: S.mise && S.mise.ferrT, format: S.format, tgap: S.tgap }) : '<p class="hint">Ferraillage des têtes : têtes en U seulement (murs en aile à venir).</p>'; }
   function ferrSheet() {
     pullFerr();
     const F = window.FERR; if (!F || !F.compute || !C.ferrSheetSVG) return '<p class="hint">Module de ferraillage indisponible.</p>';
@@ -120,8 +122,9 @@
     return 'plans-ferraillage.html#dalot?' + q.toString();
   }
   function renderView() {
-    const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' || view === 'ferr' ? '' : 'none';
+    const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' || view === 'ferr' || view === 'ferrT' ? '' : 'none';
     if (view === 'ferr') { host.innerHTML = ferrSheet(); host.style.setProperty('--zw', (100 * zoom) + '%'); }
+    else if (view === 'ferrT') { if (!canTete()) { view = 'ferr'; return renderView(); } host.innerHTML = teteSheet(); host.style.setProperty('--zw', (100 * zoom) + '%'); }
     else if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
     else if (view === 'metre') host.innerHTML = metreHTML();
     else draw3D();
@@ -202,9 +205,9 @@
     }
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    else if (cmd === 'dxf') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.dxf', C.sheetsDXF(view === 'ferr' && window.FERR ? [{ name: 'Plan de ferraillage — ' + M.T.nom, svg: ferrSheet() }] : [{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');
+    else if (cmd === 'dxf') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.dxf', C.sheetsDXF(view === 'ferrT' ? [{ name: 'Ferraillage têtes — ' + M.T.nom, svg: teteSheet() }] : view === 'ferr' && window.FERR ? [{ name: 'Plan de ferraillage — ' + M.T.nom, svg: ferrSheet() }] : [{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');
     else if (cmd === 'ferrDxf' && window.FERR) { const r = ferrRes(); download('ferraillage-' + slug() + '.dxf', window.FERR.buildDXF('dalot', r.geom, r, { structureLabel: M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2), titre: 'BridgeAI Studios — ' + (S.projet.ouvrage || S.projet.nom || M.T.nom) }), 'application/dxf'); }
-    else if (cmd === 'svg') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + (view === 'ferr' && window.FERR ? ferrSheet() : C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap })), 'image/svg+xml');
+    else if (cmd === 'svg') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + (view === 'ferrT' ? teteSheet() : view === 'ferr' && window.FERR ? ferrSheet() : C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap })), 'image/svg+xml');
     else if (cmd === 'jsonAs') { const n = prompt('Nom du fichier', 'cadre-' + slug()); if (n) download(n.replace(/\.json$/i, '') + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json'); }
     else if (cmd === 'json') download('cadre-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json');
     else if (cmd === 'pureset') { S.bpde = {}; recompute(); }
@@ -217,12 +220,12 @@
   }
   // 3D : rotation à la souris, molette
   let drag = null;
-  MEP = C.mepAttach({ cont: $('#main'), root: () => $('#host > svg'), isSheet: () => view === 'plan' || view === 'ferr', key: () => (view === 'ferr' ? 'ferr' : 'plan'), getS: () => S, redraw: () => recompute() });
+  MEP = C.mepAttach({ cont: $('#main'), root: () => $('#host > svg'), isSheet: () => view === 'plan' || view === 'ferr' || view === 'ferrT', key: () => (view === 'ferr' ? 'ferr' : view === 'ferrT' ? 'ferrT' : 'plan'), getS: () => S, redraw: () => recompute() });
   $('#host').addEventListener('pointerdown', (ev) => { if (view !== '3d' || ev.target.closest('.f3p')) return; drag = [ev.clientX, ev.clientY, cam.yaw, cam.pitch]; ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId); });
   window.addEventListener('pointermove', (ev) => { if (!drag) return; cam.yaw = drag[2] + (ev.clientX - drag[0]) * 0.008; cam.pitch = Math.max(-1.4, Math.min(1.4, drag[3] + (ev.clientY - drag[1]) * 0.006)); draw3D(); });
   window.addEventListener('pointerup', () => { drag = null; });
   // planches : Ctrl + molette pour zoomer (comme les boutons − / ⤢ / +)
-  $('#host').addEventListener('wheel', (ev) => { if ((view !== 'plan' && view !== 'ferr') || !ev.ctrlKey) return; ev.preventDefault(); zoom = Math.max(0.5, Math.min(6, zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); $('#host').style.setProperty('--zw', (100 * zoom) + '%'); }, { passive: false });
+  $('#host').addEventListener('wheel', (ev) => { if ((view !== 'plan' && view !== 'ferr' && view !== 'ferrT') || !ev.ctrlKey) return; ev.preventDefault(); zoom = Math.max(0.5, Math.min(6, zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); $('#host').style.setProperty('--zw', (100 * zoom) + '%'); }, { passive: false });
   $('#host').addEventListener('wheel', (ev) => { if (view !== '3d') return; ev.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12))); draw3D(); }, { passive: false });
   window.addEventListener('resize', () => { if (view === '3d') draw3D(); });
   const q = new URLSearchParams(location.search).get('modele'); if (q && ['portique', 'cadre', 'pietons', 'dalot'].includes(q)) S = C.cadreNormalize(C.cadreDefaults(q === 'portique' ? null : q));

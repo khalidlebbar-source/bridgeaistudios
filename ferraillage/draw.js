@@ -168,7 +168,7 @@
     if (struct === 'dt') return { outer: F.STRUCTURES.dt.outline(g), holes: [] };
     if (struct === 'mr') return { outer: F.STRUCTURES.mr.outline(g), holes: [] };
     if (struct === 'mrV') return { outer: F.STRUCTURES.mr.outlineV(g), holes: [] };
-    if (['pieu', 'fut', 'chev', 'sem', 'gg'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
+    if (['pieu', 'fut', 'chev', 'sem', 'gg', 'tete'].includes(struct)) return { outer: F.STRUCTURES[struct].outline(g), holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
     if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
       const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
@@ -1363,6 +1363,8 @@
   function memberElevScene(ol, bars, u, o) {
     o = o || {};
     const sc = new Scene(u);
+    const T = o.top, topAt = (x) => { if (!T) return Infinity; for (let i = 1; i < T.length; i++) if (x <= T[i][0] + 1e-9) { const a = T[i - 1], b = T[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / ((b[0] - a[0]) || 1); } return T[T.length - 1][1]; };
+    const xMaxAt = (y, x0, x1) => { if (!T) return x1; if (topAt(x1) >= y) return x1; let lo = x0, hi = x1; for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (topAt(m) >= y) lo = m; else hi = m; } return lo; }, cT = o.cTop || 0.04;
     (o.ghost || []).forEach((P) => sc.poly(P, { closed: true, fill: '#e6e6e6', w: 0.8, layer: 'KLE-Contour' }));
     sc.poly(ol, { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' });
     (o.axes || []).forEach(([a, b]) => sc.line(a, b, { color: '#d000d0', w: 0.7, dash: '14 3 2 3', layer: 'KLE-Axe' }));
@@ -1371,10 +1373,10 @@
       const el = b.el; if (!el) return;
       const col = barColor(b), w = b.d >= 20 ? 1.8 : b.d >= 14 ? 1.4 : 0.9;
       let at = null;
-      (el.lines || []).forEach((L) => { const P = []; for (let i = 0; i + 1 < L.length; i += 2) P.push([L[i], L[i + 1]]); sc.poly(P, { color: col, w, layer: 'ACIERS', barId: b.id, closed: false }); if (!at) { const t = 0.15 + 0.14 * (k % 6), q = P.length > 2 ? [P[1], P[P.length - 2]] : [P[0], P[P.length - 1]]; at = [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t]; } });
+      (el.lines || []).forEach((L) => { let P = []; for (let i = 0; i + 1 < L.length; i += 2) P.push([L[i], L[i + 1]]); if (T && P.length === 2 && Math.abs(P[0][1] - P[1][1]) < 1e-9) { const xe = xMaxAt(P[0][1] + cT, Math.min(P[0][0], P[1][0]), Math.max(P[0][0], P[1][0])); if (xe <= Math.min(P[0][0], P[1][0])) return; P = [[Math.min(P[0][0], P[1][0]), P[0][1]], [xe, P[0][1]]]; } sc.poly(P, { color: col, w, layer: 'ACIERS', barId: b.id, closed: false }); if (!at) { const t = 0.15 + 0.14 * (k % 6), q = P.length > 2 ? [P[1], P[P.length - 2]] : [P[0], P[P.length - 1]]; at = [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t]; } });
       [].concat(el.rep || []).forEach((r) => {
         const n = Math.max(1, Math.floor((r.dir === 'h' ? r.y1 - r.y0 : r.x1 - r.x0) / r.step + 1e-6) + 1);
-        for (let i = 0; i < n; i++) { if (r.dir === 'h') { const y = r.y0 + i * r.step; sc.line([r.x0, y], [r.x1, y], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } else { const x = r.x0 + i * r.step; sc.line([x, r.y0], [x, r.y1], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } }
+        for (let i = 0; i < n; i++) { if (r.dir === 'h') { const y = r.y0 + i * r.step, xe = xMaxAt(y + cT, r.x0, r.x1); if (xe > r.x0) sc.line([r.x0, y], [xe, y], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } else { const x = r.x0 + i * r.step, ye = Math.min(r.y1, topAt(x) - cT); if (ye > r.y0) sc.line([x, r.y0], [x, ye], { color: col, w: 0.7, layer: 'ACIERS', barId: b.id }); } }
         if (!at) { const t = 0.15 + 0.14 * (k % 6); at = r.dir === 'h' ? [(r.x0 + r.x1) / 2, r.y0 + (r.y1 - r.y0) * t] : [r.x0 + (r.x1 - r.x0) * t, (r.y0 + r.y1) / 2]; }
       });
       if (at) { const side = o.tagSide || 1, bx = o.bbox || [0, 0, 1, 1], to = o.vertical ? [side > 0 ? bx[2] + 0.5 : bx[0] - 0.5, at[1] + (k % 2 ? 0.15 : -0.15)] : [at[0] + 0.4, bx[3] + 0.45 + 0.25 * (k % 2)]; dalleTag(sc, at, to, b, nbLab(b), u); k++; }

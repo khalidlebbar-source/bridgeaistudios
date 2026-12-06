@@ -1480,8 +1480,55 @@
     },
   };
   const fr1 = (v) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+  /* Tête de dalot / cadre en U (plans KLE « TÊTE — FERRAILLAGE », PK7+130) : radier de tête, voiles latéraux (murs en U), parafouille.
+     Coupe transversale A-A : x de 0 à W = Wi + 2e (Wi : ouverture entre voiles), y de 0 (sous-face du radier) à er + Hv (dessus des voiles).
+     Voiles en console sur le radier : M = 1,35·Ka·γ·Hv³/6 + 1,5·Ka·q·Hv²/2 (Ka = 0,33, γ = 20 kN/m³, q = 10 kN/m²). */
+  const tete = {
+    id: 'tete', label: 'Tête de dalot (U)',
+    fields: [fld('Wi', 'Largeur intérieure', 6, 1, 30), fld('e', 'Épaisseur des voiles', 0.25, 0.2, 0.6), fld('er', 'Épaisseur du radier', 0.25, 0.2, 0.8), fld('H1', 'Hauteur des voiles côté ouvrage', 2.5, 0.5, 8), fld('H2', 'Hauteur en about', 1.2, 0.3, 8), fld('La', 'Longueur de la tête', 3, 0.5, 15), fld('hp', 'Profondeur de la parafouille', 0.8, 0, 2)],
+    derive(g) { const W = r3(g.Wi + 2 * g.e), Hv = r3(Math.max(g.H1, g.H2)); return Object.assign({}, g, { W, Hv, Bext: W, Hext: r3(g.er + Hv) }); },
+    validate() { return []; },
+    outline(g) { const d = this.derive(g), { W, e, er } = d, H = er + d.Hv; return [[0, 0], [W, 0], [W, H], [W - e, H], [W - e, er], [e, er], [e, H], [0, H]]; },
+    propose(g0, params) {
+      const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cTete || 0.04, { W, e, er, La, Hv, H1, H2 } = g, bars = []; let id = 0;
+      const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
+      const H = er + Hv, Hm = (H1 + H2) / 2, M = 1.35 * 0.33 * 20 * Hv ** 3 / 6 + 1.5 * 0.33 * 10 * Hv * Hv / 2, dd = e - c - 0.012, As = M / (0.9 * dd * 435e3);
+      let dV = 10, eV = 0.20; for (const d of [10, 12, 14, 16, 20]) { const ee = Math.floor(Math.PI * d * d / 4e6 / As / 0.025) * 0.025; dV = d; eV = Math.max(0.10, Math.min(0.20, ee)); if (ee >= 0.125) break; }
+      const dR = Math.max(10, er >= 0.30 ? 12 : 10), mR = encM(dR), mV = encM(dV), lr = r3(Math.max(0.40, 40 * dV / 1000)), nL = Math.max(2, Math.floor((La - 2 * c) / 0.20) + 1);
+      const yRi = c + mR / 2, yRs = er - c - mR / 2, mir = (P) => P.map((q) => [r3(W - q[0]), q[1]]);
+      // radier : nappes inférieure et supérieure (transversale avec retours dans les voiles ; longitudinale)
+      const pRi = [[c, r3(er + 0.30)], [c, yRi], [W - c, yRi], [W - c, r3(er + 0.30)]];
+      mk({ grp: 'RADIER', role: 'Nappe inférieure transversale (retours dans les voiles)', d: dR, kind: 'reparti', esp: 0.20, distLen: r3(La - 2 * c), mult: 1, segs: segsOf(pRi), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: pRi }], tag: { seg: 1, t: 0.4 } }, plan: { y: 'inf', dir: 'T' } });
+      mk({ grp: 'RADIER', role: 'Nappe inférieure longitudinale', d: dR, kind: 'reparti', esp: 0.20, distLen: r3(W - 2 * c), mult: 1, segs: [{ l: r3(La - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + 0.05, r3(yRi + mR)], [W - c - 0.05, r3(yRi + mR)]] }], tag: 1 }, plan: { y: 'inf', dir: 'L' } });
+      mk({ grp: 'RADIER', role: 'Nappe supérieure transversale', d: dR, kind: 'reparti', esp: 0.20, distLen: r3(La - 2 * c), mult: 1, segs: [{ l: r3(W - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yRs], [W - c, yRs]] }], tag: { seg: 0, t: 0.6 } }, plan: { y: 'sup', dir: 'T' } });
+      mk({ grp: 'RADIER', role: 'Nappe supérieure longitudinale', d: dR, kind: 'reparti', esp: 0.20, distLen: r3(W - 2 * e), mult: 1, segs: [{ l: r3(La - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[e + 0.05, r3(yRs - mR)], [W - e - 0.05, r3(yRs - mR)]] }], tag: -1 }, plan: { y: 'sup', dir: 'L' } });
+      // voiles : verticaux face terre (porteurs, ancrés en L dans le radier), face intérieure, horizontaux, chapeaux de tête
+      const xo = c + mR + mV / 2, xi = e - c - mV / 2, pO = [[r3(xo + lr), r3(yRi + mR)], [xo, r3(yRi + mR)], [xo, r3(H - c)]], pI = [[xi, r3(c + mR + 0.05)], [xi, r3(H - c)]];
+      mk({ grp: 'VOILES', role: 'Verticaux face terre (M = ' + fr1(M) + ' kN·m/m)', d: dV, kind: 'reparti', esp: eV, distLen: r3(La - 2 * c), mult: 2, moy: true, segs: segsOf([[xo + lr, 0], [xo, 0], [xo, r3(Hm + er - c - yRi - mR)]]), hooks: [0, 0], sides: [1, -1],
+        place: { items: [{ pts: pO }, { pts: mir(pO) }], tag: { seg: 1, t: 0.6 } }, el: { rep: { x0: c, x1: La - c, y0: er, y1: H, step: eV, dir: 'v' } } });
+      mk({ grp: 'VOILES', role: 'Verticaux face intérieure', d: 10, kind: 'reparti', esp: 0.20, distLen: r3(La - 2 * c), mult: 2, moy: true, segs: [{ l: r3(Hm + er - 2 * c - mR - 0.05), a: 90 }], hooks: [0, 0], sides: [1, -1],
+        place: { items: [{ pts: pI }, { pts: mir(pI) }], tag: { seg: 0, t: 0.5 } } });
+      const nH = Math.max(2, Math.floor((Hm - 0.10) / 0.20) + 1);
+      mk({ grp: 'VOILES', role: 'Horizontaux (2 faces)', d: 10, kind: 'unite', count: nH, mult: 4, segs: [{ l: r3(La - 2 * c + (g.ret || 0)), a: 0 }], hooks: [0, 0], sides: [1, -1],
+        place: { dots: [{ mode: 'poly', pts: [[r3(xo + mV), r3(er + 0.10)], [r3(xo + mV), r3(H - c - 0.10)]] }, { mode: 'poly', pts: [[r3(xi - mV), r3(er + 0.10)], [r3(xi - mV), r3(H - c - 0.10)]] }], tag: 1 },
+        el: { lines: Array.from({ length: nH }, (_, k) => [c, r3(er + 0.10 + k * 0.20), La - c, r3(er + 0.10 + k * 0.20)]) } });
+      const pC = [[xo, r3(H - c - 0.30)], [xo, r3(H - c)], [xi, r3(H - c)], [xi, r3(H - c - 0.30)]];
+      mk({ grp: 'VOILES', role: 'Chapeaux en tête de voile', d: 10, kind: 'reparti', esp: 0.20, distLen: r3(La - 2 * c), mult: 2, segs: segsOf(pC), hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: pC }, { pts: mir(pC) }], tag: { seg: 1, t: 0.5 } } });
+      // parafouille en extrémité de radier (et retours)
+      if (g.hp > 0) {
+        const hp = g.hp, wp = 0.30, nP = Math.max(2, Math.floor((W - 2 * c) / 0.20) + 1);
+        mk({ grp: 'PARAFOUILLE', role: 'Cadres de la parafouille (0,30 × ' + fmtCote(hp) + ')', d: 10, kind: 'unite', count: nP, mult: 1, esp: 0.20, segs: segsOf([[c, 0], [c, -r3(hp + er - 2 * c)], [wp - c, -r3(hp + er - 2 * c)], [wp - c, 0]]), hooks: [0, 0], sides: [1, -1], place: {},
+          elP: { rep: { x0: c, x1: W - c, y0: -hp + c, y1: er - c, step: 0.20, dir: 'v' } } });
+        mk({ grp: 'PARAFOUILLE', role: 'Filants de la parafouille', d: 12, kind: 'unite', count: 4, mult: 1, segs: [{ l: r3(W - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: {},
+          elP: { lines: [[c, -hp + c, W - c, -hp + c], [c, -hp / 2, W - c, -hp / 2]] } });
+      }
+      bars.forEach((q) => { q.M = M; });
+      return bars;
+    },
+  };
 
-  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg };
+
+  const STRUCTURES = { murT, dalot, dalle, poutre, hourdis, entretoise, dt, mr, pieu, fut, chev, sem, gg, tete };
 
   function defaults(struct) {
     const g = {};
