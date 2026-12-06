@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('ferrPar', 'Enrobages et recouvrement (questions du projeteur)', 'edit') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -1680,7 +1680,8 @@
     renderView(); renderRibbon();
   }
   let lastGraphic = 'plan';
-  function setView(v) { if (v !== view) picked = false; view = v; UPD.delete(v); closeCote(); if (ANN.on && !(v.startsWith('plan') || v.startsWith('cof:'))) annBar(false); else if (ANN.on) setTimeout(() => annBar(true), 0); if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
+  function setView(v) { if (FER_V[v] && !S.ferrPar && !ferrAsked) setTimeout(() => ferrParDialog(), 400);
+    if (v !== view) picked = false; view = v; UPD.delete(v); closeCote(); if (ANN.on && !(v.startsWith('plan') || v.startsWith('cof:'))) annBar(false); else if (ANN.on) setTimeout(() => annBar(true), 0); if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
 
   /* ───────── Justification : chaîne des modules du site (méthodologie KLE, parties B à F) ───────── */
   const JZ = { key: null, sum: null, err: null, busy: false, map: null, id: 0, worker: null, cb: {} };
@@ -2168,6 +2169,7 @@
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
       case 'zipAll': dossierDialog(); return;
+      case 'ferrPar': ferrParDialog(); return;
       case 'verif': verifDossier().then((r) => verifReport(r)); return;
       case 'consist': consistUI(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
@@ -2712,6 +2714,27 @@
       <footer><button type="button" data-x>Fermer</button>${onGo ? '<button type="button" class="pri" data-go>Exporter quand même</button>' : ''}</footer></div>`;
     document.body.appendChild(d);
     d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (ev.target === d || (b && b.dataset.x != null)) d.remove(); else if (b && b.dataset.v) { d.remove(); setView(b.dataset.v); } else if (b && b.dataset.go != null) { d.remove(); onGo(); } });
+  }
+  /* Questions du projeteur avant tout ferraillage : enrobages (élévations, fondations) et recouvrement — repris dans les calculs et le NOTA */
+  let ferrAsked = false;
+  function ferrParDialog(then) {
+    if ($('.dlg-back')) return; ferrAsked = true;
+    const f = S.ferrPar || { c: 0.03, cf: 0.05, recouv: 50 }, cm = (v) => String(Math.round(v * 1000) / 10).replace('.', ',');
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<form class="dlg" role="dialog" aria-modal="true" aria-label="Enrobages et recouvrement"><h3>Avant le ferraillage</h3>
+      <p class="dlgp">Comme pour votre projeteur : l’enrobage et la longueur de recouvrement à retenir. Ils sont appliqués à toutes les planches de ferraillage et écrits dans chaque NOTA.</p>
+      <fieldset><legend>Enrobage des élévations</legend>${[[0.03, '3 cm (par défaut)'], [0.035, '3,5 cm'], [0.05, '5 cm (milieu très agressif, bord de mer)']].map(([v, l]) => `<label class="dr"><input type="radio" name="c" value="${v}"${Math.abs(f.c - v) < 1e-4 ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+      <label class="dl">Enrobage des fondations (cm)<input name="cf" inputmode="decimal" value="${cm(f.cf)}"></label>
+      <fieldset><legend>Recouvrement / scellement</legend>${[[50, '50 Ø (par défaut)'], [40, '40 Ø'], [60, '60 Ø']].map(([v, l]) => `<label class="dr"><input type="radio" name="r" value="${v}"${f.recouv === v ? ' checked' : ''}><span>${l}</span></label>`).join('')}</fieldset>
+      <footer><button type="button" data-x>Plus tard</button><button type="submit" class="pri">Appliquer au dossier</button></footer></form>`;
+    document.body.appendChild(d);
+    const fm = d.querySelector('form'), close = () => d.remove();
+    d.querySelector('[data-x]').addEventListener('click', close);
+    fm.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
+    fm.addEventListener('submit', (ev) => { ev.preventDefault();
+      const c = +(fm.querySelector('input[name=c]:checked') || { value: 0.03 }).value, cf = parseFloat(String(fm.cf.value).replace(',', '.')) / 100, r = +(fm.querySelector('input[name=r]:checked') || { value: 50 }).value;
+      S.ferrPar = { c, cf: cf >= 0.02 && cf <= 0.12 ? cf : 0.05, recouv: r }; close();
+      dosNext = { lab: 'Enrobages et recouvrement', txt: cm(c) + ' / ' + cm(S.ferrPar.cf) + ' cm, ' + r + ' Ø' }; S = C.normalize(S); recompute(true); if (then) then(); });
   }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';

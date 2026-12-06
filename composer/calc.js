@@ -207,6 +207,7 @@
         Object.keys(m).slice(0, 200).forEach((id) => { const o = m[id] || {}, d = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40].includes(+o.d) ? +o.d : 0, e = +o.esp > 0.04 && +o.esp <= 2 ? Math.round(+o.esp * 1000) / 1000 : 0; const nn = +o.n >= 1 && +o.n <= 5000 ? Math.round(+o.n) : 0; if (d || e || nn) q[String(id).slice(0, 8)] = Object.assign({}, d ? { d } : {}, e ? { esp: e } : {}, nn ? { n: nn } : {}); });
         if (Object.keys(q).length) fo[k] = q; });
       out.ferrOver = fo; }
+    { const f = out.ferrPar; out.ferrPar = f && typeof f === 'object' && +f.c >= 0.02 && +f.c <= 0.10 ? { c: Math.round(+f.c * 1000) / 1000, cf: +f.cf >= 0.02 && +f.cf <= 0.12 ? Math.round(+f.cf * 1000) / 1000 : 0.05, recouv: [30, 40, 45, 50, 60].includes(+f.recouv) ? +f.recouv : 50 } : null; }   // enrobages et recouvrement fixés par l'ingénieur
     { const fa = {}, src = out.ferrAdd && typeof out.ferrAdd === 'object' ? out.ferrAdd : {}, DI = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];   // repères ajoutés par l'utilisateur
       ['dalle', 'poutre', 'hourdis', 'entretoise', 'dt', 'mr', 'piles', 'culees', 'pieux', 'corn', 'tete'].forEach((k) => { const L = Array.isArray(src[k]) ? src[k] : []; const q = [];
         L.slice(0, 60).forEach((x) => { if (!x || typeof x !== 'object') return; const d = DI.includes(+x.d) ? +x.d : 0, Lb = +x.L; if (!d || !(Lb > 0 && Lb <= 60)) return;
