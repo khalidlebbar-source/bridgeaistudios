@@ -548,5 +548,89 @@
     return s + '</svg>';
   }
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
+  /* ───────── PLAN DE FERRAILLAGE (dalots, cadres fermés) — mêmes principes que le plan de coffrage :
+     format automatique A0/A1/A2 (ou imposé), écritures NF EN ISO 3098-0, titres au-dessus des vues, vues déplaçables (mise en page),
+     NOTA et cartouche A4 en bas à droite, format en bas à droite du cartouche.
+     F : moteur de ferraillage (window.FERR / ferraillage/*.js), R : résultat F.compute('dalot', …). */
+  function ferrSheetSVG(M, F, R, opt) { opt = opt || {}; return withFmt(opt, () => ferrSheetSVG_(M, F, R, opt)); }
+  function ferrSheetSVG_(M, F, R, opt) {
+    const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params;
+    const nota = ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
+      'Recouvrements : ' + p.recouv + ' Ø.', 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.'].join('\n');
+    let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
+      + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
+      + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R_(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
+    const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
+    if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
+    s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
+      + T(cart[0] + 105, cart[1] + 140, 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
+    const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
+    // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
+    const n_ = TXC.n, kq = n_ / 4.9, rowH = n_ * 1.9, kc = n_ / 9.5;   // kc : mm papier par px de croquis (texte des croquis à la hauteur normalisée)
+    const cols = [['N°', 10], ['Désignation', 105], ['Ø', 16], ['Nb / élém.', 22], ['Nb élém.', 17], ['Total', 18], ['Esp.', 16], ['L unit.', 20], ['Façonnage', 0], ['L tot. (m)', 22], ['Masse (kg)', 22]].map(([t, w]) => [t, w ? w * kq : 150 * kc + 4]);
+    const TW = cols.reduce((a, c) => a + c[1], 0), rh = Math.max(rowH, 40 * kc + 2), hh = rowH * 1.3;
+    const col = (id) => { const i = R.bars.findIndex((b) => b.id === id); return F.barColor(R.bars[i], i); };
+    const tab = (x0, y0) => {
+      let o = `<g data-tag="nomenclature">` + T(x0 + TW / 2, y0 + TXC.t, 'NOMENCLATURE DES ACIERS', { fs: TXC.t, a: 'middle', b: true });
+      let y = y0 + TXC.t * 1.6, x = x0;
+      o += R_(x0, y, TW, hh, 'fill:#f1f3f6;stroke:#1e1e1e;stroke-width:.35');
+      cols.forEach(([t, w]) => { o += T(x + w / 2, y + hh * 0.68, t, { fs: n_, a: 'middle', b: true }) + L(x, y, x, y + hh + R.rows.length * rh); x += w; });
+      o += L(x0 + TW, y, x0 + TW, y + hh + R.rows.length * rh); y += hh;
+      R.rows.forEach((row) => {
+        const b = R.bars.find((q) => q.id === row.barId) || {}, cells = [row.id, b.role || row.type, 'HA' + row.d, String(row.parElem), String(row.nbElem), String(row.total), row.kind === 'densite' ? row.esp + '/m²' : row.esp.toFixed(2), row.L.toFixed(2), '', row.Ltot.toFixed(1), row.masse.toFixed(1)];
+        x = x0; o += L(x0, y, x0 + TW, y, 0.2);
+        cells.forEach((c, j) => {
+          const w = cols[j][1];
+          if (j === 8) o += `<svg x="${(x + 2).toFixed(2)}" y="${(y + (rh - 40 * kc) / 2).toFixed(2)}" width="${(150 * kc).toFixed(2)}" height="${(40 * kc).toFixed(2)}" viewBox="0 0 150 40">${F.croquisSVG(row.shape, col(row.barId), 150, 40).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>`;
+          else o += T(j === 1 ? x + 1.5 : x + w / 2, y + rh / 2 + n_ * 0.36, j === 1 ? fit(c, w - 3, n_) : c, { fs: n_, a: j === 1 ? null : 'middle', b: j === 0 });
+          x += w;
+        });
+        y += rh;
+      });
+      o += L(x0, y, x0 + TW, y, 0.35);
+      // récapitulatif par diamètre
+      y += rowH; const rc = R.recap.lignes.filter((l) => l.masse > 0), cw = 30 * kq, lw = 40 * kq, RW = lw + cw * (rc.length + 1);
+      o += T(x0 + RW / 2, y + TXC.t, 'RÉCAPITULATIF DES ACIERS', { fs: TXC.t, a: 'middle', b: true }); y += TXC.t * 1.6;
+      [['HA Ø', (l) => String(l.d), 'TOTAL'], ['Poids (kg/ml)', (l) => l.ml.toFixed(3), ''], ['Longueur (m)', (l) => (l.longueur || 0).toFixed(1), R.recap.longueur.toFixed(1)], ['Poids (kg)', (l) => (l.masse || 0).toFixed(1), R.recap.total.toFixed(1)]].forEach(([lab, fn, tot], ri) => {
+        o += R_(x0, y, RW, rowH, ri === 0 ? 'fill:#f1f3f6;stroke:#1e1e1e;stroke-width:.3' : 'fill:none;stroke:#1e1e1e;stroke-width:.3') + T(x0 + 1.5, y + rowH * 0.66, lab, { fs: n_, b: ri === 0 || ri === 3 });
+        rc.forEach((l, j) => { o += L(x0 + lw + j * cw, y, x0 + lw + j * cw, y + rowH, 0.2) + T(x0 + lw + j * cw + cw / 2, y + rowH * 0.66, fn(l), { fs: n_, a: 'middle', b: ri === 0 || ri === 3 }); });
+        o += L(x0 + lw + rc.length * cw, y, x0 + lw + rc.length * cw, y + rowH, 0.3) + T(x0 + lw + rc.length * cw + cw / 2, y + rowH * 0.66, tot, { fs: n_, a: 'middle', b: true });
+        y += rowH;
+      });
+      return { svg: o + '</g>', h: y - y0, w: Math.max(TW, RW) };
+    };
+    const tb0 = tab(0, 0), xt = X1 - tb0.w;
+    s += tab(xt, Y0).svg;
+    // ── vues ferraillées (moteur FERR) : rendues en unités du moteur, texte au corps normalisé, placées comme les vues du coffrage ──
+    const kmm = TXC.n / 11;   // mm papier par unité du moteur (texte nominal du moteur : 11)
+    const view = (build, titre) => (e) => {
+      const sp = (1000 / e) / kmm, sc = build(1 / sp); if (!sc) return null;
+      const inner = F.toSVG(sc, sp, { pad: 4 }), vb = inner.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/), W = +vb[1], H = +vb[2];
+      const tbh = (TXC.t + TXC.n * 1.6) / kmm + (opt.tgap != null ? opt.tgap : 8) / kmm;   // bande du titre, au-dessus du dessin
+      const body = inner.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+      const ttl = `<g class="vtitle" data-a="${(W / 2).toFixed(2)} ${(-tbh + TXC.t / kmm).toFixed(2)}"><text x="${(W / 2).toFixed(2)}" y="${(-tbh + TXC.t / kmm).toFixed(2)}" font-size="${(TXC.t / kmm).toFixed(2)}" text-anchor="middle" data-l="titre">${esc(titre)}</text><text x="${(W / 2).toFixed(2)}" y="${(-tbh + (TXC.t + TXC.n * 1.35) / kmm).toFixed(2)}" font-size="${(TXC.n / kmm).toFixed(2)}" text-anchor="middle" data-l="echelle">Ech:1/${e}</text></g>`;
+      return { vb: [0, -tbh, W, H + tbh], body: ttl + `<g font-family="Arial, sans-serif">${body}</g>`, wmm: W * kmm, hmm: (H + tbh) * kmm };
+    };
+    const putV = (mk, box, scales, id, tag) => {
+      const [bx, by, bw, bh] = box, ov = (opt.mise && opt.mise[id]) || {};
+      if (ov.e) scales = [ov.e];
+      let best = null;
+      for (const e of scales) { const q = mk(e); if (!q) return; best = Object.assign({ e }, q); if (q.wmm <= bw && q.hmm <= bh) break; }
+      const fit_ = !!ov.e || (best.wmm <= bw && best.hmm <= bh), w = fit_ ? best.wmm : bw, h = fit_ ? best.hmm : bh;
+      const x = bx + (bw - w) / 2 + (ov.dx || 0), y = by + (bh - h) / 2 + (ov.dy || 0);
+      if (REC) REC.push({ id, e: best.e, fit: fit_, user: !!ov.e });
+      const svg = `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${best.vb.map((v) => v.toFixed(2)).join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${tag}" data-vid="${id}" data-ech="${best.e}"><rect x="${best.vb[0]}" y="${best.vb[1]}" width="${best.vb[2]}" height="${best.vb[3]}" style="fill:transparent;stroke:none"/>${best.body}</svg>`;
+      s += rot(svg, ov.r, x, y, w, h, best.vb);
+    };
+    const SC = [10, 20, 25, 50, 75, 100, 125, 150, 200];
+    const wv = Math.max(80, xt - X0 - 3 * GAP);
+    putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), 'COUPE TRANSVERSALE — FERRAILLAGE'), [X0, Y0, wv, 0.6 * AH], SC, 'fT', 'ferrT');
+    putV(view((u) => F.longiScene('dalot', g, R.bars, p, u), 'COUPE LONGITUDINALE A-A — FERRAILLAGE'), [X0, Y0 + 0.6 * AH + GAP, wv, 0.4 * AH - GAP], SC, 'fL', 'ferrL');
+    if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });   // nomenclature trop haute pour ce format
+    return s + '</svg>';
+  }
+  const R_ = (x, y, w, h, st) => R(x, y, w, h, st);
+
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, ferrSheetSVG, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
 });
