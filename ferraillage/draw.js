@@ -162,6 +162,20 @@
   function outline(struct, g) {
     if (struct === 'murT') return { outer: F.STRUCTURES.murT.outline(g).outer, holes: [] };
     const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
+    if (g.sems) {   // portique : contour unique — semelles, piédroits, traverse (goussets supérieurs seulement)
+      const S = g.sems, out = [[S[0].x0, 0], [S[0].x1, 0], [S[0].x1, er]];
+      cells.forEach((a, j) => {
+        const b = a + O;
+        out.push([a, er]);
+        if (G > 0.001) out.push([a, Hext - et - G], [a + G, Hext - et], [b - G, Hext - et], [b, Hext - et - G]); else out.push([a, Hext - et], [b, Hext - et]);
+        out.push([b, er]);
+        const q = S[j + 1];
+        if (j < cells.length - 1) out.push([q.x0, er], [q.x0, 0], [q.x1, 0], [q.x1, er]);
+        else out.push([q.x0, er], [q.x0, 0], [q.x1, 0], [q.x1, er]);
+      });
+      out.push([Bext, er], [Bext, Hext], [0, Hext], [0, er], [S[0].x0, er]);
+      return { outer: F.cleanPath(out), holes: [] };
+    }
     const hole = (a) => { const b = a + O; return G > 0.001
       ? [[a, er + G], [a + G, er], [b - G, er], [b, er + G], [b, Hext - et - G], [b - G, Hext - et], [a + G, Hext - et], [a, Hext - et - G]]
       : [[a, er], [b, er], [b, Hext - et], [a, Hext - et]]; };
@@ -390,7 +404,7 @@
   function ferr3DSVG(struct, g, bars, rows, cam, opt) {
     opt = opt || {};
     const L0 = g.L, L = opt.zmax ? Math.min(L0, opt.zmax) : L0, Bext = g.Bext, c = 0.05, hide = opt.hide || {};   // zmax : tranche du plot (lisibilité)
-    const grp = (id) => (+id < 10 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');
+    const grp = (id) => (+id < 10 || +id >= 30 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');   // radier ou semelles (portique : 1-7, 31-37)
     const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : -Math.cos(phi);
     const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
     // copies : ensemble de l'ouvrage — plots successifs (dz) et blocs juxtaposés (dxs, le long des têtes) ; [[0, 0]] = un plot
@@ -1099,7 +1113,7 @@
     if (struct !== 'murT' && struct !== 'dalot') return null;
     const sc = new Scene(u), L = g.L, bp = struct === 'murT' ? (g.bp || 0) : 0;
     // tranches de béton coupées : semelle du mur, ou radier + traverse du dalot (coupe dans l'axe de la cellule)
-    const slabs = struct === 'murT' ? [[0, g.hCut]] : [[0, g.er], [g.Hext - g.et, g.Hext]];
+    const slabs = struct === 'murT' ? [[0, g.hCut]] : g.sems ? [[g.Hext - g.et, g.Hext]] : [[0, g.er], [g.Hext - g.et, g.Hext]];
     const hc = slabs[slabs.length - 1][1];
     const Ls = Math.min(1.5, L / 2), brk = L > 2 * Ls + 0.05, gap = brk ? 0.3 : 0;
     const wins = brk ? [[0, Ls], [L - Ls, L]] : [[0, L]];
@@ -1115,9 +1129,9 @@
       if (bp > 0) { sc.poly([[Z(a), -bp], [Z(b), -bp]], { w: 0.8 }); hatchRect(sc, Z(a), -bp, Z(b), 0, Math.max(0.04, 9 * u)); }
     });
     slabs.forEach(([y0, y1]) => { sc.line([Z(0), y0], [Z(0), y1], { w: 1.1 }); sc.line([Z(L), y0], [Z(L), y1], { w: 1.1 }); });
-    if (struct === 'dalot') wins.forEach(([a, b]) => sc.poly([[Z(a), g.er], [Z(b), g.er], [Z(b), g.Hext - g.et], [Z(a), g.Hext - g.et]], { closed: true, stroke: false, w: 0, fill: 'none' }));
+    if (struct === 'dalot' && !g.sems) wins.forEach(([a, b]) => sc.poly([[Z(a), g.er], [Z(b), g.er], [Z(b), g.Hext - g.et], [Z(a), g.Hext - g.et]], { closed: true, stroke: false, w: 0, fill: 'none' }));
     if (brk) [Ls, Ls + gap].forEach((zd) => {
-      const y0 = -bp - 0.06, y1 = hc + 0.06, k = 0.04;
+      const y0 = slabs[0][0] - bp - 0.06, y1 = hc + 0.06, k = 0.04;
       sc.poly([[zd, y0], [zd, (y0 + y1) / 2 - k], [zd + k * 0.8, (y0 + y1) / 2 - k / 3], [zd - k * 0.8, (y0 + y1) / 2 + k / 3], [zd, (y0 + y1) / 2 + k], [zd, y1]], { w: 0.8, color: DIM, layer: 'KLE-Cotation' });
     });
     // découpe d'une polyligne (en z réel) suivant les fenêtres visibles
@@ -1175,7 +1189,7 @@
     const bb = bounds(sc);
     // cotes (épaisseur à la coupe, L du plot) et titre, à l'extérieur du repérage
     // plans KLE (ADFER) : pas de cotes sur les coupes ferraillées
-    sc.text([(Z(0) + Z(L)) / 2, bb[1] - 12 * u], struct === 'murT' ? 'Coupe A-A — x = ' + F.fmtCote(g.xCut) + ' m depuis l’arête du patin' : 'Coupe A-A — dans l’axe de la cellule (radier et traverse)', { h: 10, color: DIM, italic: true });
+    sc.text([(Z(0) + Z(L)) / 2, bb[1] - 12 * u], struct === 'murT' ? 'Coupe A-A — x = ' + F.fmtCote(g.xCut) + ' m depuis l’arête du patin' : (g.sems ? 'Coupe A-A — dans l’axe de la cellule (traverse)' : 'Coupe A-A — dans l’axe de la cellule (radier et traverse)'), { h: 10, color: DIM, italic: true });
     return sc;
   }
 

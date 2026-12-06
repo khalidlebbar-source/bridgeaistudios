@@ -62,13 +62,12 @@
 
   /* ───────── Onglets, vues ───────── */
   function renderBar() {
-    const T = [['plan', 'Plan de coffrage']].concat(S.cadre.type !== 'portique' ? [['ferr', 'Plan de ferraillage']] : [], [['3d', 'Vue 3D'], ['metre', 'Métré & estimation']]);
-    if (view === 'ferr' && S.cadre.type === 'portique') view = 'plan';
+    const T = [['plan', 'Plan de coffrage'], ['ferr', 'Plan de ferraillage'], ['3d', 'Vue 3D'], ['metre', 'Métré & estimation']];
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
       + (view === '3d' && can3F() ? '<span class="sep"></span><button type="button" class="btn' + (v3 === 'beton' ? ' on' : '') + '" data-cmd="v3:beton">Béton</button> <button type="button" class="btn' + (v3 === 'ferr' ? ' on' : '') + '" data-cmd="v3:ferr">Ferraillage</button>'
-        + (v3 === 'ferr' ? ' ' + [['radier', 'Radier'], ['piedroits', 'Piédroits'], ['traverse', 'Traverse']].map(([k, l]) => `<button type="button" class="btn${f3.hide[k] ? '' : ' on'}" data-cmd="f3:${k}" title="Afficher / masquer">${l}</button>`).join(' ')
+        + (v3 === 'ferr' ? ' ' + [['radier', S.cadre.type === 'portique' ? 'Semelles' : 'Radier'], ['piedroits', 'Piédroits'], ['traverse', 'Traverse']].map(([k, l]) => `<button type="button" class="btn${f3.hide[k] ? '' : ' on'}" data-cmd="f3:${k}" title="Afficher / masquer">${l}</button>`).join(' ')
           + ' ' + [['tranche', 'Tranche 1,50 m'], ['plot', 'Plot'], ['ouvrage', 'Ouvrage entier']].map(([k, l]) => `<button type="button" class="btn${f3.mode === k ? ' on' : ''}" data-cmd="f3m:${k}">${l}</button>`).join(' ') : '') : '')
-      + (view === 'ferr' && window.FERR ? '<span class="sep"></span><button type="button" class="btn" data-cmd="ferrDxf" title="DXF du moteur de ferraillage (calques KLE, barres cintrées)">DXF aciers (KLE)</button> <a class="btn" href="' + ferrLink() + '" target="_blank" rel="noopener" title="Changer un diamètre, un espacement, l’enrobage…">Modifier les aciers</a>' : '')
+      + (view === 'ferr' && window.FERR ? '<span class="sep"></span><button type="button" class="btn" data-cmd="ferrDxf" title="DXF du moteur de ferraillage (calques KLE, barres cintrées)">DXF aciers (KLE)</button>' + (S.cadre.type === 'portique' ? '' : ' <a class="btn" href="' + ferrLink() + '" target="_blank" rel="noopener" title="Changer un diamètre, un espacement, l’enrobage…">Modifier les aciers</a>') : '')
       + '<span class="sp"></span><a class="btn" href="composer.html">Nouveau</a> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <button type="button" class="btn" data-cmd="jsonAs">Enregistrer sous</button> <span class="sep"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button>';
   }
   function metreHTML() {
@@ -91,6 +90,10 @@
     // espacement mesuré le long de l'axe de l'ouvrage ; hauteurs inchangées
     const kb = (M && M.geo && M.geo.kb) || 1, r3 = (v) => Math.round(1000 * v) / 1000;
     const g = { n: Math.min(4, c.n), O: r3(c.O * kb), Hi: c.H, et: c.et, ep: r3(c.ep * kb), er: c.er, ei: r3(c.ei * kb), g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000, biais: c.biais || 100 };
+    if (c.type === 'portique' && M && M.geo && M.geo.sem && M.geo.sem.length) {   // portique : semelles sous les piédroits, pas de radier
+      g.er = c.sem.e; g.sems = M.geo.sem.slice(0, g.n + 1).map((q) => ({ x0: r3(q.x * kb), x1: r3((q.x + q.B) * kb) }));
+      if (g.sems.length === g.n + 1 && c.n > g.n) g.sems[g.n] = (() => { const q = M.geo.sem[c.n]; return { x0: r3((q.x - (c.n - g.n) * (c.O + c.ei)) * kb), x1: r3((q.x + q.B - (c.n - g.n) * (c.O + c.ei)) * kb) }; })();
+    }
     return Object.assign(F.defaults('dalot'), g);
   }
   /* aciers modifiés dans le module ferraillage (onglet ouvert par « Modifier les aciers ») : repris ici et rangés dans le projet (S.ferr) */
@@ -126,10 +129,10 @@
   }
   /* vue 3D : béton, ou ferraillage (dalots et cadres fermés) — filtres par élément et tranche de 1,50 m pour la lisibilité */
   let v3 = 'beton'; const f3 = { hide: {}, mode: 'tranche', solo: null };   // mode : tranche (1,50 m) | plot | ouvrage ; solo : repère affiché seul (nappe par nappe)
-  const can3F = () => S.cadre.type !== 'portique' && window.FERR && window.FERR.ferr3DSVG;
+  const can3F = () => window.FERR && window.FERR.ferr3DSVG;
   /* panneau « nappe par nappe » : chaque repère s'affiche ou se masque, ou s'affiche seul (◀ ▶ pour parcourir les nappes) */
   function ferrPanel(r) {
-    const grp = (id) => (+id < 10 ? 'Radier' : +id < 20 ? 'Piédroits' : 'Traverse'), F = window.FERR;
+    const P_ = S.cadre.type === 'portique', grp = (id) => (+id < 10 || +id >= 30 ? (P_ ? 'Semelles' : 'Radier') : +id < 20 ? 'Piédroits' : 'Traverse'), F = window.FERR;
     let h = '<div class="f3p" style="position:absolute;right:12px;top:52px;width:250px;max-height:calc(100% - 70px);overflow:auto;background:rgba(255,255,255,.97);border:1px solid #d5dbe4;border-radius:8px;padding:8px 10px;font:12px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.08)">'
       + '<b>Nappes</b> <span style="color:#6b7383">(repères)</span><div style="display:flex;gap:4px;margin:6px 0">'
       + '<button type="button" class="btn" data-cmd="f3:all">Toutes</button><button type="button" class="btn" data-cmd="f3:none">Aucune</button><button type="button" class="btn" data-cmd="f3:prev" title="Nappe précédente, seule">◀</button><button type="button" class="btn" data-cmd="f3:next" title="Nappe suivante, seule">▶</button></div>';

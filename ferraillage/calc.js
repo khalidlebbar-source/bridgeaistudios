@@ -78,7 +78,8 @@
      16 filants des piédroits intermédiaires, 18 épingles. Traverse 20-29 : 20 nappe inf., 21 filants inf.,
      22 goussets sup., 23 nappe sup., 24 filants sup., 25 U de fermeture (joints), 29 épingles. */
   const DALOT_IDS = { RI: 1, FRI: 2, AE: 3, AI: 4, GI: 5, RS: 6, FRS: 7, U8: 8, ER: 9, CE: 10, FPE: 11, CI: 12, FPI: 13, AM: 14, CM: 15, FPM: 16, EP: 18,
-    TI: 20, FTI: 21, GS: 22, TS: 23, FTS: 24, U25: 25, ET: 29 };
+    TI: 20, FTI: 21, GS: 22, TS: 23, FTS: 24, U25: 25, ET: 29,
+    SRI: 1, SRF: 2, SRS: 6, SRFS: 7, SII: 31, SIF: 32, SIS: 36, SIFS: 37 };   // portique : semelles de rive et intermédiaires
 
   /* Diamètre du mandrin (m) pour un Ø en mm. */
   function mandrin(d, norme) {
@@ -687,7 +688,9 @@
       const n = Math.max(1, Math.min(4, Math.round(g.n || 1))), ei = g.ei != null ? g.ei : g.ep;
       const Bext = r3(n * g.O + 2 * g.ep + (n - 1) * ei), Hext = r3(g.er + g.Hi + g.et);
       const cells = Array.from({ length: n }, (_, j) => r3(g.ep + j * (g.O + ei)));   // nu intérieur gauche de chaque cellule
-      return Object.assign({}, g, { n, ei, Bext, Hext, cells, xCut: r3(cells[0] + g.O / 2) }); // coupe A-A dans l'axe de la 1re cellule
+      // portique (pas de radier) : semelles sous chaque piédroit, g.sems = [{ x0, x1 }] (abscisses de la coupe), épaisseur er
+      const sems = Array.isArray(g.sems) && g.sems.length === n + 1 ? g.sems.map((q) => ({ x0: r3(q.x0), x1: r3(q.x1) })) : null;
+      return Object.assign({}, g, { n, ei, Bext, Hext, cells, sems, xCut: r3(cells[0] + g.O / 2) }); // coupe A-A dans l'axe de la 1re cellule
     },
     validate(g) {
       const e = [];
@@ -733,7 +736,8 @@
         segs: [{ l: r3(Bext - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, y1], [Bext - c, y1]] }], tag: { seg: 0, t: 0.5 } },
         longi: { dotsZ: [{ y: y1, z0: z0(M.RI), z1: z1(M.RI) }] } }, 'RI');
       // attentes extérieures : L, retour 50Ø posé sur la nappe 1 vers la cellule, remontée l0 au-dessus de la reprise (y = er)
-      const l0e = Math.min(p.recouv * nom(D.AE), Hi - 0.1), legE = r3(Math.min(p.recouv * nom(D.AE), Bext / 2 - c));
+      const SM = g.sems;   // portique : semelles (pieds des attentes limités à la semelle)
+      const l0e = Math.min(p.recouv * nom(D.AE), Hi - 0.1), legE = r3(Math.min(p.recouv * nom(D.AE), Bext / 2 - c, SM ? SM[0].x1 - c - (c + M.CE) : Infinity));
       const yAE = c + M.RI + M.AE / 2, pAE = [[x3 - M.AE / 2 + legE, yAE], [x3, yAE], [x3, er + l0e]];
       mk({ role: 'Attentes des piédroits — face extérieure (L, recouvrement ' + fmtCote(r3(l0e)) + ' m)', d: D.AE, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2,
         segs: segsAx(pAE, M.AE), hooks: [0, 0], sides: [1, -1], place: { items: items2(pAE), tag: { seg: 1, t: 0.25 } },
@@ -830,7 +834,7 @@
         const sym = (pts, xw) => pts.map((q) => [2 * (xw + ei / 2) - q[0], q[1]]);
         const both = (mkPts) => walls.flatMap((xw) => { const P1 = mkPts(xw); return [{ pts: P1 }, { pts: sym(P1, xw) }]; });
         // attentes : L dont le pied repose sur les nappes inférieures du radier, retour vers la cellule voisine
-        const l0m = Math.min(p.recouv * nom(D.AM), Hi - 0.1), legM = r3(Math.min(p.recouv * nom(D.AM), O / 2)), yAM = yAI;
+        const l0m = Math.min(p.recouv * nom(D.AM), Hi - 0.1), legM = r3(Math.min(p.recouv * nom(D.AM), O / 2, SM ? Math.min(...SM.slice(1, -1).map((q) => r3(q.x1 - q.x0))) / 2 - c : Infinity)), yAM = yAI;
         const pAM = (xw) => { const x = xw + ca + M.AM / 2; return [[x - legM + M.AM / 2, yAM], [x, yAM], [x, er + l0m]]; };
         mk({ role: 'Attentes des piédroits intermédiaires — 2 faces (L, recouvrement ' + fmtCote(r3(l0m)) + ' m)', d: D.AM, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2 * walls.length,
           segs: segsAx(pAM(walls[0]), M.AM), hooks: [0, 0], sides: [1, -1], place: { items: both(pAM), tag: { seg: 1, t: 0.35 } },
@@ -867,6 +871,26 @@
       if (et >= 0.30 - 1e-9) {
         const ya = yTraverse + ca, yb = Hext - c, xs = cells.flatMap((x0) => [x0 + O / 4, x0 + 3 * O / 4]);
         epingles('ET', Bext * L, xs.map((x) => [[x, ya], [x, yb]]), zEp.map((z) => [[z, ya], [z, yb]]));
+      }
+      // ── PORTIQUE : pas de radier — semelles sous les piédroits (rive : 1, 2, 6, 7 ; intermédiaires : 31, 32, 36, 37) ──
+      if (SM) {
+        const RAD = new Set(['RI', 'FRI', 'RS', 'FRS', 'U8', 'ER', 'GI']);
+        for (let i = bars.length - 1; i >= 0; i--) if (RAD.has(bars[i].key)) bars.splice(i, 1);
+        const types = [['R', [SM[0], SM[SM.length - 1]]], ['I', SM.slice(1, -1)]].filter((t) => t[1].length);
+        types.forEach(([T, list]) => {
+          const W = r3(list[0].x1 - list[0].x0), nm = T === 'R' ? 'Semelles de rive' : 'Semelles intermédiaires', mI = M.RI, mS = M.RS;
+          const yI = c + mI / 2, yS = er - ca - mS / 2, yFI = c + mI + M.FRI / 2, yFS = yS - mS / 2 - M.FRS / 2;
+          const k = (s2) => 'S' + T + s2;
+          mk({ role: nm + ' — nappe inférieure transversale (droite)', d: D.RI, kind: 'reparti', esp: 0.15, distLen: lr, mult: list.length,
+            segs: [{ l: r3(W - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: list.map((q) => ({ pts: [[q.x0 + c, yI], [q.x1 - c, yI]] })), tag: { seg: 0, t: 0.5 } } }, k('I'));
+          const pS = (q) => [[q.x0 + c + mS / 2, yFI + M.FRI / 2 + mS / 2], [q.x0 + c + mS / 2, yS], [q.x1 - c - mS / 2, yS], [q.x1 - c - mS / 2, yFI + M.FRI / 2 + mS / 2]];
+          mk({ role: nm + ' — nappe supérieure transversale (U, retours fermant l’about)', d: D.RS, kind: 'reparti', esp: 0.15, distLen: lr, mult: list.length,
+            segs: segsAx(pS(list[0]), mS), hooks: [0, 0], sides: [1, -1], place: { items: list.map((q) => ({ pts: pS(q) })), tag: { seg: 1, t: 0.5 } } }, k('S'));
+          mk({ role: nm + ' — filants inférieurs', d: D.FRI, kind: 'filant', esp: 0.20, distLen: r3(W - 2 * c), mult: list.length,
+            segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: list.map((q) => ({ mode: 'poly', pts: [[q.x0 + c + M.FRI / 2, yFI], [q.x1 - c - M.FRI / 2, yFI]] })), tag: 1 } }, k('F'));
+          mk({ role: nm + ' — filants supérieurs', d: D.FRS, kind: 'filant', esp: 0.20, distLen: r3(W - 2 * c), mult: list.length,
+            segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: list.map((q) => ({ mode: 'poly', pts: [[q.x0 + c + mS + M.FRS / 2, yFS], [q.x1 - c - mS - M.FRS / 2, yFS]] })), tag: -1 } }, k('FS'));
+        });
       }
       bars.sort((a, b2) => Number(a.id) - Number(b2.id));
       return bars;
