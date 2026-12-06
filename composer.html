@@ -484,6 +484,15 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 .canvas.annmode,.canvas.annmode svg{cursor:crosshair !important}
 .canvas.annmode [data-ann]{cursor:pointer}
 .vt.vta{font-size:15px;color:#2c4a7a}
+.vrep{width:min(760px,94vw);max-height:86vh;display:flex;flex-direction:column}
+.vrep .vlist{overflow-y:auto;border:1px solid #e6eaf0;border-radius:8px;padding:4px 10px;margin-bottom:10px}
+.vrep section{padding:6px 0;border-bottom:1px solid #eef1f5}.vrep section:last-child{border-bottom:none}
+.vrep h5{margin:0;display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#1b2230}
+.vrep h5 span{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:#fff;flex:none}
+.vrep h5 span.vo{background:#1f9d55}.vrep h5 span.vw{background:#c2410c}.vrep h5 span.ve{background:#c92a2a}
+.vrep h5 button{margin-left:auto;border:1px solid #d5dbe5;background:#fff;border-radius:6px;padding:2px 9px;font:inherit;font-size:11.5px;cursor:pointer;color:#2c4a7a}
+.vrep p.ve,.vrep p.vw{margin:3px 0 0 26px;font-size:12px;line-height:1.35}.vrep p.ve{color:#c92a2a}.vrep p.vw{color:#9a3412}
+.dlgp span.ve{color:#c92a2a;font-weight:600}.dlgp span.vw{color:#c2410c;font-weight:600}.dlgp span.vo{color:#1f9d55;font-weight:600}
 .nvt{display:none}
 @media(max-width:760px){
   .topbar{overflow-x:auto;scrollbar-width:none;flex-wrap:nowrap}.topbar::-webkit-scrollbar{display:none}
@@ -808,16 +817,16 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <div id="print" aria-hidden="true"></div>
 
 <script src="composer/calc.js?v=58"></script>
-<script src="composer/draw.js?v=ze20261206"></script>
-<script src="composer/sheet.js?v=zj20261206"></script>
+<script src="composer/draw.js?v=zf20261206"></script>
+<script src="composer/sheet.js?v=zn20261206"></script>
 <script src="composer/dxf.js?v=16"></script>
 <script src="composer/xlsx.js?v=2"></script>
 <script src="composer/ifc.js?v=1"></script>
 <script src="composer/hades.js?v=1"></script>
 <script src="composer/view3d.js?v=44"></script>
 <script src="composer/cadre.js?v=c20261206"></script>
-<script src="ferraillage/calc.js?v=x20261206"></script>
-<script src="ferraillage/draw.js?v=zk20261206"></script>
+<script src="ferraillage/calc.js?v=z20261206"></script>
+<script src="ferraillage/draw.js?v=zl20261206"></script>
 <script src="composer/analysis.js?v=13"></script>
 <script src="composer/diag.js?v=13"></script>
 <script src="composer/voice.js?v=13"></script>
@@ -826,6 +835,6 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/wizard.js?v=16"></script>
 <script src="composer/vitrine.js?v=8"></script>
 <script src="composer/mep.js?v=k20261206"></script>
-<script src="composer/app.js?v=y20261206"></script>
+<script src="composer/app.js?v=zc20261206"></script>
 </body>
 </html>

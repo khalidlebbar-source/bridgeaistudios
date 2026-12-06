@@ -1209,11 +1209,11 @@
       const zA = c, zB = r3(Ld - c), Lb = r3(zB - zA);
       mk({ grp: 'NAPPE INFÉRIEURE', role: 'Aciers longitudinaux inférieurs (porteurs)', d: dI, kind: 'filant', esp: eI, distLen: r3(B - 2 * c), mult: 1,
         segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mT, yLI], [B - c - mT, yLI]] }], tag: 1 }, zon: [[zA, zB]], nappe: 'inf', y: yLI });
-      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers longitudinaux supérieurs', d: dS, kind: 'filant', esp: 0.33, distLen: r3(B - 2 * c), mult: 1,
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers longitudinaux supérieurs', d: dS, kind: 'filant', esp: 0.25, distLen: r3(B - 2 * c), mult: 1,
         segs: [{ l: Lb, a: 0 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[c + mS, yLS], [B - c - mS, yLS]] }], tag: -1 }, zon: [[zA, zB]], nappe: 'sup', y: yLS });
       mk({ grp: 'NAPPE INFÉRIEURE', role: 'Aciers transversaux inférieurs (répartition)', d: dT, kind: 'reparti', esp: 0.25, distLen: Lb, mult: 1,
         segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTI], [B - c, yTI]] }], tag: { seg: 0, t: 0.35 } }, nappe: 'inf', trans: true });
-      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers transversaux supérieurs', d: dS, kind: 'reparti', esp: 0.40, distLen: Lb, mult: 1,
+      mk({ grp: 'NAPPE SUPÉRIEURE', role: 'Aciers transversaux supérieurs', d: dS, kind: 'reparti', esp: 0.25, distLen: Lb, mult: 1,
         segs: [{ l: r3(B - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1], place: { items: [{ pts: [[c, yTS], [B - c, yTS]] }], tag: { seg: 0, t: 0.65 } }, nappe: 'sup', trans: true });
       const lb = 0.40;
       mk({ grp: 'ARMATURES DE BORD', role: 'U de rive (côté corbeau et côté remblai)', d: 10, kind: 'reparti', esp: 0.25, distLen: r3(B - 2 * c), mult: 2,
@@ -1366,7 +1366,13 @@
       const eCe = 0.15, nCe = Math.max(2, Math.floor((H - 0.10) / eCe) + 1), rec = r3(Math.ceil(50 * dC / 1000 / 0.05) * 0.05);
       const segR = rect ? [{ l: r3(D - 2 * c - mC), a: 0 }, { l: r3(Bw - 2 * c - mC), a: 90 }, { l: r3(D - 2 * c - mC), a: 180 }, { l: r3(Bw - 2 * c - mC), a: 270 }] : [{ l: r3(2 * Math.PI * (D / 2 - c - mC / 2) + rec), a: 0 }];
       const hk = rect ? [135, 135] : [0, 0];
-      mk({ grp: 'CERCES', role: (rect ? 'Cadres' : 'Cerces (recouvrement ' + fmtCote(rec) + ')') + ' e=0.150', d: dC, kind: 'unite', count: nCe, mult: 1, esp: eCe, segs: segR, hooks: hk, sides: [1, -1], closed: rect, place: ring,
+      const voile = rect && Math.max(D, Bw) / Math.min(D, Bw) > 2.5, Lg = Math.max(D, Bw), Ep = Math.min(D, Bw);
+      if (voile) {   // voile (fût rectangulaire allongé) : aciers horizontaux en U sur les deux faces, recouvrés aux abouts — pas de cadre fermé de plusieurs mètres
+        const lU = r3(Math.max(0.40, 40 * dC / 1000));
+        mk({ grp: 'CERCES', role: 'Aciers horizontaux des faces (U aux abouts) e=0.150', d: dC, kind: 'unite', count: nCe, mult: 2, esp: eCe, segs: [{ l: lU, a: 90 }, { l: r3(Lg - 2 * c - mC), a: 0 }, { l: lU, a: -90 }].map((x, i) => (i === 1 ? x : { l: x.l, a: i ? -90 : 90 })), hooks: [0, 0], sides: [1, -1], place: ring,
+          el: { rep: { x0: c, x1: D - c, y0: 0.05, y1: H - 0.05, step: eCe, dir: 'h' } } });
+        mk({ grp: 'CERCES', role: 'Cadres d’about (épaisseur du voile) e=0.150', d: dC, kind: 'unite', count: nCe, mult: 2, esp: eCe, segs: [{ l: r3(Ep - 2 * c - mC), a: 0 }, { l: 0.30, a: 90 }, { l: r3(Ep - 2 * c - mC), a: 180 }, { l: 0.30, a: 270 }], hooks: [135, 135], sides: [1, -1], closed: true, place: {} });
+      } else mk({ grp: 'CERCES', role: (rect ? 'Cadres' : 'Cerces (recouvrement ' + fmtCote(rec) + ')') + ' e=0.150', d: dC, kind: 'unite', count: nCe, mult: 1, esp: eCe, segs: segR, hooks: hk, sides: [1, -1], closed: rect, place: ring,
         el: { rep: { x0: c, x1: D - c, y0: 0.05, y1: H - 0.05, step: eCe, dir: 'h' } } });
       const nEpF = Math.max(2, Math.round(n / 2)) * Math.max(2, Math.floor(H / 0.30));
       mk({ grp: 'CERCES', role: 'Épingles de maintien des filants e=0.300', d: rect ? 12 : 10, kind: 'unite', count: nEpF, mult: 1, esp: 0.30,

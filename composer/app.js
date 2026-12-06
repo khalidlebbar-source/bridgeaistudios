@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('verif', 'Vérifier le dossier avant diffusion', 'justif') + di('zipAll', 'Dossier complet en un clic (ZIP : plans PDF, DXF, métré, note)', 'pdf') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -2168,6 +2168,7 @@
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
       case 'zipAll': dossierDialog(); return;
+      case 'verif': verifDossier().then((r) => verifReport(r)); return;
       case 'consist': consistUI(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
@@ -2610,7 +2611,7 @@
     ex(); f.addEventListener('input', ex); f.code.focus(); f.code.select();
     d.addEventListener('mousedown', (ev) => { if (ev.target === d) close(); }); d.querySelector('[data-x]').addEventListener('click', close);
     f.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') close(); ev.stopPropagation(); });
-    f.addEventListener('submit', (ev) => { ev.preventDefault(); const code = f.code.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'), ver = f.ver.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'); S.projet.code = code; S.projet.version = ver; save(); close(); exportDossier(code, ver); });
+    f.addEventListener('submit', (ev) => { ev.preventDefault(); const code = f.code.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'), ver = f.ver.value.trim().toUpperCase().replace(/[\\/:*?"<>|\s]+/g, '-'); S.projet.code = code; S.projet.version = ver; save(); close(); verifDossier().then((r) => { const nE = r.reduce((a, x) => a + x.items.filter((i) => i.k === 'err').length, 0); if (nE) verifReport(r, () => exportDossier(code, ver)); else exportDossier(code, ver); }); });
   }
   async function exportDossier(code, ver) {
     const ov = document.createElement('div'); ov.className = 'dlg-back'; ov.innerHTML = '<div class="dlg expb"><h3>Dossier complet</h3><p class="dlgp" id="expMsg">Chargement…</p><div class="expbar"><i id="expBar"></i></div></div>'; document.body.appendChild(ov);
@@ -2646,6 +2647,71 @@
       const a = document.createElement('a'), url = URL.createObjectURL(blob); a.href = url; a.download = `${code}-DOSSIER-${ver}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
       msg('Dossier prêt : ' + L.length + ' planches PDF, DXF, métré, note et projet.', 1); setTimeout(() => ov.remove(), 2200);
     } catch (err) { console.error(err); msg('Échec de la création du dossier : ' + (err && err.message || err)); ov.addEventListener('click', () => ov.remove()); }
+  }
+  /* ───────── Vérifications avant diffusion : chaque planche est rendue hors écran et contrôlée ───────── */
+  const isYellow = (c) => { const m = /^#?([0-9a-f]{6})$/i.exec(c || ''); if (!m) return false; const v = parseInt(m[1], 16), r = (v >> 16) / 255, g = ((v >> 8) & 255) / 255, b = (v & 255) / 255, mx = Math.max(r, g, b), mn = Math.min(r, g, b); if (mx < 0.55 || mx - mn < 0.35 * mx) return false; let h = mx === r ? 60 * (((g - b) / (mx - mn)) % 6) : mx === g ? 60 * ((b - r) / (mx - mn) + 2) : 60 * ((r - g) / (mx - mn) + 4); if (h < 0) h += 360; return h >= 45 && h <= 68; };
+  async function verifDossier() {
+    const ov = document.createElement('div'); ov.className = 'dlg-back'; ov.innerHTML = '<div class="dlg expb"><h3>Vérification du dossier</h3><p class="dlgp" id="vMsg">…</p><div class="expbar"><i id="vBar"></i></div></div>'; document.body.appendChild(ov);
+    const msg = (t, k) => { ov.querySelector('#vMsg').textContent = t; ov.querySelector('#vBar').style.width = Math.round(k * 100) + '%'; }, pause = () => new Promise((r) => setTimeout(r, 0));
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:1189px;height:841px;visibility:hidden;pointer-events:none;z-index:-1'; document.body.appendChild(host);
+    const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1, o = { dims: true, format: S.format, tgap: S.tgap }, L = [];
+    for (let k = 1; k <= nP; k++) L.push([k > 1 ? 'plan' + k : 'plan', 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), () => withAnn(C.sheetSVG(M, Object.assign({ planche: k, mise: miseOf('plan' + k) }, o)), 'plan' + k)]);
+    if (C.coffrageList) C.coffrageList(M).forEach(([v, l]) => L.push([v, l, () => withAnn(C.coffrageSVG(M, v.slice(4), Object.assign({ mise: miseOf(v) }, o)), v)]));
+    const out = [];
+    try {
+      for (let i = 0; i < L.length; i++) {
+        const [v, lab, mk] = L[i], items = []; msg(lab, i / L.length); await pause();
+        let svg; try { svg = mk(); } catch (e) { out.push({ v, lab, items: [{ k: 'err', t: 'La planche ne se calcule pas : ' + (e.message || e) }] }); continue; }
+        host.innerHTML = svg; const root = host.querySelector('svg'); root.setAttribute('width', '1189'); root.setAttribute('height', '841');
+        const vb = root.getAttribute('viewBox').split(/\s+/).map(Number), W = vb[2], H = vb[3], inv = root.getScreenCTM().inverse();
+        const box = (el) => { let b; try { b = el.getBBox(); } catch (e) { return null; } if (!b || (!b.width && !b.height)) return null; const m = inv.multiply(el.getScreenCTM()), P = [[b.x, b.y], [b.x + b.width, b.y], [b.x, b.y + b.height], [b.x + b.width, b.y + b.height]].map(([x, y]) => [m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f]); return [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))]; };
+        const FR = (() => { let f = [10, 10, W - 10, H - 10], ar = 0; root.querySelectorAll(':scope > rect, :scope > path').forEach((r) => { const b = box(r); if (b && (b[2] - b[0]) > 0.7 * W && (b[3] - b[1]) > 0.7 * H && (b[2] - b[0]) * (b[3] - b[1]) > ar && (b[2] - b[0]) < W - 1) { ar = (b[2] - b[0]) * (b[3] - b[1]); f = b; } }); return f; })();   // cadre de la planche
+        const ovl = (a, b) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+        const titleOf = (z, zb) => { let best = null, d0 = 1e9; TXT.forEach(([t, tb]) => { const dy = zb[1] - tb[3]; if (dy > -6 && dy < 18 && tb[0] < zb[2] && tb[2] > zb[0] && Math.abs(dy) < d0) { d0 = Math.abs(dy); best = t.textContent.trim(); } }); return best || ('vue ' + (z.dataset.vid || '')); };
+        // 1. vues qui se chevauchent, ou qui empiètent sur la nomenclature, le NOTA, le cartouche ; vues hors du cadre
+        const TXT = [...root.querySelectorAll('text')].filter((t) => !t.closest('svg.zone') && /[A-ZÉÈ]{4}/.test(t.textContent) && !/^ECH/i.test(t.textContent.trim())).map((t) => [t, box(t)]).filter((x) => x[1]);
+        const Z = [...root.querySelectorAll('svg.zone')].map((z) => { const x = +z.getAttribute('x'), y = +z.getAttribute('y'), w = +z.getAttribute('width'), h = +z.getAttribute('height'); if (!(w > 0 && h > 0)) return null; const m = inv.multiply(z.parentNode.getScreenCTM()), P = [[x, y], [x + w, y], [x, y + h], [x + w, y + h]].map(([a, b]) => [m.a * a + m.c * b + m.e, m.b * a + m.d * b + m.f]), zb = [Math.min(...P.map((p) => p[0])), Math.min(...P.map((p) => p[1])), Math.max(...P.map((p) => p[0])), Math.max(...P.map((p) => p[1]))]; return { z, b: zb, t: titleOf(z, zb) }; }).filter(Boolean);   // cadre de la vue (zone réservée)
+        const fixed = [['nomenclature', 'la nomenclature'], ['nota', 'le NOTA'], ['projet', 'le cartouche']].map(([t, l]) => { const g = root.querySelector(`[data-tag="${t}"]`); const b = g && box(g); return b && { b, t: l }; }).filter(Boolean);
+        for (let a = 0; a < Z.length; a++) { for (let b2 = a + 1; b2 < Z.length; b2++) if (ovl(Z[a].b, Z[b2].b) > 40) items.push({ k: 'err', t: `« ${Z[a].t} » chevauche « ${Z[b2].t} »` });
+          fixed.forEach((f) => { if (ovl(Z[a].b, f.b) > 40) items.push({ k: 'err', t: `« ${Z[a].t} » empiète sur ${f.t}` }); });
+          const zb = Z[a].b; if (zb[0] < FR[0] - 1 || zb[1] < FR[1] - 1 || zb[2] > FR[2] + 1 || zb[3] > FR[3] + 1) items.push({ k: 'err', t: `« ${Z[a].t} » sort du cadre de la planche` }); }
+        // 2. vues sans cote (plans de coffrage et d'ensemble)
+        if (!FER_V[v]) Z.forEach((q) => { if (![...q.z.querySelectorAll('text')].some((t) => /^\s*[\d.,]+\s*$/.test(t.textContent) || /\d[.,]\d{2}/.test(t.textContent)) && !/3D|PERSPECTIVE|NOTA|DETAIL|DÉTAIL|SCHÉMA|SCHEMA/i.test(q.t)) items.push({ k: 'warn', t: `« ${q.t} » ne porte aucune cote` }); });
+        // 3. cartouche : textes qui dépassent du cadre du cartouche
+        { const g = root.querySelector('[data-tag="projet"]'); if (g) { let fr = null, ar = 0; g.querySelectorAll('rect').forEach((r) => { const b = box(r); if (b && (b[2] - b[0]) * (b[3] - b[1]) > ar) { ar = (b[2] - b[0]) * (b[3] - b[1]); fr = b; } });
+          if (fr) g.querySelectorAll('text').forEach((t) => { const b = box(t); if (b && (b[0] < fr[0] - 0.5 || b[2] > fr[2] + 0.5)) items.push({ k: 'err', t: `Texte du cartouche qui dépasse : « ${t.textContent.trim().slice(0, 60)} »` }); }); } }
+        // 4. hauteurs de texte (NF EN ISO 3098 : 1,8 mm au moins au tirage), hors croquis de façonnage
+        { let nSmall = 0, hMin = 99; root.querySelectorAll('text').forEach((t) => { if (t.closest('[data-tag="nomenclature"] svg')) return; const fs = parseFloat(t.getAttribute('font-size')) || 0; if (!fs) return; const m = inv.multiply(t.getScreenCTM()), h = fs * Math.hypot(m.c, m.d) * 0.716; if (h > 0 && h < 1.7) { nSmall++; hMin = Math.min(hMin, h); } });
+          if (nSmall) items.push({ k: 'warn', t: `${nSmall} texte${nSmall > 1 ? 's' : ''} de hauteur inférieure à 1,8 mm (mini ${hMin.toFixed(2).replace('.', ',')} mm) — illisible${nSmall > 1 ? 's' : ''} au tirage` }); }
+        // 5. couleurs : jamais de jaune
+        { const cols = new Set(); (svg.match(/(?:fill|stroke)(?:=|:)\s*"?#[0-9a-fA-F]{6}/g) || []).forEach((x) => cols.add(x.slice(-7))); const y = [...cols].filter(isYellow); if (y.length) items.push({ k: 'err', t: 'Couleur jaune utilisée (' + y.join(', ') + ')' }); }
+        // 6. ferraillage : repères, diamètres, espacements, longueurs, enrobage au NOTA
+        if (FER_V[v] && C[FER_V[v][1]]) { let q = null; try { q = C[FER_V[v][1]](M); } catch (e) { /* planche sans ferraillage */ }
+          if (q && q.R) { const R = q.R, P = R.params || {}, drawn = new Set([...root.querySelectorAll('[data-bar]')].map((e) => e.dataset.bar));
+            const tagT = new Set([...root.querySelectorAll('text')].map((t) => t.textContent.trim()));
+            const miss = R.bars.filter((b) => b.user == null && !drawn.has(String(b.id)) && ![...tagT].some((t) => t === String(b.id))).map((b) => b.id);
+            if (miss.length) items.push({ k: 'warn', t: 'Repères sans représentation ni bulle sur les vues : ' + miss.slice(0, 15).join(', ') + (miss.length > 15 ? '…' : '') });
+            const h40 = R.bars.filter((b) => b.d >= 40).map((b) => b.id); if (h40.length) items.push({ k: 'err', t: 'HA40 (absent du marché marocain) : repères ' + h40.join(', ') });
+            const espB = R.bars.filter((b) => b.kind === 'reparti' && b.esp > 0 && (b.esp < 0.07 - 1e-6 || b.esp > 0.30 + 1e-6)).map((b) => b.id + ' (e=' + b.esp.toFixed(3) + ')'); if (espB.length) items.push({ k: 'warn', t: 'Espacements hors 7 – 30 cm : ' + espB.join(', ') });
+            const lmax = FER_V[v][0] === 'poutre' ? 40 : (P.lmax || 12), lng = (R.rows || []).filter((r) => r.L > lmax + 1e-6).map((r) => r.id + ' (' + r.L.toFixed(2) + ' m)'); if (lng.length) items.push({ k: 'warn', t: 'Barres plus longues que la longueur commerciale (' + lmax + ' m) : ' + lng.slice(0, 10).join(', ') });
+            const nota = root.querySelector('[data-tag="nota"]'); if (!nota || !/enrobage/i.test(nota.textContent)) items.push({ k: 'err', t: 'Enrobage non précisé dans le NOTA' });
+            if (!nota || !/(recouvrement|scellement|ancrage)/i.test(nota.textContent)) items.push({ k: 'warn', t: 'Longueur de recouvrement / scellement non précisée dans le NOTA (KLE : 50 Ø par défaut)' });
+            const cs = ['cTab', 'cPoutre', 'cDT', 'cMR', 'cFut', 'cChev', 'cSem', 'cGG', 'cTerre'].filter((k) => P[k] > 0 && P[k] < 0.03 - 1e-6).map((k) => k + ' = ' + (P[k] * 100).toFixed(1) + ' cm'); if (cs.length) items.push({ k: 'warn', t: 'Enrobage inférieur à 3 cm : ' + cs.join(', ') });
+          } }
+        out.push({ v, lab, items });
+      }
+    } finally { host.remove(); ov.remove(); }
+    return out;
+  }
+  function verifReport(res, onGo) {
+    const nE = res.reduce((a, x) => a + x.items.filter((i) => i.k === 'err').length, 0), nW = res.reduce((a, x) => a + x.items.filter((i) => i.k === 'warn').length, 0);
+    const d = document.createElement('div'); d.className = 'dlg-back';
+    d.innerHTML = `<div class="dlg vrep" role="dialog" aria-modal="true" aria-label="Vérification du dossier"><h3>Vérification avant diffusion</h3>
+      <p class="dlgp"><b>${res.length}</b> planches vérifiées — <span class="${nE ? 've' : 'vo'}">${nE} erreur${nE > 1 ? 's' : ''}</span>, <span class="${nW ? 'vw' : 'vo'}">${nW} avertissement${nW > 1 ? 's' : ''}</span>${onGo && nE ? ' — corrigez les erreurs ou exportez quand même.' : ''}</p>
+      <div class="vlist">${res.map((x) => `<section><h5><span class="${x.items.some((i) => i.k === 'err') ? 've' : x.items.length ? 'vw' : 'vo'}">${x.items.some((i) => i.k === 'err') ? '✕' : x.items.length ? '!' : '✓'}</span>${esc(x.lab)}<button type="button" data-v="${x.v}">Ouvrir</button></h5>${x.items.map((i) => `<p class="${i.k === 'err' ? 've' : 'vw'}">${esc(i.t)}</p>`).join('')}</section>`).join('')}</div>
+      <footer><button type="button" data-x>Fermer</button>${onGo ? '<button type="button" class="pri" data-go>Exporter quand même</button>' : ''}</footer></div>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (ev.target === d || (b && b.dataset.x != null)) d.remove(); else if (b && b.dataset.v) { d.remove(); setView(b.dataset.v); } else if (b && b.dataset.go != null) { d.remove(); onGo(); } });
   }
   function buildPrint() {
     const P = S.projet, T = M.T, dv = S.devise || 'MAD';

@@ -165,9 +165,11 @@
     return FMT;
   }
 
+  const trvTxt = (tr) => { const o = []; tr.forEach((L) => { const l = o[o.length - 1]; if (l && Math.abs(l[1] - L) < 1e-9) l[0]++; else o.push([1, L]); }); return o.map(([k, L]) => (k > 1 ? k + ' × ' : '') + fr(L, 2)).join(' + '); };
   const T = (x, y, s, o) => {
     o = o || {};
-    const fs = o.keep ? (o.fs || 3) : Math.max(o.fs || 3, TXC.n);   // NF EN ISO 3098-0 : hauteur minimale du format
+    let fs = o.keep ? (o.fs || 3) : Math.max(o.fs || 3, TXC.n);   // NF EN ISO 3098-0 : hauteur minimale du format
+    { const mw = o.maxw || (o.a === 'middle' && o.fs >= 5 ? 196 : 0); const kw = String(s) === String(s).toUpperCase() ? 0.68 : 0.56; if (mw && String(s).length * fs * kw > mw) fs = Math.max(TXC.n, mw / (String(s).length * kw)); }   // texte de cartouche : réduit pour tenir dans le cadre
     return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${+fs.toFixed(2)}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.b ? ' font-weight="700"' : ''}${o.i ? ' font-style="italic"' : ''}${o.c ? ` fill="${o.c}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.tag ? ` data-tag="${o.tag}"` : ''}>${esc(s)}</text>`;
   };
   const R = (x, y, w, h, st) => `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="${st || 'fill:none;stroke:#1e1e1e;stroke-width:.35'}"/>`;
@@ -298,12 +300,12 @@
       cols.forEach(([arr, sc], q) => { drawCol(arr, sc === ECH.sec ? ch.eS : ch.eB, x, ch.sz[q][0], yR, ch.h); x += ch.sz[q][0] + gh; });
     } else {
       // planche 2 : coupes sur culées, centrées
-      const eS = ECH.sec.find((e) => { const q = Rr.map(([id, mk]) => size(mk, id, e)); return q.reduce((a, v) => a + v[0], 0) + 4 * GAP <= AW && Math.max(...q.map((v) => v[1])) <= AH; });
+      const eS = [...new Set(ECH.sec.concat([75, 100, 125, 150, 200, 250]))].sort((a, b) => a - b).find((e) => { const q = Rr.map(([id, mk]) => size(mk, id, e)); return q.reduce((a, v) => a + v[0], 0) + 4 * GAP <= AW && Math.max(...q.map((v) => v[1])) <= AH; });   // échelle qui tient dans le cadre (sinon format supérieur)
       if (eS) {
         const q = Rr.map(([id, mk]) => size(mk, id, eS)), tw = q.reduce((a, v) => a + v[0], 0), g = (AW - tw) / (Rr.length + 1);
         const hM = Math.max(...q.map((v) => v[1])), yT = Y0 + (AH - hM) / 2;   // titres alignés
         let x = X0 + g; Rr.forEach(([id, mk, tag], k_) => { put(mk, id, tag, eS, x, yT, q[k_][0], q[k_][1]); x += q[k_][0] + g; });
-      } else { const [w] = colSize(Rr, 50); drawCol(Rr, 50, X0 + (AW - w) / 2, w, Y0, AH); }
+      } else { const e3 = [50, 75, 100, 125, 150, 200, 250].find((e) => colSize(Rr, e)[1] <= AH) || 250, [w] = colSize(Rr, e3); drawCol(Rr, e3, X0 + (AW - w) / 2, w, Y0, AH); }
     }
     return s + '</svg>';
   }
@@ -323,13 +325,13 @@
     const a1 = fit(KT.ctp, [0, 0, RW - 4, RH], [20, 25, 50], 'ktc'), a2 = [0, 0, 20];
     draw(KT.ctp, 'ktc', 'section', RX + (RW - a1[0]) / 2, Y0 + Math.max(4, (RH - a1[1]) / 2), a1);
     // zone principale : vue en plan ; coupes sur appuis / mi-travée et détails ; poutre élévation et vue en plan
-    const vp = fit(KT.vp, [0, 0, AW, 300], [100, 200], 'ktp');
+    const vp = fit(KT.vp, [0, 0, AW, 300], [100, 200, 250, 500], 'ktp');   // tablier long : échelle réduite pour tenir dans le cadre
     const ca = (e) => C.secScene(M, { ech: e, part: 'tablier', appui: true, titre: 'COUPE BIAISE SUR APPUIS' }), cm = (e) => C.secScene(M, { ech: e, part: 'tablier', titre: 'COUPE DROITE A MI TRAVEE' });
     const sA = size(ca, 'kta', 50), sM = size(cm, 'ktm', 50);
     const cc = fit(KT.cc, [0, 0, 140, 120], [20, 25, 50], 'ktx'), lg = fit(KT.lg, [0, 0, 140, 120], [20, 25, 50], 'kty');
     const lev = KT.lev ? fit(KT.lev, [0, 0, 330, 160], [20, 25, 50], 'ktl') : null;
     
-    const pe = fit(KT.pe, [0, 0, AW, 200], [50, 100], 'kte'), pp = fit(KT.pp, [0, 0, AW, 200], [50, 100], 'ktq');
+    const wPE = centr ? AW : AW - 230 - 40, pe = fit(KT.pe, [0, 0, wPE, 200], [50, 75, 100, 125], 'kte'), pp = fit(KT.pp, [0, 0, wPE, 200], [50, 75, 100, 125], 'ktq');   // place réservée à la nomenclature
     // rangée 2 : coupe sur appuis | coupe à mi-travée ; rangée 3 : contre corniche, longrine, prédalles, levage ; puis la poutre
     const W3 = AW - cc[0] - lg[0] - (lev ? lev[0] : 0) - 50;
     a2.splice(0, 3, ...fit(KT.pr, [0, 0, W3, 150], [20, 25, 50], 'ktr'));
@@ -789,10 +791,11 @@
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
       + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R_(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
-    const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
+    const notaF = /recouvrement|scellement/i.test(nota) || DET || COT ? nota : (() => { const A = nota.split('\n'), k = A.findIndex((x) => /enrobage/i.test(x)); A.splice(k >= 0 ? k + 1 : A.length, 0, 'Recouvrements et scellements : 50 Ø, sauf indication contraire.'); return A.join('\n'); })();   // KLE : toujours préciser enrobage et recouvrement
+    const topN = cart[1] - GAP, nb = notaBlock(notaF, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? 'PLAN COTÉ — IMPLANTATION' : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + S.travees.map((x) => fr(x, 2)).join(' + ') + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? 'PLAN COTÉ — IMPLANTATION' : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL ? S.tablier.type + ' — travées ' + trvTxt(S.travees) + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
