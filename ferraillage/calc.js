@@ -1384,7 +1384,7 @@
       let Mm = 0, Vm = 0; xa.forEach((x) => { if (x < xs[0]) { Mm += R * (xs[0] - x); Vm += R; } }); { let M2 = 0, V2 = 0; xa.forEach((x) => { if (x > xs[xs.length - 1]) { M2 += R * (x - xs[xs.length - 1]); V2 += R; } }); Mm = Math.max(Mm, M2); Vm = Math.max(Vm, V2); }
       const sMax = xs.length > 1 ? Math.max(...xs.slice(1).map((x, i) => x - xs[i])) : 0, Mp = R * sMax / 4;
       Vm = Math.max(Vm, R); const dd = h - c - 0.03, zz = 0.9 * dd;
-      const AsS = Math.max(Mm / (zz * 435e3), 0.0013 * b * dd), AsI = Math.max(Mp / (zz * 435e3), 0.0013 * b * dd);
+      const AsS = Math.max(Mm / (zz * 435e3), 0.0020 * b * h), AsI = Math.max(Mp / (zz * 435e3), 0.0020 * b * h);   // minimum 0,2 % b·h par face (pratique KLE des chevêtres)
       const dCd = Vm > 3000 ? 14 : 12, mCd = encM(dCd), wb = b - 2 * c - 2 * mCd;
       const S0 = pickBars(AsS, [16, 20, 25, 32], 4, wb, 0.08, 0.15), I0 = pickBars(AsI, [16, 20, 25, 32], 4, wb, 0.08, 0.15);
       const dS = ov(dMap, '1', S0.d), dI = ov(dMap, '2', I0.d), mS = encM(dS), mI = encM(dI), yS = h - c - mCd - mS / 2, yI = c + mCd + mI / 2, lr = r3(Math.min(h - 2 * c, 0.5));
@@ -1429,7 +1429,7 @@
       const p = Object.assign({}, DEFAULT_PARAMS, params), g = this.derive(g0), c = p.cSem || 0.05, { B, L, e } = g, bars = []; let id = 0;
       const mk = (q) => { q.id = String(++id); bars.push(q); return q; };
       const q = (g.Ned || 0) / (B * L), D = g.D || 1.2, a = Math.max(0.3, (B - D) / 2), dd = e - c - 0.03;
-      const M1 = q * a * a / 2, As1 = Math.max(M1 / (0.9 * dd * 435e3), 0.0013 * dd), sx = g.s || 3, a2 = Math.max(0.3, sx / 2 - D / 2), As2 = Math.max(q * a2 * a2 / 2 / (0.9 * dd * 435e3), 0.0013 * dd);
+      const M1 = q * a * a / 2, As1 = Math.max(M1 / (0.9 * dd * 435e3), 0.0015 * e), sx = g.s || 3, a2 = Math.max(0.3, sx / 2 - D / 2), As2 = Math.max(q * a2 * a2 / 2 / (0.9 * dd * 435e3), 0.0015 * e);
       const pickE = (As, ds) => { for (const d of ds) { const ee = Math.floor(Math.PI * d * d / 4e6 / As / 0.025) * 0.025; if (ee >= 0.125) return { d, e: Math.min(0.20, ee) }; } return { d: ds[ds.length - 1], e: 0.10 }; };
       const T = pickE(As1, [14, 16, 20, 25, 32]), Lg = pickE(As2, [12, 14, 16, 20, 25]), mT = encM(T.d), mL = encM(Lg.d), lr = r3(Math.min(e - 2 * c, 0.5));
       const yT = c + mT / 2, yL = c + mT + mL / 2;

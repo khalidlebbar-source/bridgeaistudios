@@ -432,8 +432,10 @@
     const i = M.sec.info, PO = M.S.tablier.p || {}, dbt = PO.dbt > 0 ? PO.dbt : 0.50, sups = M.supports.slice().sort((a, b) => a.x - b.x), x0 = sups[0].x - dbt, x1 = sups[sups.length - 1].x + dbt;
     let an = M.an; if (!an && C.analyse) { try { an = C.analyse(M); } catch (e) { an = null; } }
     const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
-    const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
+    const PREC = M.S.tablier.type === 'PSIDP';   // dalle précontrainte : flexion longitudinale reprise par les câbles, aciers passifs de peau et de chapeaux minimaux
+    const env = an && an.pts && !PREC ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
     const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
+    g.prec = PREC;
     const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).dalle); R2.struct = 'dalle'; return { F, R: R2 }; }
     return { F, R };
   }
@@ -694,6 +696,7 @@
     const all = Lc.concat(Rc), ok = (cols) => cols.reduce((a, c) => a + c.w, 0) + 4 * GAP * (cols.length - 1) <= AW && cols.every((c) => c.h <= AH);
     let e = 50, cols = pack(all, 50);
     for (const e_ of (which === 'tablier' ? [] : [20, 25, 30, 40])) { const c_ = pack(all, e_); if (ok(c_)) { e = e_; cols = c_; break; } }
+    if (REC && which !== 'tablier' && !kle && !ok(cols)) REC.push({ id: 'ovf', e: 9999, fit: false });   // le contenu déborde : format supérieur
     if (which === 'tablier') {   // coupe du tablier et poutres : chacune à son échelle (poutres au 1/20)
       const eL = ECH.sec.find((e_) => { const a = col(Lc, e_), b = col(Rc, 20); return a[0] + b[0] + 6 * GAP <= AW && a[1] <= AH; }) || 50;
       const a = col(Lc, eL), b = col(Rc, 20), gh = Rc.length ? (AW - a[0] - b[0]) / 3 : (AW - a[0]) / 2;
@@ -708,6 +711,7 @@
       const RW = AW - a[0] - 4 * GAP, rows = []; let cur = null;
       Rc.forEach((it, k) => { const [w, h] = q[k]; if (!cur || cur.w + 4 * GAP + w > RW) { cur = { w: 0, h: 0, items: [] }; rows.push(cur); } cur.w += (cur.items.length ? 4 * GAP : 0) + w; cur.h = Math.max(cur.h, h); cur.items.push([it, w, h]); });
       const gx = Math.max(4 * GAP, (AW - a[0] - Math.max(0, ...rows.map((r) => r.w))) / 3);
+      if (REC && (a[0] + Math.max(0, ...rows.map((r) => r.w)) + 8 * GAP > AW || a[1] + g0 * (Lc.length - 1) > AH || rows.reduce((t, r) => t + r.h + 6 * GAP, 6) > AH)) REC.push({ id: 'ovf', e: 9999, fit: false });
       const xL = X0 + gx; Lc.forEach(([id, mk, tag], k) => { put(mk, id, tag, 50, xL + (a[0] - a[2][k][0]) / 2, y, a[2][k][0], a[2][k][1]); y += a[2][k][1] + g0; });
       let yr = yTop + 6; const xR0 = xL + a[0] + gx;
       rows.forEach((r) => { const gi = r.items.length > 1 ? Math.max(4 * GAP, (X1 - xR0 - (r.w - 4 * GAP * (r.items.length - 1)) - gx / 2) / (r.items.length - 1)) : 0; let x = xR0;
@@ -769,7 +773,7 @@
       'Aciers inférieurs dimensionnés pour le vérinage du tablier (réaction ELU d’une poutre).', 'Ferraillage à justifier par la note de calcul.'].join('\n') : HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
       'Hourdis coulé en place sur prédalles participantes ; dallette de continuité sur les piles.', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Ferraillage à justifier par la note de calcul (flexion locale de l’hourdis).'].join('\n') : POU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cPoutre || 0.03) * 100) + ' cm.',
       'Recouvrements : ' + p.recouv + ' Ø.', 'Nomenclature pour une poutre de ' + fr(g.Lp, 2) + ' m (' + g.nP + ' poutres par travée, ' + g.nT + ' travée(s)).', 'Étriers d’après l’effort tranchant ELU par poutre ; ' + (g.kind === 'PPBA' ? 'aciers principaux d’après le moment ELU par poutre (lits arrêtés sur l’épure).' : 'flexion reprise par la précontrainte (plan de câblage).'), 'Ferraillage à justifier par la note de calcul.'].join('\n') : DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
-      'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
+      'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', g.prec ? 'Dalle précontrainte : flexion longitudinale reprise par la précontrainte (plan de câblage) ; aciers passifs longitudinaux minimaux (peau, chapeaux sur appuis), à vérifier avec la note de calcul.' : 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
       'Recouvrements : ' + p.recouv + ' Ø.'].concat(g.biais && g.biais < 99.99 ? ['Ouvrage biais (' + fr(g.biais, 1) + ' gr) : aciers transversaux parallèles aux têtes, espacements mesurés le long de l’axe ; largeurs de la coupe B-B mesurées suivant les têtes.'] : [], [ 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.']).join('\n');
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
