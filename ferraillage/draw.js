@@ -393,8 +393,11 @@
     const grp = (id) => (+id < 10 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');
     const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : -Math.cos(phi);
     const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
+    // copies : ensemble de l'ouvrage — plots successifs (dz) et blocs juxtaposés (dxs, le long des têtes) ; [[0, 0]] = un plot
+    const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]];
     const segs = [];   // { a, b, col, w }
     const add = (pts, col, w, id) => { for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], col, w, id }); };
+    const shift = (q, cp) => [q[0] + cp[0] * sb, q[1] + cp[1] + cp[0] * cs, q[2]];
     const rowN = (id) => { const r = rows.find((q) => q.barId === id); return r ? r.n : 0; };
     bars.forEach((bar, i) => {
       if (hide[bar.id] || hide[grp(bar.id)] || bar.kind === 'densite') return;
@@ -417,6 +420,10 @@
       [0, L].forEach((z) => { const P = poly.concat([poly[0]]).map((q) => W3(q[0], q[1], z)); for (let i = 1; i < P.length; i++) ghost.push({ a: P[i - 1], b: P[i] }); });
       poly.forEach((q) => ghost.push({ a: W3(q[0], q[1], 0), b: W3(q[0], q[1], L) }));
     });
+    if (copies.length > 1 || copies[0][0] || copies[0][1]) {   // duplication pour l'ensemble de l'ouvrage
+      const s0 = segs.slice(), g0 = ghost.slice(); segs.length = 0; ghost.length = 0;
+      copies.forEach((cp) => { s0.forEach((q) => segs.push(Object.assign({}, q, { a: shift(q.a, cp), b: shift(q.b, cp) }))); g0.forEach((q) => ghost.push({ a: shift(q.a, cp), b: shift(q.b, cp) })); });
+    }
     // projection (même caméra que la vue 3D de l'ouvrage)
     const Wv = opt.width || 900, Hv = opt.height || 600;
     const all = segs.concat(ghost), bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];

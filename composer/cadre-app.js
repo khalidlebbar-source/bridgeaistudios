@@ -67,7 +67,7 @@
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
       + (view === '3d' && can3F() ? '<span class="sep"></span><button type="button" class="btn' + (v3 === 'beton' ? ' on' : '') + '" data-cmd="v3:beton">Béton</button> <button type="button" class="btn' + (v3 === 'ferr' ? ' on' : '') + '" data-cmd="v3:ferr">Ferraillage</button>'
         + (v3 === 'ferr' ? ' ' + [['radier', 'Radier'], ['piedroits', 'Piédroits'], ['traverse', 'Traverse']].map(([k, l]) => `<button type="button" class="btn${f3.hide[k] ? '' : ' on'}" data-cmd="f3:${k}" title="Afficher / masquer">${l}</button>`).join(' ')
-          + ` <button type="button" class="btn${f3.tranche ? ' on' : ''}" data-cmd="f3:tranche" title="Tranche de 1,50 m ou plot entier">${f3.tranche ? 'Tranche 1,50 m' : 'Plot entier'}</button>` : '') : '')
+          + ' ' + [['tranche', 'Tranche 1,50 m'], ['plot', 'Plot'], ['ouvrage', 'Ouvrage entier']].map(([k, l]) => `<button type="button" class="btn${f3.mode === k ? ' on' : ''}" data-cmd="f3m:${k}">${l}</button>`).join(' ') : '') : '')
       + (view === 'ferr' && window.FERR ? '<span class="sep"></span><button type="button" class="btn" data-cmd="ferrDxf" title="DXF du moteur de ferraillage (calques KLE, barres cintrées)">DXF aciers (KLE)</button> <a class="btn" href="' + ferrLink() + '" target="_blank" rel="noopener" title="Changer un diamètre, un espacement, l’enrobage…">Modifier les aciers</a>' : '')
       + '<span class="sp"></span><a class="btn" href="composer.html">Nouveau</a> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <button type="button" class="btn" data-cmd="jsonAs">Enregistrer sous</button> <span class="sep"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button>';
   }
@@ -125,11 +125,39 @@
     if (MEP) MEP.bar();   // barre de mise en page : planche seulement
   }
   /* vue 3D : béton, ou ferraillage (dalots et cadres fermés) — filtres par élément et tranche de 1,50 m pour la lisibilité */
-  let v3 = 'beton'; const f3 = { hide: {}, tranche: true };
+  let v3 = 'beton'; const f3 = { hide: {}, mode: 'tranche', solo: null };   // mode : tranche (1,50 m) | plot | ouvrage ; solo : repère affiché seul (nappe par nappe)
   const can3F = () => S.cadre.type !== 'portique' && window.FERR && window.FERR.ferr3DSVG;
+  /* panneau « nappe par nappe » : chaque repère s'affiche ou se masque, ou s'affiche seul (◀ ▶ pour parcourir les nappes) */
+  function ferrPanel(r) {
+    const grp = (id) => (+id < 10 ? 'Radier' : +id < 20 ? 'Piédroits' : 'Traverse'), F = window.FERR;
+    let h = '<div class="f3p" style="position:absolute;right:12px;top:52px;width:250px;max-height:calc(100% - 70px);overflow:auto;background:rgba(255,255,255,.97);border:1px solid #d5dbe4;border-radius:8px;padding:8px 10px;font:12px system-ui;box-shadow:0 4px 14px rgba(0,0,0,.08)">'
+      + '<b>Nappes</b> <span style="color:#6b7383">(repères)</span><div style="display:flex;gap:4px;margin:6px 0">'
+      + '<button type="button" class="btn" data-cmd="f3:all">Toutes</button><button type="button" class="btn" data-cmd="f3:none">Aucune</button><button type="button" class="btn" data-cmd="f3:prev" title="Nappe précédente, seule">◀</button><button type="button" class="btn" data-cmd="f3:next" title="Nappe suivante, seule">▶</button></div>';
+    let last = '';
+    r.bars.forEach((b, i) => {
+      if (b.kind === 'densite') return;
+      const gname = grp(b.id); if (gname !== last) { h += `<div style="margin:6px 0 2px;font-weight:600;color:#3b4252">${gname}</div>`; last = gname; }
+      const on = f3.solo ? f3.solo === b.id : !f3.hide[b.id], col = F.barColor(b, i);
+      h += `<label style="display:flex;gap:6px;align-items:center;padding:1px 0;cursor:pointer${f3.solo === b.id ? ';background:#eef3fb' : ''}"><input type="checkbox" data-f3="${b.id}"${on ? ' checked' : ''}><span style="width:14px;height:3px;background:${col};display:inline-block"></span><b style="width:20px">${b.id}</b><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(b.role)}">HA${b.d} — ${esc(b.role.replace(/^(Radier|Traverse|Piédroits[^—]*) — /, ''))}</span></label>`;
+    });
+    return h + '</div>';
+  }
   function draw3D() {
     const host = $('#host'), w = Math.max(300, host.clientWidth || 900), h = Math.max(240, host.clientHeight || 600);
-    if (v3 === 'ferr' && can3F()) { const r = ferrRes(); host.innerHTML = window.FERR.ferr3DSVG('dalot', r.geom, r.bars, r.rows, cam, { width: w, height: h, hide: f3.hide, zmax: f3.tranche ? 1.5 : 0 }); return; }
+    if (v3 === 'ferr' && can3F()) {
+      const r = ferrRes(), c = S.cadre, g = r.geom, hide = Object.assign({}, f3.hide);
+      if (f3.solo) r.bars.forEach((b) => { hide[b.id] = b.id !== f3.solo; });
+      let copies = [[0, 0]], note = '';
+      if (f3.mode === 'ouvrage') {   // tous les plots (joint 2 cm) et tous les blocs (joint jb), limité pour rester fluide
+        const kb = (M.geo && M.geo.kb) || 1, dz = g.L + 0.02, dxs = g.Bext + (c.jb || 0.02) * kb, nP = Math.max(1, c.nL), nB = Math.max(1, c.blocs);
+        copies = []; for (let i = 0; i < nB; i++) for (let j = 0; j < nP; j++) copies.push([i * dxs, j * dz]);
+        const lim = Math.max(1, Math.floor(36 / Math.max(1, Math.ceil(r.bars.length / 10)))) * 4;
+        if (copies.length > lim) { note = 'Affichage limité à ' + lim + ' plots sur ' + copies.length + ' (fluidité).'; copies = copies.slice(0, lim); }
+      }
+      host.innerHTML = window.FERR.ferr3DSVG('dalot', g, r.bars, r.rows, cam, { width: w, height: h, hide, zmax: f3.mode === 'tranche' ? 1.5 : 0, copies })
+        + ferrPanel(r) + (note ? `<div style="position:absolute;left:14px;bottom:10px;font:12px system-ui;color:#6b7383">${esc(note)}</div>` : '');
+      return;
+    }
     host.innerHTML = C.render3D(C.cadre3D(M), cam, { width: w, height: h });
   }
   let MEP = null;   // mise en page des vues de la planche (composer/mep.js)
@@ -149,6 +177,7 @@
     recompute();
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.k) ev.target.blur(); });
+  document.addEventListener('change', (ev) => { const id = ev.target.dataset && ev.target.dataset.f3; if (!id) return; if (f3.solo) { f3.hide = {}; ferrRes().bars.forEach((q) => { if (q.id !== f3.solo) f3.hide[q.id] = true; }); f3.solo = null; } f3.hide[id] = !ev.target.checked; draw3D(); });
   document.addEventListener('click', (ev) => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.view) { view = b.dataset.view; renderBar(); renderView(); return; }
@@ -159,7 +188,15 @@
     if (b.dataset.z != null) { const z = +b.dataset.z; zoom = z === 0 ? 1 : Math.max(0.5, Math.min(6, zoom * (z > 0 ? 1.4 : 1 / 1.4))); renderView(); return; }
     const cmd = b.dataset.cmd; if (!cmd) return;
     if (cmd.startsWith('v3:')) { v3 = cmd.slice(3); renderBar(); draw3D(); return; }
-    if (cmd.startsWith('f3:')) { const k = cmd.slice(3); if (k === 'tranche') f3.tranche = !f3.tranche; else f3.hide[k] = !f3.hide[k]; renderBar(); draw3D(); return; }
+    if (cmd.startsWith('f3m:')) { f3.mode = cmd.slice(4); renderBar(); draw3D(); return; }
+    if (cmd.startsWith('f3:')) {
+      const k = cmd.slice(3), ids = ferrRes().bars.filter((q) => q.kind !== 'densite').map((q) => q.id);
+      if (k === 'all') { f3.hide = {}; f3.solo = null; }
+      else if (k === 'none') { f3.solo = null; f3.hide = {}; ids.forEach((id) => { f3.hide[id] = true; }); }
+      else if (k === 'prev' || k === 'next') { const i = ids.indexOf(f3.solo), d = k === 'next' ? 1 : -1; f3.solo = ids[((i < 0 ? (d > 0 ? -1 : 0) : i) + d + ids.length) % ids.length]; }
+      else f3.hide[k] = !f3.hide[k];
+      renderBar(); draw3D(); return;
+    }
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     else if (cmd === 'dxf') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.dxf', C.sheetsDXF(view === 'ferr' && window.FERR ? [{ name: 'Plan de ferraillage — ' + M.T.nom, svg: ferrSheet() }] : [{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');
@@ -178,7 +215,7 @@
   // 3D : rotation à la souris, molette
   let drag = null;
   MEP = C.mepAttach({ cont: $('#main'), root: () => $('#host > svg'), isSheet: () => view === 'plan' || view === 'ferr', key: () => (view === 'ferr' ? 'ferr' : 'plan'), getS: () => S, redraw: () => recompute() });
-  $('#host').addEventListener('pointerdown', (ev) => { if (view !== '3d') return; drag = [ev.clientX, ev.clientY, cam.yaw, cam.pitch]; ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId); });
+  $('#host').addEventListener('pointerdown', (ev) => { if (view !== '3d' || ev.target.closest('.f3p')) return; drag = [ev.clientX, ev.clientY, cam.yaw, cam.pitch]; ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId); });
   window.addEventListener('pointermove', (ev) => { if (!drag) return; cam.yaw = drag[2] + (ev.clientX - drag[0]) * 0.008; cam.pitch = Math.max(-1.4, Math.min(1.4, drag[3] + (ev.clientY - drag[1]) * 0.006)); draw3D(); });
   window.addEventListener('pointerup', () => { drag = null; });
   // planches : Ctrl + molette pour zoomer (comme les boutons − / ⤢ / +)
