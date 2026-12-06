@@ -74,9 +74,10 @@
   /* Dalot : numéros fixes par ordre de pose sur chantier (blocs comme le mur, numéro libre si repère absent).
      Radier 1-9 : 1 nappe inf., 2 filants inf., 3 attentes ext., 4 attentes int., 5 goussets inf., 6 nappe sup.,
      7 filants sup., 8 U de fermeture (joints), 9 épingles. Piédroits 10-19 : 10 courante ext., 11 filants ext.,
-     12 courante int., 13 filants int., 18 épingles. Traverse 20-29 : 20 nappe inf., 21 filants inf.,
+     12 courante int., 13 filants int., 14 attentes des piédroits intermédiaires, 15 courantes des piédroits intermédiaires,
+     16 filants des piédroits intermédiaires, 18 épingles. Traverse 20-29 : 20 nappe inf., 21 filants inf.,
      22 goussets sup., 23 nappe sup., 24 filants sup., 25 U de fermeture (joints), 29 épingles. */
-  const DALOT_IDS = { RI: 1, FRI: 2, AE: 3, AI: 4, GI: 5, RS: 6, FRS: 7, U8: 8, ER: 9, CE: 10, FPE: 11, CI: 12, FPI: 13, EP: 18,
+  const DALOT_IDS = { RI: 1, FRI: 2, AE: 3, AI: 4, GI: 5, RS: 6, FRS: 7, U8: 8, ER: 9, CE: 10, FPE: 11, CI: 12, FPI: 13, AM: 14, CM: 15, FPM: 16, EP: 18,
     TI: 20, FTI: 21, GS: 22, TS: 23, FTS: 24, U25: 25, ET: 29 };
 
   /* Diamètre du mandrin (m) pour un Ø en mm. */
@@ -457,6 +458,7 @@
         const l0 = Math.min(p.recouv * nom(dA), Hv - ca - 0.05), att = footL(face, dA, cov + mC, hs + l0);
         mkRep({ role: 'Voile face ' + nomF + ' — attente en L (recouvrement ' + fmtCote(r3(l0)) + ' m au-dessus de la reprise)', d: dA, kind: 'reparti', esp: 0.15, distLen: lr, mult: 1,
           segs: att.segs, hooks: [0, 0], sides: [1, -1], l0: r3(l0),
+          lapDim: [{ x: xAt(A, Bp, hs), y0: hs, y1: r3(hs + l0), side: face === 'av' ? -1 : 1 }],   // cote du recouvrement sur la coupe ferraillée
           place: { items: [{ pts: att.pts }], tag: { seg: 1, t: 0.3 } } }, kAtt);
         return { mC, att };
       };
@@ -662,16 +664,18 @@
     },
   };
 
-  /* Dalot cadre fermé, 1 cellule. x depuis le nu extérieur gauche, y depuis la sous-face du radier. */
+  /* Dalot cadre fermé, 1 à 4 cellules. x depuis le nu extérieur gauche, y depuis la sous-face du radier. */
   const dalot = {
     id: 'dalot',
-    label: 'Dalot cadre fermé (1 cellule)',
+    label: 'Dalot cadre fermé (1 à 4 cellules)',
     fields: [
-      fld('O', 'Ouverture intérieure O', 2.00, 0.5, 8),
+      fld('n', 'Nombre d’ouvertures', 1, 1, 4, 1),
+      fld('O', 'Ouverture intérieure O (par cellule)', 2.00, 0.5, 8),
       fld('Hi', 'Hauteur intérieure Hi', 1.50, 0.5, 6),
       fld('et', 'Épaisseur traverse', 0.25, 0.15, 1),
       fld('ep', 'Épaisseur piédroits', 0.25, 0.15, 1),
       fld('er', 'Épaisseur radier', 0.30, 0.15, 1),
+      fld('ei', 'Épaisseur piédroits intermédiaires', 0.25, 0.15, 1),
       fld('g', 'Goussets g (45°)', 0.15, 0, 0.5),
       fld('L', 'Longueur L', 10.00, 1, 40, 0.05),
     ],
@@ -680,13 +684,16 @@
       D135: { label: 'Dalot 135 × 135 (plan KLE, plot de 6,75 m)', g: { O: 1.35, Hi: 1.35, et: 0.25, ep: 0.25, er: 0.25, g: 0.10, L: 6.75 } },
     },
     derive(g) {
-      const Bext = r3(g.O + 2 * g.ep), Hext = r3(g.er + g.Hi + g.et);
-      return Object.assign({}, g, { Bext, Hext, xCut: Bext / 2 }); // coupe A-A dans l'axe de la cellule
+      const n = Math.max(1, Math.min(4, Math.round(g.n || 1))), ei = g.ei != null ? g.ei : g.ep;
+      const Bext = r3(n * g.O + 2 * g.ep + (n - 1) * ei), Hext = r3(g.er + g.Hi + g.et);
+      const cells = Array.from({ length: n }, (_, j) => r3(g.ep + j * (g.O + ei)));   // nu intérieur gauche de chaque cellule
+      return Object.assign({}, g, { n, ei, Bext, Hext, cells, xCut: r3(cells[0] + g.O / 2) }); // coupe A-A dans l'axe de la 1re cellule
     },
     validate(g) {
       const e = [];
       for (const f of this.fields) if (!(g[f.k] >= f.min - 1e-9)) e.push(f.label + ' doit être ≥ ' + f.min + ' m.');
       if (g.g > Math.min(g.O, g.Hi) / 3) e.push('Goussets trop grands par rapport à l’ouverture.');
+      if (!(Math.round(g.n || 1) >= 1 && Math.round(g.n || 1) <= 4)) e.push('Nombre d’ouvertures : de 1 à 4.');
       return e;
     },
     /* Ferraillage façon plans KLE (dalots 135×135, OH6, OH9) et numérotation par ORDRE DE POSE.
@@ -699,13 +706,13 @@
     propose(g0, params, dMap, mMap) {
       const p = Object.assign({}, DEFAULT_PARAMS, params);
       const g = this.derive(g0), c = p.cTerre, ca = p.cAutre;
-      const { O, Hi, et, ep, er, L, Bext, Hext } = g, G = g.g;
+      const { O, Hi, et, ep, er, L, Bext, Hext, n, ei, cells } = g, G = g.g;
       const S = Math.max(O, Hi);
       // Ø proposés d'après les plans KLE : 135×135 HA12 / HA10 / HA8, OH-75 HA12-14, OH6 HA14-16, OH9 HA16-20
       const row = S <= 1.5 ? [12, 12, 12, 10, 10, 8] : S <= 2.5 ? [14, 12, 12, 10, 10, 10] : S <= 3.5 ? [16, 14, 14, 10, 10, 10] : [20, 16, 16, 12, 12, 12];
       const [dOut, dIn, dWe, dWi, dF, dG] = row;
       const D0 = { RI: dOut, FRI: dF, AE: dWe, AI: dWi, GI: dG, RS: dIn, FRS: dF, U8: 12, ER: 10, CE: dWe, FPE: dF, CI: dWi, FPI: dF, EP: 10,
-        TI: dIn, FTI: dF, GS: dG, TS: dOut, FTS: dF, U25: 12, ET: 10 };
+        TI: dIn, FTI: dF, GS: dG, TS: dOut, FTS: dF, U25: 12, ET: 10, AM: dWi, CM: dWi, FPM: dF };
       Object.entries(dMap || {}).forEach(([id, d]) => { const k = Object.keys(DALOT_IDS).find((x) => String(DALOT_IDS[x]) === id); if (k) D0[k] = d; });
       const D = D0, mm = encM, nom = (d) => d / 1000;
       const fermU = p.fermeture !== 'retours';
@@ -729,12 +736,14 @@
       const l0e = Math.min(p.recouv * nom(D.AE), Hi - 0.1), legE = r3(Math.min(p.recouv * nom(D.AE), Bext / 2 - c));
       const yAE = c + M.RI + M.AE / 2, pAE = [[x3 - M.AE / 2 + legE, yAE], [x3, yAE], [x3, er + l0e]];
       mk({ role: 'Attentes des piédroits — face extérieure (L, recouvrement ' + fmtCote(r3(l0e)) + ' m)', d: D.AE, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2,
-        segs: segsAx(pAE, M.AE), hooks: [0, 0], sides: [1, -1], place: { items: items2(pAE), tag: { seg: 1, t: 0.25 } } }, 'AE');
+        segs: segsAx(pAE, M.AE), hooks: [0, 0], sides: [1, -1], place: { items: items2(pAE), tag: { seg: 1, t: 0.25 } },
+        lapDim: [{ x: 0, y0: er, y1: r3(er + l0e), side: -1 }, { x: Bext, y0: er, y1: r3(er + l0e), side: 1 }] }, 'AE');
       // attentes intérieures : L, retour en travers du piédroit vers l'extérieur, posé sur le retour des attentes ext.
       const l0i = Math.min(p.recouv * nom(D.AI), Hi - 0.1), yAI = c + M.RI + M.AE + M.AI / 2, xEndI = x3 + M.AE / 2;
       const pAI = [[xEndI + M.AI / 2, yAI], [x4, yAI], [x4, er + l0i]];
       mk({ role: 'Attentes des piédroits — face intérieure (L, recouvrement ' + fmtCote(r3(l0i)) + ' m)', d: D.AI, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2,
-        segs: segsAx(pAI, M.AI), hooks: [0, 0], sides: [1, -1], place: { items: items2(pAI), tag: { seg: 1, t: 0.5 } } }, 'AI');
+        segs: segsAx(pAI, M.AI), hooks: [0, 0], sides: [1, -1], place: { items: items2(pAI), tag: { seg: 1, t: 0.5 } },
+        lapDim: [{ x: ep, y0: er + G, y1: r3(er + l0i), side: 1, l: r3(l0i) }, { x: Bext - ep, y0: er + G, y1: r3(er + l0i), side: -1, l: r3(l0i) }] }, 'AI');
       // goussets (barre parallèle au chanfrein, à l'enrobage intérieur)
       const gous = (top, key, id) => {
         if (!(G > 0.01)) return;
@@ -742,10 +751,15 @@
         const cx = ep + G / 2 - off / Math.SQRT2, cy = top ? yTraverse - G / 2 + off / Math.SQRT2 : er + G / 2 - off / Math.SQRT2;
         const lim1 = (cx - (c + M.CE + M.AE + mg)) * Math.SQRT2, lim2 = top ? ((Hext - c - M.TS - mg) - cy) * Math.SQRT2 : (cy - (c + M.RI + mg)) * Math.SQRT2;
         const half = Math.max(0.1, Math.min(lim1, lim2, G * Math.SQRT2 / 2 + 30 * nom(D[key])));
-        const lg = Math.floor(2 * half * 20) / 20, dx = lg / 2 / Math.SQRT2;
+        let lg = Math.floor(2 * half * 20) / 20;
+        // angles contre un piédroit intermédiaire : la barre s'arrête à l'enrobage de la face opposée du voile (sans entrer dans la cellule voisine)
+        if (n > 1) { const room = (cx - (ep - ei) - ca - mg) * Math.SQRT2; lg = Math.min(lg, Math.floor(2 * Math.max(0.1, room) * 20) / 20); }
+        const dx = lg / 2 / Math.SQRT2;
         const pts = top ? [[cx - dx, cy - dx], [cx + dx, cy + dx]] : [[cx - dx, cy + dx], [cx + dx, cy - dx]];
-        mk({ role: 'Barres de gousset ' + (top ? 'supérieures (traverse)' : 'inférieures (radier)'), d: D[key], kind: 'reparti', esp: 0.15, distLen: lr, mult: 2,
-          segs: [{ l: lg, a: top ? 45 : -45 }], hooks: [0, 0], sides: [1, -1], place: { items: items2(pts), tag: { seg: 0, t: 0.5 } } }, key);
+        // chaque cellule : angle gauche (décalé) et angle droit (symétrique par rapport à l'axe de la cellule)
+        const its = []; cells.forEach((x0) => { const d = x0 - ep, xc = x0 + O / 2, P1 = pts.map((q) => [q[0] + d, q[1]]); its.push({ pts: P1 }, { pts: P1.map((q) => [2 * xc - q[0], q[1]]) }); });
+        mk({ role: 'Barres de gousset ' + (top ? 'supérieures (traverse)' : 'inférieures (radier)'), d: D[key], kind: 'reparti', esp: 0.15, distLen: lr, mult: 2 * n,
+          segs: [{ l: lg, a: top ? 45 : -45 }], hooks: [0, 0], sides: [1, -1], place: { items: its, tag: { seg: 0, t: 0.5 } } }, key);
       };
       gous(false, 'GI');
       // nappe supérieure du radier : U, retours vers le bas juste à l'intérieur des attentes extérieures
@@ -783,7 +797,7 @@
       };
       const zEp = [0.45, 1.05].filter((z) => z < Math.min(1.5, L / 2) - 0.1).flatMap((z) => [z, L - z]);
       if (er >= 0.30 - 1e-9) {
-        const ya = c, yb = er - ca, xs = [Bext / 2 - O / 4, Bext / 2 + O / 4];
+        const ya = c, yb = er - ca, xs = cells.flatMap((x0) => [x0 + O / 4, x0 + 3 * O / 4]);
         epingles('ER', Bext * L, xs.map((x) => [[x, ya], [x, yb]]), zEp.map((z) => [[z, ya], [z, yb]]));
       }
       // ── PIÉDROITS ── courantes : de la reprise (y = er) à la traverse, retour d'ancrage dans la traverse
@@ -810,6 +824,27 @@
         epingles('EP', 2 * Hi * L, pts.concat(pts.map(mir)));
         const b = bars[bars.length - 1]; b.segs[0].a = 0;
       }
+      // ── PIÉDROITS INTERMÉDIAIRES (dalots à plusieurs ouvertures) : deux faces identiques, symétriques par rapport à l'axe du voile ──
+      if (n > 1) {
+        const walls = cells.slice(0, -1).map((x0) => r3(x0 + O));          // nu gauche de chaque piédroit intermédiaire
+        const sym = (pts, xw) => pts.map((q) => [2 * (xw + ei / 2) - q[0], q[1]]);
+        const both = (mkPts) => walls.flatMap((xw) => { const P1 = mkPts(xw); return [{ pts: P1 }, { pts: sym(P1, xw) }]; });
+        // attentes : L dont le pied repose sur les nappes inférieures du radier, retour vers la cellule voisine
+        const l0m = Math.min(p.recouv * nom(D.AM), Hi - 0.1), legM = r3(Math.min(p.recouv * nom(D.AM), O / 2)), yAM = yAI;
+        const pAM = (xw) => { const x = xw + ca + M.AM / 2; return [[x - legM + M.AM / 2, yAM], [x, yAM], [x, er + l0m]]; };
+        mk({ role: 'Attentes des piédroits intermédiaires — 2 faces (L, recouvrement ' + fmtCote(r3(l0m)) + ' m)', d: D.AM, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2 * walls.length,
+          segs: segsAx(pAM(walls[0]), M.AM), hooks: [0, 0], sides: [1, -1], place: { items: both(pAM), tag: { seg: 1, t: 0.35 } },
+          lapDim: walls.flatMap((xw) => [{ x: xw, y0: er + G, y1: r3(er + l0m), side: -1, l: r3(l0m) }, { x: r3(xw + ei), y0: er + G, y1: r3(er + l0m), side: 1, l: r3(l0m) }]) }, 'AM');
+        // courantes : de la reprise à la traverse, retour d'ancrage sous la nappe supérieure, vers la cellule voisine
+        const yLegM = Hext - c - M.TS - M.CM / 2, legCM = r3(Math.min(p.recouv * nom(D.CM), O / 2));
+        const pCM = (xw) => { const x = xw + ca + M.AM + M.CM / 2; return [[x, er], [x, yLegM], [x + M.CM / 2 - legCM, yLegM]]; };
+        mk({ role: 'Piédroits intermédiaires — courantes 2 faces (recouvrent les attentes, retour 50Ø dans la traverse)', d: D.CM, kind: 'reparti', esp: 0.15, distLen: lr, mult: 2 * walls.length,
+          segs: segsAx(pCM(walls[0]), M.CM), hooks: [0, 0], sides: [1, -1], place: { items: both(pCM), tag: { seg: 0, t: 0.62 } } }, 'CM');
+        const xFm = (xw) => xw + ca + M.AM + M.CM + M.FPM / 2;
+        mk({ role: 'Piédroits intermédiaires — filants 2 faces', d: D.FPM, kind: 'filant', esp: 0.20, distLen: r3(Hi), mult: 2 * walls.length,
+          segs: [{ l: lr, a: 0 }], hooks: [0, 0], sides: [1, -1],
+          place: { dots: walls.flatMap((xw) => { const x = xFm(xw), xs2 = 2 * (xw + ei / 2) - x; return [{ mode: 'poly', pts: [[x, er + G + 0.05], [x, yTraverse - G - 0.05]] }, { mode: 'poly', pts: [[xs2, er + G + 0.05], [xs2, yTraverse - G - 0.05]] }]; }), tag: 1 } }, 'FPM');
+      }
       // ── TRAVERSE ──
       const y20 = yTraverse + ca + M.TI / 2, x20 = c + M.CE + M.TI / 2, yt20 = Hext - c - M.TS - M.CE;
       const p20 = [[x20, yt20], [x20, y20], [Bext - x20, y20], [Bext - x20, yt20]];
@@ -830,7 +865,7 @@
         longi: filZ(yF24, -1, rT, M.FTS) }, 'FTS');
       if (fermU) uJ('U25', yF21 + M.FTI / 2 + M.U25 / 2, yF24 - M.FTS / 2 - M.U25 / 2, 'Traverse — U de fermeture des joints du plot (vus en coupe longitudinale)');
       if (et >= 0.30 - 1e-9) {
-        const ya = yTraverse + ca, yb = Hext - c, xs = [Bext / 2 - O / 4, Bext / 2 + O / 4];
+        const ya = yTraverse + ca, yb = Hext - c, xs = cells.flatMap((x0) => [x0 + O / 4, x0 + 3 * O / 4]);
         epingles('ET', Bext * L, xs.map((x) => [[x, ya], [x, yb]]), zEp.map((z) => [[z, ya], [z, yb]]));
       }
       bars.sort((a, b2) => Number(a.id) - Number(b2.id));

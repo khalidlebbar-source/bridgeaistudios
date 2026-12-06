@@ -229,10 +229,10 @@ for (const [nm, g0, pr] of [['M4 (U)', M4g, {}], ['M5 (U)', M5g, {}], ['M4 retou
   const colOk = re.bars.every((b) => { const c = F.ACI_WEB[F.COULEUR_ACI[b.d]]; return !new RegExp(`data-bar="${b.id}"[^>]*>(<path[^>]*>)?<path class="bv"[^>]*stroke="(?!${c})`).test(svg) && !new RegExp(`fill="(?!${c})[^"]*"[^>]*class="dv" data-bar="${b.id}"`).test(svg); });
   ok(colOk && !bad(svg + F.toSVG(sL, 300)), `${nm} : couleur par Ø (${[...new Set(re.bars.map((b) => 'HA' + b.d + '→ACI ' + F.COULEUR_ACI[b.d]))].join(', ')}), sans NaN`);
 }
-// plans KLE (ADFER) : la coupe ferraillée ne porte ni cote ni symbole de reprise
-const redTxt = (sc) => sc.items.filter((it) => it.t === 'dim' || (it.t === 'poly' && it.aci === 41)).map((it) => it.txt || 'reprise');
+// plans KLE (ADFER) : la coupe ferraillée ne porte ni cote ni symbole de reprise, hormis la cote des recouvrements (demande de K. Lebbar, 06/12/2026)
+const redTxt = (sc) => sc.items.filter((it) => (it.t === 'dim' && !/^rec\. /.test(it.txt || '')) || (it.t === 'poly' && it.aci === 41)).map((it) => it.txt || 'reprise');
 const rt4 = redTxt(F.ferraillageScene('murT', m4.geom, m4.bars, m4.params, 1 / 300));
-ok(rt4.length === 0, 'M4 : coupe ferraillée sans cote ni reprise, comme les plans ADFER de KLE');
+ok(rt4.length === 0, 'M4 : coupe ferraillée sans cote ni reprise (hors recouvrements), comme les plans ADFER de KLE');
 const ob = F.compute('murT', opt, {}, {}), rtb = redTxt(F.ferraillageScene('murT', ob.geom, ob.bars, ob.params, 1 / 300));
 ok(rtb.length === 0, 'M4 biseau + bêche : coupe ferraillée sans cote');
 // 6. Dalot (V7) : façonnage KLE, phasage radier + attentes puis piédroits et traverse, numéros fixes par ordre de pose

@@ -161,11 +161,11 @@
   /* ───────── Contours ───────── */
   function outline(struct, g) {
     if (struct === 'murT') return { outer: F.STRUCTURES.murT.outline(g).outer, holes: [] };
-    const { Bext, Hext, ep, er, et } = g, G = g.g;
-    const inner = G > 0.001
-      ? [[ep, er + G], [ep + G, er], [Bext - ep - G, er], [Bext - ep, er + G], [Bext - ep, Hext - et - G], [Bext - ep - G, Hext - et], [ep + G, Hext - et], [ep, Hext - et - G]]
-      : [[ep, er], [Bext - ep, er], [Bext - ep, Hext - et], [ep, Hext - et]];
-    return { outer: [[0, 0], [Bext, 0], [Bext, Hext], [0, Hext]], holes: [inner] };
+    const { Bext, Hext, er, et, O } = g, G = g.g, cells = g.cells || [g.ep];
+    const hole = (a) => { const b = a + O; return G > 0.001
+      ? [[a, er + G], [a + G, er], [b - G, er], [b, er + G], [b, Hext - et - G], [b - G, Hext - et], [a + G, Hext - et], [a, Hext - et - G]]
+      : [[a, er], [b, er], [b, Hext - et], [a, Hext - et]]; };
+    return { outer: [[0, 0], [Bext, 0], [Bext, Hext], [0, Hext]], holes: cells.map(hole) };
   }
 
   function drawOutline(sc, struct, g, light) {
@@ -268,9 +268,12 @@
     drawOutline(sc, struct, g);
     if (struct === 'murT') murCoffrage(sc, g, u, f);
     else {
-      const { Bext, Hext, ep, er, et, O, Hi } = g, G = g.g;
+      const { Bext, Hext, ep, er, et, O, Hi } = g, G = g.g, cells = g.cells || [ep];
       dim(sc, [0, Hext], [ep, Hext], 'h', Hext + 20 * u, f(ep), { flip: true });
-      dim(sc, [ep, Hext - et], [Bext - ep, Hext - et], 'h', Hext + 20 * u, f(O));
+      cells.forEach((x0, j) => {
+        dim(sc, [x0, Hext - et], [x0 + O, Hext - et], 'h', Hext + 20 * u, f(O));
+        if (j < cells.length - 1) dim(sc, [x0 + O, Hext], [cells[j + 1], Hext], 'h', Hext + 20 * u, f(g.ei));
+      });
       dim(sc, [Bext - ep, Hext], [Bext, Hext], 'h', Hext + 20 * u, f(ep));
       dim(sc, [0, 0], [Bext, 0], 'h', -22 * u, f(Bext));
       dim(sc, [0, 0], [0, er], 'v', -20 * u, f(er), { flip: true });
@@ -282,7 +285,7 @@
         sc.line([px, py], [px + 0.18 * Math.min(1, O), py + 0.18 * Math.min(1, Hi)], { layer: 'KLE-Cotation', color: DIM, w: 0.8 });
         sc.text([px + 0.18 * Math.min(1, O) + 4 * u, py + 0.18 * Math.min(1, Hi) + 2 * u], 'gousset ' + f(G) + ' × ' + f(G), { anchor: 'start', h: 10, color: INK });
       }
-      sc.text([Bext / 2, er + Hi / 2], 'O = ' + f(O) + ' · Hi = ' + f(Hi), { h: 10.5, color: DIM, italic: true });
+      cells.forEach((x0) => sc.text([x0 + O / 2, er + Hi / 2], 'O = ' + f(O) + ' · Hi = ' + f(Hi), { h: 10.5, color: DIM, italic: true }));
     }
     return sc;
   }
@@ -305,6 +308,7 @@
       sc.poly([[0, 0], [L, 0], [L, Bext], [0, Bext]], { closed: true, fill: CONCRETE, w: 1.4 });
       sc.line([0, ep], [L, ep], { dash: '6 4', w: 1, color: '#7b8191' });
       sc.line([0, Bext - ep], [L, Bext - ep], { dash: '6 4', w: 1, color: '#7b8191' });
+      (g.cells || []).slice(1).forEach((x1) => [x1 - g.ei, x1].forEach((y) => sc.line([0, y], [L, y], { dash: '6 4', w: 1, color: '#7b8191' })));
       sc.line([-0.3, Bext / 2], [L + 0.3, Bext / 2], { dash: '14 3 2 3', w: 0.7, color: DIM, layer: 'KLE-Cotation' });
       const ax = L / 2, ay = Bext / 2;
       sc.poly([[ax - 0.6, ay + 0.12], [ax + 0.6, ay + 0.12]], { w: 1, color: '#2d6be4', layer: 'KLE-Cotation' });
@@ -312,7 +316,8 @@
       sc.text([ax, ay - 0.16], 'écoulement', { h: 10, color: '#2d6be4', italic: true });
       dim(sc, [0, 0], [L, 0], 'h', -20 * u, f(L));
       dim(sc, [L, 0], [L, ep], 'v', L + 20 * u, f(ep), { flip: true });
-      dim(sc, [L, ep], [L, Bext - ep], 'v', L + 20 * u, f(g.O));
+      if ((g.n || 1) > 1) (g.cells || []).forEach((x0, j, A) => { dim(sc, [L, x0], [L, x0 + g.O], 'v', L + 20 * u, f(g.O)); if (j < A.length - 1) dim(sc, [L, x0 + g.O], [L, A[j + 1]], 'v', L + 20 * u, f(g.ei)); });
+      else dim(sc, [L, ep], [L, Bext - ep], 'v', L + 20 * u, f(g.O));
       dim(sc, [L, Bext - ep], [L, Bext], 'v', L + 20 * u, f(ep));
       dim(sc, [0, 0], [0, Bext], 'v', -20 * u, f(Bext));
       sc.text([L / 2, Bext + 12 * u], 'Vue en plan (piédroits en traits cachés)', { h: 10, color: DIM });
@@ -839,7 +844,10 @@
       // dalot : grandeurs saisies — ep | O | ep en tête, er | Hi | et à gauche
       const yt = bb[3] + 14 * u, xl = bb[0] - 16 * u, { Bext, Hext, ep, er, et } = g;
       dim(sc, [0, Hext], [ep, Hext], 'h', yt, f2(ep), Object.assign({ flip: true }, o));
-      dim(sc, [ep, Hext - et], [Bext - ep, Hext - et], 'h', yt, f2(g.O), o);
+      (g.cells || [ep]).forEach((x0, j, A) => {
+        dim(sc, [x0, Hext - et], [x0 + g.O, Hext - et], 'h', yt, f2(g.O), o);
+        if (j < A.length - 1) dim(sc, [x0 + g.O, Hext], [A[j + 1], Hext], 'h', yt, f2(g.ei), o);
+      });
       dim(sc, [Bext - ep, Hext], [Bext, Hext], 'h', yt, f2(ep), o);
       dim(sc, [0, 0], [0, er], 'v', xl, f2(er), Object.assign({ flip: true }, o));
       dim(sc, [ep, er], [ep, Hext - et], 'v', xl, f2(g.Hi), o);
@@ -885,7 +893,12 @@
     }
     const used = new Set();
     rowMarkers(sc, rows, polys, used);
-    placeReperesLocal(sc, tags, polys, obst, used); // plans KLE : pas de cotes sur la coupe ferraillée
+    placeReperesLocal(sc, tags, polys, obst, used); // plans KLE : pas de cotes sur la coupe ferraillée…
+    // … sauf les recouvrements attentes / barres courantes, cotés le long de chaque face (au-dessus de la reprise)
+    bars.forEach((bar) => (bar.lapDim || []).forEach((q) => {
+      const l = q.l != null ? q.l : q.y1 - q.y0, at = q.x + q.side * (q.l != null ? 36 : 16) * u;   // faces intérieures : plus loin, hors des repères
+      dim(sc, [q.x, q.y1 - l], [q.x, q.y1], 'v', at, 'rec. ' + F.fmtCote(l), { color: RED, aci: 1, h: 10.5, flip: q.side < 0 });
+    }));
     return sc;
   }
 

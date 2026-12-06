@@ -62,8 +62,8 @@
       let b = o.cont.querySelector(':scope > .mepbar');
       if (!b) { b = document.createElement('div'); b.className = 'mepbar'; o.cont.prepend(b); }
       const rt = o.root();
-      if (!o.isSheet() || !rt) { b.hidden = true; return; }
-      b.hidden = false;
+      if (!o.isSheet() || !rt) { b.hidden = true; b.style.display = 'none'; return; }
+      b.hidden = false; b.style.display = '';
       const ids = zones().map((z) => z.dataset.vid); sel = sel.filter((v) => ids.includes(v));
       zones().forEach((z) => z.classList.toggle('mepsel', sel.includes(z.dataset.vid)));
       if (rt.parentNode) rt.parentNode.classList.toggle('mep', on);

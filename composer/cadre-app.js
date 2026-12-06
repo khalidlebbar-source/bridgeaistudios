@@ -62,7 +62,8 @@
 
   /* ───────── Onglets, vues ───────── */
   function renderBar() {
-    const T = [['plan', 'Plan de coffrage'], ['3d', 'Vue 3D'], ['metre', 'Métré & estimation']];
+    const T = [['plan', 'Plan de coffrage']].concat(S.cadre.type !== 'portique' ? [['ferr', 'Plan de ferraillage']] : [], [['3d', 'Vue 3D'], ['metre', 'Métré & estimation']]);
+    if (view === 'ferr' && S.cadre.type === 'portique') view = 'plan';
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
       + '<span class="sp"></span><a class="btn" href="composer.html">Nouveau</a> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <button type="button" class="btn" data-cmd="jsonAs">Enregistrer sous</button> <span class="sep"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button>';
   }
@@ -79,10 +80,40 @@
       + '<p class="hint">Quantités calculées sur l’ouvrage configuré. Prix unitaires par défaut en grisé : saisissez un prix pour le remplacer, videz la case pour revenir au modèle.</p></div>';
     return h;
   }
+  /* ───────── Plan de ferraillage (dalots et cadres fermés, 1 à 4 ouvertures) : moteur des plans KLE (ferraillage/calc.js) ───────── */
+  function ferrGeom() {
+    const c = S.cadre, F = window.FERR;
+    const g = { n: Math.min(4, c.n), O: c.O, Hi: c.H, et: c.et, ep: c.ep, er: c.er, ei: c.ei, g: c.gs, L: Math.round(1000 * c.Lo / Math.max(1, c.nL)) / 1000 };
+    return Object.assign(F.defaults('dalot'), g);
+  }
+  function ferrRes() { const F = window.FERR; return F.compute('dalot', ferrGeom(), { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }); }
+  function ferrHTML() {
+    const F = window.FERR; if (!F || !F.compute) return '<p class="hint">Module de ferraillage indisponible.</p>';
+    const c = S.cadre, r = ferrRes(), g = r.geom, p = r.params, err = F.STRUCTURES.dalot.validate(g);
+    const col = (id) => { const i = r.bars.findIndex((b) => b.id === id); return F.barColor(r.bars[i], i); };
+    const rows = r.rows.map((row) => `<tr><td><b>${row.id}</b></td><td class="l">${esc((r.bars.find((b) => b.id === row.barId) || {}).role || row.type)}</td><td>HA${row.d}</td><td>${row.parElem}${row.mult > 1 ? ` (${row.n}×${row.mult})` : ''}</td><td>${row.nbElem}</td><td>${row.total}</td><td>${row.kind === 'densite' ? row.esp + '/m²' : row.esp.toFixed(2)}</td><td>${row.L.toFixed(2)}</td><td class="cq">${F.croquisSVG(row.shape, col(row.barId), 150, 40)}</td><td>${row.Ltot.toFixed(1)}</td><td>${row.masse.toFixed(1)}</td></tr>`).join('');
+    const rc = r.recap.lignes.map((l) => `<tr><td>HA${l.d}</td><td>${l.ml.toFixed(3)}</td><td>${l.longueur ? l.longueur.toFixed(1) : '—'}</td><td>${l.masse ? l.masse.toFixed(1) : '—'}</td></tr>`).join('');
+    const q = new URLSearchParams(Object.assign({}, Object.fromEntries(Object.entries(g).filter(([k]) => F.STRUCTURES.dalot.fields.some((f) => f.k === k)).map(([k, v]) => [k, String(v)])), { nom: (S.projet.ouvrage || S.projet.nom || 'Dalot') + ' — ' + M.T.nom, blocs: String(p.blocs) }));
+    return `<div class="ferr"><style>.ferr{padding:14px 18px;max-width:1500px}.ferr .fh{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.ferr .fh b{font-size:15px}.ferr .fh .sp{flex:1}
+.ferr .fv{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}.ferr figure{margin:0;background:#fff;border:1px solid #dfe4ec;border-radius:8px;padding:8px}.ferr figcaption{font:600 12px system-ui;color:#3b4252;margin-bottom:4px}.ferr figure svg{width:100%;height:auto;display:block}
+.ferr table{border-collapse:collapse;width:100%;font:12px system-ui;background:#fff}.ferr th,.ferr td{border:1px solid #dfe4ec;padding:3px 6px;text-align:center}.ferr td.l{text-align:left}.ferr th{background:#f3f5f9}.ferr .cq svg{width:150px;height:40px}
+.ferr .kp{display:flex;gap:18px;font:13px system-ui;margin:6px 0 10px}.ferr .kp b{font-size:15px}.ferr .warn{color:#b42318;font:13px system-ui}</style>`
+      + `<div class="fh"><b>Plan de ferraillage — ${esc(M.T.nom)} ${fx(c.O, 2)} × ${fx(c.H, 2)} m, plot de ${fx(g.L, 2)} m</b><span class="sp"></span>`
+      + `<button type="button" class="btn" data-cmd="ferrDxf">DXF du ferraillage (calques KLE)</button> <a class="btn" href="plans-ferraillage.html#dalot?${q.toString()}" target="_blank" rel="noopener">Modifier les aciers (module ferraillage)</a></div>`
+      + (c.n > 4 ? '<p class="warn">Ferraillage proposé pour 4 ouvertures au plus : les ouvertures au-delà de la 4e ne sont pas représentées.</p>' : '')
+      + (err.length ? `<p class="warn">${err.map(esc).join('<br>')}</p>` : '')
+      + `<div class="kp"><span>Aciers <b>${fx(r.recap.total / Math.max(1, p.blocs), 0)} kg</b> par plot</span><span>${p.blocs} plot(s) identique(s) : <b>${fx(r.recap.total, 0)} kg</b></span><span>Règlement ${esc(p.norme)} · enrobages ${Math.round(p.cTerre * 100)} / ${Math.round(p.cAutre * 100)} cm · recouvrement ${p.recouv}Ø</span></div>`
+      + `<div class="fv"><figure><figcaption>Coupe transversale ferraillée</figcaption>${F.fitRender((u) => F.ferraillageScene('dalot', g, r.bars, p, u), 900, 560)}</figure>`
+      + `<figure><figcaption>Coupe longitudinale A-A (radier et traverse)</figcaption>${F.fitRender((u) => F.longiScene('dalot', g, r.bars, p, u), 700, 360)}</figure></div>`
+      + `<h3 style="font:600 14px system-ui;margin:14px 0 6px">Nomenclature des aciers (${p.blocs} plot(s) identique(s))</h3><table><thead><tr><th>N°</th><th>Désignation</th><th>Ø</th><th>Nb / élément</th><th>Nb d’éléments</th><th>Total</th><th>Esp.</th><th>L unit. (m)</th><th>Façonnage</th><th>L totale (m)</th><th>Masse (kg)</th></tr></thead><tbody>${rows}</tbody></table>`
+      + `<h3 style="font:600 14px system-ui;margin:14px 0 6px">Récapitulatif par diamètre</h3><table style="max-width:520px"><thead><tr><th>Ø</th><th>kg/m</th><th>Longueur (m)</th><th>Masse (kg)</th></tr></thead><tbody>${rc}<tr><td><b>Total</b></td><td></td><td><b>${r.recap.longueur.toFixed(1)}</b></td><td><b>${r.recap.total.toFixed(1)}</b></td></tr></tbody></table>`
+      + '<p class="hint">Ferraillage de principe proposé à partir de la géométrie du dalot (disposition des plans KLE), à justifier par la note de calcul. Pour changer un diamètre ou un espacement : « Modifier les aciers ».</p></div>';
+  }
   function renderView() {
     const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' ? '' : 'none';
     if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
     else if (view === 'metre') host.innerHTML = metreHTML();
+    else if (view === 'ferr') host.innerHTML = ferrHTML();
     else draw3D();
     if (MEP) MEP.bar();   // barre de mise en page : planche seulement
   }
@@ -116,6 +147,7 @@
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');
+    else if (cmd === 'ferrDxf' && window.FERR) { const r = ferrRes(); download('ferraillage-' + slug() + '.dxf', window.FERR.buildDXF('dalot', r.geom, r, { structureLabel: M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2), titre: 'BridgeAI Studios — ' + (S.projet.ouvrage || S.projet.nom || M.T.nom) }), 'application/dxf'); }
     else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }), 'image/svg+xml');
     else if (cmd === 'jsonAs') { const n = prompt('Nom du fichier', 'cadre-' + slug()); if (n) download(n.replace(/\.json$/i, '') + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json'); }
     else if (cmd === 'json') download('cadre-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json');

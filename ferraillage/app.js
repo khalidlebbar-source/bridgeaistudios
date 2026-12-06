@@ -69,7 +69,7 @@
   const CATALOG = [
     { id: 'murT', pct: 60, name: 'Mur de soutènement', desc: 'Cantilever paramétré comme la feuille de stabilité : fruits, talus amont, TN aval, bêche et semelle en biseau en option.',
       svg: sv(X([[18, 88], [102, 88], [102, 72], [62, 72], [58, 26], [50, 26], [50, 72], [18, 72]], 48) + G(4, 20, 88)) },
-    { id: 'dalot', pct: 40, name: 'Dalot cadre fermé', desc: 'Cadre 1 cellule avec goussets : U extérieurs, nappes intérieures, piédroits, goussets et filants.',
+    { id: 'dalot', pct: 40, name: 'Dalot cadre fermé', desc: 'Cadre de 1 à 4 cellules avec goussets : U extérieurs, nappes intérieures, piédroits (dont intermédiaires), goussets et filants.',
       svg: sv(X([[20, 88], [100, 88], [100, 38], [20, 38]], 54, [[36, 78], [30, 72], [30, 54], [36, 48], [84, 48], [90, 54], [90, 72], [84, 78]].reverse()) + G(4, 20, 88)) },
     { name: 'Culée voile', svg: sv(B(16, 74, 72, 18, 56) + X([[38, 74], [38, 44], [32, 44], [32, 36], [52, 36], [52, 18], [57, 18], [57, 28], [62, 28], [62, 36], [56, 42], [48, 42], [48, 74]], 56) + G(2, 16, 92), 12) },
     { name: 'Culée à colonnes', svg: sv(B(14, 80, 76, 14, 40) + [34, 20, 6].map((t) => CY(46 + OX * t, 40 + OY * t, 80 + OY * t, 6)).join('') + X([[30, 40], [30, 30], [52, 30], [52, 12], [57, 12], [57, 22], [62, 22], [62, 30], [56, 40]], 40) + G(2, 14, 94), 14) },
@@ -568,6 +568,16 @@
 
   renderCatalog();
   // accès direct : plans-ferraillage.html#murT ou #dalot
-  const h = location.hash.replace('#', '');
-  if (F.STRUCTURES[h]) selectStruct(h);
+  // plans-ferraillage.html#dalot?n=2&O=2&Hi=2&…&nom=… : géométrie transmise par la page des dalots (Bridge Composer)
+  const [h, qs] = location.hash.replace('#', '').split('?');
+  if (F.STRUCTURES[h]) {
+    selectStruct(h);
+    if (qs) {
+      const q = new URLSearchParams(qs), keys = F.STRUCTURES[h].fields.map((f) => f.k);
+      keys.forEach((k) => { const v = parseFloat(q.get(k)); if (isFinite(v)) S.geom[k] = v; });
+      if (q.get('nom')) S.designation = q.get('nom');
+      if (+q.get('blocs') > 0) S.params.blocs = +q.get('blocs');
+      renderForm();
+    }
+  }
 })();
