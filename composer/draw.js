@@ -953,6 +953,14 @@
         if (md !== 'aucun') [-1, 1].forEach((sd) => { const p0 = at(sp.x + o * u0, sd * (Lw / 2 - g.retours.e / 2)), p1 = at(sp.x + o * u1, sd * (Lw / 2 - g.retours.e / 2)); line(P, p0, p1, 'beton'); });
         if (g.mur) { const a = at(sp.x + o * RC.uf, -W / 2), b = at(sp.x + o * RC.uf, W / 2); line(P, a, b, 'beton'); }
       }
+      // chevêtre, colonnes / fûts (cachés sous le tablier), appareils d'appui, dalles de transition — plans d'ensemble KLE
+      { const sb = Math.max(0.3, Math.sin(beta)), rc = (x, cy, hu, hd, lay) => { const q = ax(x), cc = [q.p[0] + ds[0] * cy, q.p[1] + ds[1] * cy], uu = q.u; poly(P, [[cc[0] - uu[0] * hu - ds[0] * hd, cc[1] - uu[1] * hu - ds[1] * hd], [cc[0] + uu[0] * hu - ds[0] * hd, cc[1] + uu[1] * hu - ds[1] * hd], [cc[0] + uu[0] * hu + ds[0] * hd, cc[1] + uu[1] * hu + ds[1] * hd], [cc[0] - uu[0] * hu + ds[0] * hd, cc[1] - uu[1] * hu + ds[1] * hd]], lay); };
+        if (!isC && g.ch && g.ch.L) rc(sp.x, 0, g.ch.b / 2 / sb, g.ch.L / 2, 'vu');
+        const fu = isC ? g.colonnes : g.fut;
+        if (fu && fu.pos) fu.pos.forEach((py) => { const q = ax(sp.x).p; if (fu.sec === 'rect' || fu.section === 'rect') rc(sp.x, py, (fu.D || fu.b) / 2 / sb, (fu.b || fu.D) / 2, 'vu'); else circ(P, q[0] + ds[0] * py, q[1] + ds[1] * py, (fu.D || 1) / 2, 'vu', 24); });
+        (sp.lines || []).forEach((ln) => { const ap = ln.app; if (!ap || !ap.a) return; M.sec.bear.forEach((by) => rc(ln.x, by / sb, ap.a / 2000 / sb, ap.b / 2000, 'app2')); });
+        if (isC && g.dt && g.dt.L) { const x0d = sp.x + o * (dab + 0.05 + (g.egg || 0.3)), x1d = x0d + o * g.dt.L; rc((x0d + x1d) / 2, 0, g.dt.L / 2 / sb * sb, (g.dt.B || W) / 2, 'vu'); const q = ax((x0d + x1d) / 2).p; text(P, [q[0], q[1]], 'DALLE DE TRANSITION', { ht: 1.6, lay: 'note', dy: -0.6 }); }
+      }
       if (TR && TR.coords) {
         const s = TR.sup[sp.j];
         text(P, [A.p[0] - d[0] * (hl + 2), A.p[1] - d[1] * (hl + 2)], 'X = ' + fr(s.X, 3), { ht: 1.7, anchor: 'start', dy: -1, lay: 'note' });
@@ -965,6 +973,13 @@
     const dp = (x) => [ax(x).p[0], yTop + 3];                 // cotes projetées sur une ligne de rappel commune
     for (let i = 0; i < n; i++) dim(P, dp(xs[i]), dp(xs[i + 1]), 'h', 4, fr(xs[i + 1] - xs[i], 2));
     if (n > 1) dim(P, dp(0), dp(Ltot), 'h', 11, fr(Ltot, 2));
+    { // cotes transversales à l'about droit : largeur totale, trottoirs, chaussée ; axe de l'ouvrage
+      const xe = Ltot + dab, q = ax(xe + 5).p, tgg = tg || 0, tdd = td || 0, xd = q[0] + mm(8);
+      const ys = [-W / 2].concat(tdd > 0 ? [-W / 2 + tdd] : [], tgg > 0 ? [W / 2 - tgg] : [], [W / 2]).map((y) => at(xe, y)[1]);
+      for (let k = 0; k < ys.length - 1; k++) dim(P, [xd, ys[k]], [xd, ys[k + 1]], 'v', 0, fr(ys[k + 1] - ys[k], 2));
+      dim(P, [xd + mm(8), ys[0]], [xd + mm(8), ys[ys.length - 1]], 'v', 0, fr(W, 2));
+      text(P, at(Ltot / 2, 0), "AXE DE L'OUVRAGE", { ht: 1.8, lay: 'note', dy: -0.8 });
+    }
     if (S.biais < 99.9) { const [a] = supLine(0, W / 2 + 4); text(P, a, 'biais ' + fr(S.biais, 1) + ' gr', { ht: 2.2, anchor: 'end', dy: -3.5, lay: 'note' }); }
     if (t.versG) text(P, at(-dab - 10, 0), '← ' + t.versG, { ht: 2.3, anchor: 'start', dy: 2.2, lay: 'note' });
     if (t.versD) text(P, at(Ltot + dab + 10, 0), t.versD + ' →', { ht: 2.3, anchor: 'end', dy: 2.2, lay: 'note' });

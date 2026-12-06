@@ -241,7 +241,8 @@
     const hL = sL.reduce((a, q) => a + q[1] + GAP, 0), hR = sR.reduce((a, q) => a + q[1] + GAP, 0);
     const hLongMin = 0.17 * (FY1 - FY0);
     const one = wLn + wRn + wMn + 3 * GAP <= mw && Math.max(hL, hR) <= FY1 - FY0 - hLongMin - GAP;
-    return { L, Rr, Mid, cart, mw, one, n: one || !Rr.length ? 1 : 2, size, hL, hR };
+    const nB = one || !Rr.length ? 1 : 2, vp = !!C.planScene;   // + planche « vue en plan et coupe longitudinale » (plans d'ensemble KLE)
+    return { L, Rr, Mid, cart, mw, one, n: nB + (vp ? 1 : 0), nB, vp, size, hL, hR };
   }
   function sheetCount(M, opt) { setFmt(opt && FORMATS[opt.format] ? opt.format : 'A0'); return plan(M, opt || {}).n; }
 
@@ -268,7 +269,14 @@
       let yy = y + Math.max(0, (h - tot - g * (arr.length - 1)) / 2);
       arr.forEach(([id, mk, tag], k_) => { put(mk, id, tag, e, x, yy, w, q[k_][1]); yy += q[k_][1] + g; });
     };
-    if (k === 1) {
+    if (P_.vp && k === n) {
+      // planche : vue en plan et coupe longitudinale de l'ouvrage, l'une sous l'autre, à la même échelle
+      const mkE = (e) => C.elevScene(M, { ech: e }), mkP = (e) => C.planScene(M, { ech: e });
+      const e = ECH.long.find((v) => { const a = size(mkE, 'zl', v), b = size(mkP, 'zv', v); return Math.max(a[0], b[0]) <= AW && a[1] + b[1] + 3 * GAP <= AH; }) || ECH.long[ECH.long.length - 1];
+      const a = size(mkE, 'zl', e), b = size(mkP, 'zv', e), g = Math.max(GAP, (AH - a[1] - b[1]) / 3);
+      put(mkP, 'zv', 'trace', e, X0 + (AW - b[0]) / 2, Y0 + g, b[0], b[1]);
+      put(mkE, 'zl', 'travees', e, X0 + (AW - a[0]) / 2, Y0 + 2 * g + b[1], a[0], a[1]);
+    } else if (k === 1) {
       const cols = [[L, ECH.sec], [Mid, [20, 25, 30, 40, 50]]].concat(P_.one ? [[Rr, ECH.sec]] : []).filter((c) => c[0].length);
       // échelles des coupes : la plus grande qui tient en largeur, puis en hauteur avec la coupe longitudinale au minimum
       const longH = (e) => size((e_) => C.elevScene(M, { ech: e_ }), 'zl', e);
