@@ -734,6 +734,29 @@
       title(Q, [0.25, 0.62], "VUE EN PLAN D'UN AVALOIR", 10);
       out.ap = { P: Q, ech: 10, titre: "VUE EN PLAN D'UN AVALOIR" };
     }
+    // ── ZONE D'ABOUT SUR CULÉE : COUPE LONGITUDINALE 1/20 (joint de chaussée, appareil d'appui, bossages, garde-grève) ──
+    {
+      curEch = 20; const P = [], Lx = Math.min(2.4, dbt + 1.6), jl = 0.30, jh = 0.10, sf = 0.10, ga = 0.30, hn = 0.06, hb = 0.10, ab = 0.40, bb = 0.60;
+      poly(P, [[0, -jh], [jl, -jh], [jl, 0], [Lx, 0], [Lx, -h], [0.02, -h], [0, -h + 0.02]], 'hachD');                     // about du tablier, réservation du joint
+      line(P, [Lx, 0.12], [Lx - 0.05, -h / 2 + 0.04], 'tn'); line(P, [Lx - 0.05, -h / 2 + 0.04], [Lx + 0.05, -h / 2 - 0.04], 'tn'); line(P, [Lx + 0.05, -h / 2 - 0.04], [Lx, -h - 0.12], 'tn');
+      line(P, [jl, hn], [Lx, hn], 'epais');                                                                              // revêtement
+      rect(P, -sf - ga, -h - hn - hb - 0.02, -sf, 0.06, 'hachP');                                                         // garde-grève
+      poly(P, [[-sf - ga - 0.05, -h - hn - hb], [dbt + bb / 2 + 0.45, -h - hn - hb], [dbt + bb / 2 + 0.45, -h - hn - hb - 0.35], [-sf - ga - 0.05, -h - hn - hb - 0.35]], 'hachP');   // sommier de culée
+      rect(P, dbt - bb / 2, -h - hn - hb, dbt + bb / 2, -h - hn, 'grisF');                                                 // bossage inférieur
+      rect(P, dbt - ab / 2, -h - hn, dbt + ab / 2, -h, 'app2');                                                           // appareil d'appui
+      for (let q = 1; q < 4; q++) line(P, [dbt - ab / 2 + 0.02, -h - hn * q / 4], [dbt + ab / 2 - 0.02, -h - hn * q / 4], 'note');   // frettes
+      rect(P, -sf + 0.01, -jh + 0.01, jl - 0.01, -0.005, 'vuB');                                                         // joint de chaussée
+      line(P, [dbt, 0.55], [dbt, -h - hn - hb - 0.55], 'axeC'); lab(P, dbt, 0.80, sups[0].id);
+      leader(P, [jl / 2, -jh / 2], [-0.20, 0.55], 'JOINT DE CHAUSSEE', 'end'); leader(P, [jl + 0.6, hn], [jl + 0.9, 0.45], 'REVETEMENT EP=60mm');
+      leader(P, [dbt + ab / 2 - 0.05, -h - hn / 2], [dbt + bb / 2 + 0.55, -h + 0.25], "APPAREIL D'APPUI EN ELASTOMERE FRETTE");
+      leader(P, [dbt + bb / 2 - 0.05, -h - hn - hb / 2], [dbt + bb / 2 + 0.55, -h - hn - hb - 0.15], 'BOSSAGE INFERIEUR');
+      leader(P, [-sf - ga / 2, -h / 2], [-sf - ga - 0.45, -h / 2 + 0.2], 'GARDE-GREVE', 'end'); leader(P, [0.01, -h + 0.01], [-0.35, -h - 0.05], 'CHANFREIN 2x2 cm', 'end');
+      dh(P, 0, jl, 0, 0.25, f2r(jl)); dv(P, jl + 0.12, -jh, 0, jl + 0.12, f2r(jh)); dh(P, -sf, 0, -h - 0.02, -h + 0.18, f2r(sf));
+      dh(P, 0, dbt, -h - hn - hb - 0.35, -h - hn - hb - 0.65, f2r(dbt)); dv(P, Lx, 0, -h, Lx + 0.35, f2r(h));
+      dv(P, dbt + bb / 2, -h - hn, -h, dbt + bb / 2 + 0.25, f2r(hn)); dv(P, dbt + bb / 2, -h - hn - hb, -h - hn, dbt + bb / 2 + 0.25, f2r(hb)); dh(P, dbt - bb / 2, dbt + bb / 2, -h - hn - hb, -h - hn - hb - 0.15, f2r(bb));
+      title(P, [Lx / 2 - 0.2, 1.25], "ZONE D'ABOUT : COUPE LONGITUDINALE", 20);
+      out.ab = { P, ech: 20, titre: "ZONE D'ABOUT : COUPE LONGITUDINALE" };
+    }
     // ── GOUTTE D'EAU 1/1 ──
     {
       curEch = 1; const P = [], r = 0.015, pts = [];

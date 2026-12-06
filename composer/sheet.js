@@ -352,12 +352,12 @@
     const ren = (v) => (e) => Object.assign({}, v, { P: v.P.map((q) => (q.k === 'title' && q.sub ? Object.assign({}, q, { sub: q.sub.replace(/1\/\d+/, '1/' + e) }) : q)) });
     const ct = (e) => C.secScene(M, { ech: e, part: 'tablier', titre: 'TABLIER : COUPE TRANSVERSALE' });
     const long_ = size(ren(KD.vp), 'kdp', 100)[0] > 0.55 * AW;   // ouvrage long : vue en plan et coupe longitudinale l'une sous l'autre
-    const rows = (long_ ? [[[ren(KD.vp), 'kdp', [100, 200, 250, 500], 1]], [[ren(KD.cl), 'kdl', [100, 200, 250, 500], 1]]] : [
-      [[ren(KD.vp), 'kdp', [100, 200], 0.55], [ren(KD.cl), 'kdl', [100, 200], 0.45]]]).concat([
-      [[ct, 'kdt', [50, 75, 100], 0.6], [ren(KD.cf), 'kdf', [100, 200], 0.4]],
+    const AB = KD.ab ? [[ren(KD.ab), 'kdb', [20, 25, 50], 0.36]] : [];
+    const rows = (long_ ? [[[ren(KD.vp), 'kdp', [100, 200, 250, 500], 1]], [[ren(KD.cl), 'kdl', [100, 200, 250, 500], 1]], [[ct, 'kdt', [50, 75, 100], 0.36]].concat(AB, [[ren(KD.cf), 'kdf', [100, 200], 0.28]])] : [
+      [[ren(KD.vp), 'kdp', [100, 200], 0.62]].concat(AB), [[ren(KD.cl), 'kdl', [100, 200], 1]], [[ct, 'kdt', [50, 75, 100], 0.6], [ren(KD.cf), 'kdf', [100, 200], 0.4]]]).concat([
       [[ren(KD.tr), 'kdr', [20, 25], 0.34], [ren(KD.ac), 'kda', [10, 20], 0.24], [ren(KD.ap), 'kdv', [10, 20], 0.2], [ren(KD.gd), 'kdg', [1, 2], 0.22]],
     ]);
-    const hs = (long_ ? [0.27, 0.15, 0.30, 0.28] : [0.36, 0.34, 0.30]).map((f) => f * AH);
+    const hs = (long_ ? [0.24, 0.13, 0.35, 0.28] : [0.30, 0.12, 0.32, 0.26]).map((f) => f * AH);
     let y = Y0, out = '';
     rows.forEach((row, r) => {
       const sz = row.map(([mk, id, sc_, f]) => fit(mk, id, [AW * f - 12, hs[r] - 10], sc_));
