@@ -489,9 +489,11 @@
         for (let m = 0; m < bx.length - 1; m++) {
           if (j && bx[m] < 0 && bx[m + 1] > 0) continue;
           const ya = yb(bx[m]) - fl + prR, yc = yb(bx[m + 1]) + fl - prR, lower = j && bx[m] > 0;
+          let tPrev = null;   // type repéré une seule fois par suite de prédalles identiques (lisible au tirage, hauteur ≥ 1,8 mm)
           pred(q).forEach(([t, a, c]) => {
             if (a >= xM) return; c = Math.min(c, xM); rect(P, a, ya, c, yc, 'vuB'); line(P, [a, ya], [c, ya], 'epais'); line(P, [a, yc], [c, yc], 'epais');
-            if (c - a > 0.3) { const xc = (a + c) / 2, ym = (ya + yc) / 2; circ(P, xc, ym, 0.17, 'cercR', 16); text(P, [xc, ym], t.charAt(0), { ht: 1.6, keep: true, dy: lower ? 0.55 : -0.55, fill: '#e00000', rot: lower ? 180 : 0 }); }
+            if (c - a > 0.3 && t !== tPrev) { const xc = (a + c) / 2, ym = (ya + yc) / 2; circ(P, xc, ym, 0.17, 'cercR', 16); text(P, [xc, ym], t.charAt(0), { ht: 1.8, dy: lower ? 0.55 : -0.55, fill: '#e00000', rot: lower ? 180 : 0 }); }
+            tPrev = t;
           });
         }
         bx.forEach((b) => line(P, [q.e0, yb(b)], [xe, yb(b)], 'axeC'));

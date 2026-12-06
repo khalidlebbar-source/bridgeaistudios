@@ -896,9 +896,11 @@
         if (cG) F.sceneMerge(sc, F.ferraillageScene('gg', cG.geom, cG.bars, cG.params, u), B / 2 + bC / 2 - cG.geom.egg, e + H + hC);
         return sc;
       };
-      putV(view(trans, nm + ' — COUPE TRANSVERSALE'), [X0, Y0, wv, yN - Y0 - GAP], [25, 50, 75, 100], 'mv0', 'ferrL');
-      const VB = [[longi, nm + ' — COUPE LONGITUDINALE', [20, 25, 50, 75], 'ferrT']];
-      if (cF) VB.push([(u) => F.ferraillageScene('fut', cF.geom, cF.bars, cF.params, u), (R.key === 'piles' ? 'FÛT' : 'COLONNES') + ' — COUPE TYPE', [10, 20, 25], 'ferrT']);
+      const vT = view(trans, nm + ' — COUPE TRANSVERSALE'), q50 = vT(50), hT = Math.max(0.28 * AH, Math.min(yN - Y0 - GAP, q50 ? q50.hmm + 6 : yN - Y0));   // hauteur juste nécessaire au 1/50 : le reste aux autres vues
+      putV(vT, [X0, Y0, wv, hT], [25, 50, 75, 100], 'mv0', 'ferrL');
+      const yN2 = Y0 + hT + GAP, hB2 = Y1 - yN2;
+      const VB = [[longi, nm + ' — COUPE LONGITUDINALE', [20, 25, 50], 'ferrT']];   // pas au-delà du 1/50 : textes ≥ 1,8 mm au tirage
+      if (cF) VB.push([(u) => F.ferraillageScene('fut', cF.geom, cF.bars, cF.params, u), (R.key === 'piles' ? 'FÛT' : (cF.geom.rect ? 'MUR DE FRONT' : 'COLONNES')) + ' — COUPE TYPE', [10, 20, 25, 50, 75], 'ferrT']);
       if (cS) VB.push([(u) => F.semPlanScene(Object.assign({}, cS.geom, { cols: cS.g.cols, D: cS.g.D }), cS.bars, u), 'SEMELLE — VUE EN PLAN', [50, 75, 100], 'ferrP']);
       VB.push([(u) => F.chevPlanScene(Object.assign({}, cC.geom, { D, rect: cF && cF.geom.rect, bf: cF && cF.geom.b, aa: cB ? cB.geom.a : 0.3, ab: cB ? cB.geom.b : 0.4 }), cC.bars, u), (R.key === 'piles' ? 'CHEVÊTRE' : 'SOMMIER') + ' — VUE EN PLAN', [25, 50, 75, 100], 'ferrP']);
       if (cB) VB.push([(u) => F.ferraillageScene('boss', cB.geom, cB.bars, cB.params, u), 'DÉTAILS DES BOSSAGES — VUE EN PLAN', [5, 10, 20], 'ferrT']);
@@ -906,10 +908,10 @@
       if (cB) VB.push([(u) => F.bossCoupeScene(cB.geom, cB.bars, u, 'b'), 'BOSSAGE — COUPE b-b', [5, 10, 20], 'ferrT']);
       if (cV) VB.push([(u) => F.ferraillageScene('boss', cV.geom, cV.bars, cV.params, u), 'BOSSAGE DE VÉRINAGE — VUE EN PLAN', [5, 10, 20], 'ferrT']);
       if (cT) VB.push([(u) => F.ferraillageScene('butee', cT.geom, cT.bars, cT.params, u), 'BUTÉE — COUPE', [10, 20, 25], 'ferrT']);
-      const rows = []; for (let i = 0; i < VB.length; i += 3) rows.push(VB.slice(i, i + 3));
-      const hw = rows.map((r, i) => (i === 0 ? 1.5 : 1)), ht = hw.reduce((a, b) => a + b, 0); let yy = yN;
+      const rows = [VB.slice(0, 2)]; for (let i = 2; i < VB.length; i += i < 5 ? 3 : 4) rows.push(VB.slice(i, i + (i < 5 ? 3 : 4)));   // coupe longitudinale et fût en tête, puis vues en plan, puis détails
+      const hw = rows.map((r, i) => (i === 0 ? 1.7 : i === 1 ? 1.1 : 0.8)), ht = hw.reduce((a, b) => a + b, 0); let yy = yN2;
       rows.forEach((r, ri) => {
-        const hR = hB * hw[ri] / ht, wts = ri === 0 ? [0.45, 0.2, 0.35].slice(0, r.length) : r.map(() => 1), tw = wts.reduce((a, b) => a + b, 0), wR = yy < Y0 + tb0.h + GAP ? wv : wB; let xx = X0;   // à gauche de la nomenclature tant qu'elle descend
+        const hR = hB2 * hw[ri] / ht, wts = ri === 0 ? [0.62, 0.38].slice(0, r.length) : r.map(() => 1), tw = wts.reduce((a, b) => a + b, 0), wR = yy < Y0 + tb0.h + GAP ? wv : wB; let xx = X0;   // à gauche de la nomenclature tant qu'elle descend
         r.forEach((v, i) => { const w = wR * wts[i] / tw; putV(view(v[0], v[1]), [xx, yy, w - GAP, hR - GAP], v[2], 'mv' + (ri * 3 + i + 1), v[3]); xx += w; });
         yy += hR;
       });
