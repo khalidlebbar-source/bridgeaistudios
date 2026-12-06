@@ -1619,7 +1619,8 @@
       pSel('Règlement de charges', 'reglement', rail ? [['EC', 'EN 1991-2 (LM71, SW/2)'], ['F61', 'UIC 71 / Livret 2.01']] : [['EC', 'Eurocodes — EN 1991-2 (LM1)'], ['F61', 'Fascicule 61 titre II (A, Bc)']])
       + (rail ? pNum('Coefficient α (LM71)', 'alpha', '') : pSel('Classe du pont', 'classe', [[1, '1re classe'], [2, '2e classe'], [3, '3e classe']]))
       + pNum('Charge sur trottoirs', 'hyp.qTrottoir', 'kN/m²', { val: H.qTrottoir || '', ph: fr(qAuto, 1) + ' (règl.)' })
-      + pRO('Combinaisons', esc(M.cb.lab)) + pRO('Modèle retenu', esc(trafLabel())));
+      + pRO('Combinaisons', esc(M.cb.lab)) + pRO('Modèle retenu', esc(trafLabel()))
+      + pSel('Béton armé (plans de ferraillage)', 'normeBA', [['EC2', 'Eurocode 2 — EN 1992'], ['BAEL', 'BAEL 91 révisé 99']]));
     h += card('Matériaux',
       pSel('Béton du tablier', 'hyp.betonTab', cl) + pSel('Béton des appuis', 'hyp.betonApp', cl) + pSel('Béton des fondations', 'hyp.betonFond', cl) + pSel('Béton des pieux', 'hyp.betonPieux', cl)
       + pTxt('Aciers passifs', 'hyp.acier') + pTxt('Précontrainte', 'hyp.precontrainte') + pSel('Acier de charpente', 'hyp.charpente', [['S355', 'S355'], ['S420', 'S420'], ['S460', 'S460']])

@@ -583,6 +583,7 @@
       keys.forEach((k) => { const v = parseFloat(q.get(k)); if (isFinite(v)) S.geom[k] = v; });
       if (q.get('nom')) S.designation = q.get('nom');
       if (+q.get('blocs') > 0) S.params.blocs = +q.get('blocs');
+      if (q.get('norme') === 'BAEL' || q.get('norme') === 'EC2') S.params.norme = q.get('norme');
       if (q.get('src') && h === 'dalot') {   // reprend les modifications déjà faites pour cet ouvrage
         S.src = q.get('src').replace(/[^\w-]/g, '').slice(0, 40);
         try { const L = JSON.parse(localStorage.getItem('ferr.lien.' + S.src) || 'null'); if (L) { S.overrides = L.overrides || {}; PK.forEach((k) => { if (L.params && L.params[k] != null) S.params[k] = L.params[k]; }); } } catch (e) { /* rien */ }

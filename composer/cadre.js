@@ -52,6 +52,7 @@
   function cadreNormalize(S0) {
     const S = JSON.parse(JSON.stringify(S0 || {})), D = cadreDefaults(S0 && S0.cadre && S0.cadre.type === 'dalot' ? 'dalot' : null);
     S.famille = 'cadre'; S.usage = USAGES[S.usage] ? S.usage : D.usage;
+    S.normeBA = S.normeBA === 'BAEL' ? 'BAEL' : 'EC2';   // plans de ferraillage : mandrins et crochets EC2 ou BAEL
     S.projet = Object.assign({}, D.projet, S.projet); S.hyp = Object.assign({}, D.hyp, S.hyp); S.bpde = S.bpde || {};
     const c = S.cadre = Object.assign({}, D.cadre, S.cadre);
     c.sem = Object.assign({}, D.cadre.sem, c.sem); c.tete = Object.assign({}, D.cadre.tete, c.tete); c.dt = Object.assign({}, D.cadre.dt, c.dt);

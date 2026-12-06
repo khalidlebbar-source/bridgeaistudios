@@ -38,7 +38,7 @@
     h += '<div class="pcstep">' + STEPS.map(([k, l], i) => `<button type="button" data-step="${k}" class="${k === step ? 'on' : ''}"><i>${i + 1}</i>${l}</button>`).join('') + '</div>';
     h += M.warn.map((w) => `<div class="warn">${esc(w)}</div>`).join('');
     const box = (body) => `<div class="pcs"><table class="pg"><tbody>${body}</tbody></table></div>`;
-    if (step === 'ouv') h += box(txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage') + (D ? '' : sel('Usage', 'usage', Object.entries(C.CADRE_USAGES).filter(([k]) => k !== 'hydraulique')))
+    if (step === 'ouv') h += box(txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage') + (D ? '' : sel('Usage', 'usage', Object.entries(C.CADRE_USAGES).filter(([k]) => k !== 'hydraulique'))) + sel('Béton armé (plans de ferraillage)', 'normeBA', [['EC2', 'Eurocode 2 — EN 1992'], ['BAEL', 'BAEL 91 révisé 99']])
       + `<tr><td>Nombre d’ouvertures</td><td class="v" colspan="2"><div class="seg">${(P ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((k) => `<button type="button" data-n="${k}" class="${c.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></td></tr>`
       + (P ? '' : num('… ou saisir', 'cadre.n', ''))
       + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Biais φ (100 = droit)', 'cadre.biais', 'gr') + num('Nombre de plots', 'cadre.nL', '')
@@ -104,7 +104,7 @@
   }
   function ferrRes() {
     const F = window.FERR, L = S.ferr || {};
-    return F.compute('dalot', ferrGeom(), Object.assign({}, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }), L.overrides || {});
+    return F.compute('dalot', ferrGeom(), Object.assign({ norme: S.normeBA || 'EC2' }, L.params || {}, { blocs: S.cadre.blocs * Math.max(1, S.cadre.nL) }), L.overrides || {});
   }
   window.addEventListener('storage', (ev) => { if (ev.key && S.ferrKey && ev.key === 'ferr.lien.' + S.ferrKey && pullFerr() && view === 'ferr') renderView(); });
   function ferrSheet() {
@@ -114,7 +114,7 @@
   }
   function ferrLink() {
     const F = window.FERR, r = ferrRes(), g = r.geom;
-    const q = new URLSearchParams(Object.assign(Object.fromEntries(F.STRUCTURES.dalot.fields.map((f) => [f.k, String(g[f.k])])), { nom: (S.projet.ouvrage || S.projet.nom || 'Dalot') + ' — ' + M.T.nom, blocs: String(r.params.blocs) }));
+    const q = new URLSearchParams(Object.assign(Object.fromEntries(F.STRUCTURES.dalot.fields.map((f) => [f.k, String(g[f.k])])), { nom: (S.projet.ouvrage || S.projet.nom || 'Dalot') + ' — ' + M.T.nom, blocs: String(r.params.blocs), norme: S.normeBA || 'EC2' }));
     q.set('src', ferrKey());
     if (S.ferr) try { localStorage.setItem('ferr.lien.' + ferrKey(), JSON.stringify(S.ferr)); } catch (e) { /* rien */ }   // le module repart des aciers du projet
     return 'plans-ferraillage.html#dalot?' + q.toString();

@@ -416,7 +416,7 @@
     const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
     const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
     const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
-    const R = F.compute('dalle', g, { cTab: 0.04 }, (M.S.ferrTab && M.S.ferrTab.over) || {}); R.struct = 'dalle';
+    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrTab && M.S.ferrTab.over) || {}); R.struct = 'dalle';
     return { F, R };
   }
   /* Poutres préfabriquées : géométrie de la poutre de la plus grande travée, efforts ELU par poutre → ferraillage passif proposé. */
@@ -430,7 +430,7 @@
     const sp = an && an.spans ? an.spans[best.k] || an.spans[0] : null, Med = sp ? Math.abs(sp.Melu || 0) * kR : 0;
     const Ved = an && an.pts ? an.pts.reduce((m, q) => Math.max(m, Math.abs(q.VeluMax || 0), Math.abs(q.VeluMin || 0)), 0) * kR : 0;
     const g = { kind: S.tablier.type === 'PPBA' ? 'PPBA' : S.tablier.type, btab: i.btab, etab: i.etab, gtab: i.gtab, b0: i.b0, bt: i.bt, ht: i.ht, gs: i.gs, hb: i.hb, eh: i.eh, Lp: Math.round(best.L * 1000) / 1000, ap: best.ap, Med, Ved, nP: n, nT: sups.length - 1 };
-    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40 }, {}); R.struct = 'poutre';   // barres de poutre livrées sur commande, sans recouvrement
+    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, {}); R.struct = 'poutre';   // barres de poutre livrées sur commande, sans recouvrement
     return { F, R };
   }
   /* Hourdis des ponts à poutres : largeur, épaisseur, axes des poutres, appuis → ferraillage de l'hourdis et de la dallette de continuité. */
@@ -438,7 +438,7 @@
     const F = FERRmod(), i = M.sec.info || {}; if (!F || !F.STRUCTURES || !F.STRUCTURES.hourdis || M.T.famille !== 'poutres' || !i.btab) return null;
     const S = M.S, sups = M.supports.slice().sort((a, b) => a.x - b.x), dab = S.tablier.dab > 0 ? S.tablier.dab : 0.6, x0 = sups[0].x - dab, x1 = sups[sups.length - 1].x + dab;
     const g = { W: M.W, eh: i.eh, L: Math.round((x1 - x0) * 1000) / 1000, xb: M.sec.bear.map((x) => x + M.W / 2), btab: i.btab, hb: i.hb, b0: i.b0, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })) };
-    const R = F.compute('hourdis', g, { cTab: 0.03 }, {}); R.struct = 'hourdis';
+    const R = F.compute('hourdis', g, { cTab: 0.03, norme: M.S.normeBA }, {}); R.struct = 'hourdis';
     return { F, R };
   }
   /* Entretoises d'about des ponts à poutres : entre les poutres de rive, vérinage sous l'entretoise. */
@@ -447,7 +447,7 @@
     const xs = M.sec.bear.slice().sort((a, b) => a - b), x0 = xs[0] - (i.bt || 0.6) / 2, Le = Math.round((xs[xs.length - 1] - xs[0] + (i.bt || 0.6)) * 1000) / 1000;
     const qP = ferrPoutre(M), Rv = qP ? qP.R.geom.Ved : 1000;
     const g = { ee: i.ee || 0.40, he: Math.max(0.6, (i.hb || 1.5) - 0.25), Le, xb: xs.map((x) => Math.round((x - x0) * 1000) / 1000), b0: i.bA || i.b0 || 0.4, ent: i.ent || 3, Rv, nE: 2 * (M.supports.length - 1) };
-    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40 }, {}); R.struct = 'entretoise';
+    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, {}); R.struct = 'entretoise';
     return { F, R };
   }
   function coffrageList(M) {
@@ -619,11 +619,11 @@
   function ferrSheetSVG(M, F, R, opt) { opt = opt || {}; return withFmt(opt, () => ferrSheetSVG_(M, F, R, opt)); }
   function ferrSheetSVG_(M, F, R, opt) {
     const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], g = R.geom, p = R.params, POU = R.struct === 'poutre', HOU = R.struct === 'hourdis', ENT = R.struct === 'entretoise', DAL = R.struct === 'dalle' || POU || HOU || ENT;
-    const nota = ENT ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : 3 cm.', 'Nomenclature pour une entretoise ; ' + g.nE + ' entretoises d’about pour l’ouvrage.',
-      'Aciers inférieurs dimensionnés pour le vérinage du tablier (réaction ELU d’une poutre).', 'Ferraillage à justifier par la note de calcul.'].join('\n') : HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
-      'Hourdis coulé en place sur prédalles participantes ; dallette de continuité sur les piles.', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Ferraillage à justifier par la note de calcul (flexion locale de l’hourdis).'].join('\n') : POU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : ' + Math.round((p.cPoutre || 0.03) * 100) + ' cm.',
-      'Recouvrements : ' + p.recouv + ' Ø.', 'Nomenclature pour une poutre de ' + fr(g.Lp, 2) + ' m (' + g.nP + ' poutres par travée, ' + g.nT + ' travée(s)).', 'Étriers d’après l’effort tranchant ELU par poutre ; ' + (g.kind === 'PPBA' ? 'aciers principaux d’après le moment ELU par poutre (lits arrêtés sur l’épure).' : 'flexion reprise par la précontrainte (plan de câblage).'), 'Ferraillage à justifier par la note de calcul.'].join('\n') : DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
-      'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + p.norme + '.', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
+    const nota = ENT ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Nomenclature pour une entretoise ; ' + g.nE + ' entretoises d’about pour l’ouvrage.',
+      'Aciers inférieurs dimensionnés pour le vérinage du tablier (réaction ELU d’une poutre).', 'Ferraillage à justifier par la note de calcul.'].join('\n') : HOU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : 3 cm.', 'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).',
+      'Hourdis coulé en place sur prédalles participantes ; dallette de continuité sur les piles.', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Ferraillage à justifier par la note de calcul (flexion locale de l’hourdis).'].join('\n') : POU ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cPoutre || 0.03) * 100) + ' cm.',
+      'Recouvrements : ' + p.recouv + ' Ø.', 'Nomenclature pour une poutre de ' + fr(g.Lp, 2) + ' m (' + g.nP + ' poutres par travée, ' + g.nT + ' travée(s)).', 'Étriers d’après l’effort tranchant ELU par poutre ; ' + (g.kind === 'PPBA' ? 'aciers principaux d’après le moment ELU par poutre (lits arrêtés sur l’épure).' : 'flexion reprise par la précontrainte (plan de câblage).'), 'Ferraillage à justifier par la note de calcul.'].join('\n') : DAL ? ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobage : ' + Math.round((p.cTab || 0.04) * 100) + ' cm.',
+      'Recouvrements : ' + p.recouv + ' Ø ; barres de ' + p.lmax + ' m au plus (coupures alternées).', 'Les abscisses X sont mesurées depuis l’about gauche du tablier.', 'Aciers dimensionnés sur l’enveloppe ELU des moments (Composer) ; ferraillage à justifier par la note de calcul.'].join('\n') : ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Aciers HA FeE500 ; règlement ' + (p.norme === 'BAEL' ? 'BAEL 91 révisé 99' : 'Eurocode 2') + ' (mandrins, crochets).', 'Enrobages : ' + Math.round(p.cTerre * 100) + ' cm au contact des terres, ' + Math.round(p.cAutre * 100) + ' cm ailleurs.',
       'Recouvrements : ' + p.recouv + ' Ø.'].concat(g.biais && g.biais < 99.99 ? ['Ouvrage biais (' + fr(g.biais, 1) + ' gr) : aciers transversaux parallèles aux têtes, espacements mesurés le long de l’axe ; largeurs de la coupe B-B mesurées suivant les têtes.'] : [], [ 'Ferraillage à justifier par la note de calcul.', p.blocs > 1 ? 'Nomenclature pour ' + p.blocs + ' plots identiques.' : 'Nomenclature pour un plot.']).join('\n');
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`

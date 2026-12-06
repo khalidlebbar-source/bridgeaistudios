@@ -202,6 +202,7 @@
     { const c = S.cartouche || {}; out.cartouche = { orient: c.orient === 'h' ? 'h' : 'v', img: typeof c.img === 'string' && /^data:image\/(svg\+xml|png|jpe?g|webp);base64,/.test(c.img) && c.img.length < 3e6 ? c.img : '', nom: typeof c.nom === 'string' ? c.nom.slice(0, 120) : '' }; }
     out.usage = out.usage === 'rail' ? 'rail' : 'route';
     out.reglement = out.reglement === 'F61' ? 'F61' : 'EC';
+    out.normeBA = out.normeBA === 'BAEL' || out.normeBA === 'EC2' ? out.normeBA : (out.reglement === 'F61' ? 'BAEL' : 'EC2');   // mandrins, crochets des plans de ferraillage
     out.classe = clamp(Math.round(num(out.classe, 1)), 1, 3);
     out.alpha = clamp(num(out.alpha, 1.33), 0.75, 1.46);
     if (!TYPES[out.tablier.type]) out.tablier.type = D.tablier.type;
