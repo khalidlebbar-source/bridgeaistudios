@@ -408,6 +408,24 @@
     if (typeof self !== 'undefined' && self.FERR && self.FERR.nomenKLE) return self.FERR;
     try { return Object.assign({}, require('../ferraillage/calc.js'), require('../ferraillage/draw.js')); } catch (e) { return null; }
   };
+  /* Repères ajoutés par l'utilisateur (S.ferrAdd[planche]) : armatures complémentaires, reprises dans la nomenclature et le récapitulatif.
+     forme : droite · L · U · cadre ; nombre direct ou espacement × longueur de répartition. */
+  const ADD_SEGS = (x) => {
+    const L = x.L, b = x.b || 0;
+    if (x.forme === 'L') return { segs: [{ l: L, a: 0 }, { l: b, a: 90 }], closed: false, hooks: [0, 0] };
+    if (x.forme === 'U') return { segs: [{ l: b, a: -90 }, { l: L, a: 0 }, { l: b, a: 90 }], closed: false, hooks: [0, 0] };
+    if (x.forme === 'cadre') return { segs: [{ l: L, a: 0 }, { l: b, a: 90 }, { l: L, a: 180 }, { l: b, a: -90 }], closed: true, hooks: [135, 135] };
+    return { segs: [{ l: L, a: 0 }], closed: false, hooks: [0, 0] };
+  };
+  function withAdd(F, R, list) {
+    if (!list || !list.length) return R;
+    let n0 = R.bars.reduce((m, b) => Math.max(m, parseInt(b.id, 10) || 0), 0);
+    const extra = list.map((x, i) => { const sh = ADD_SEGS(x), byEsp = !(x.n > 0) && x.esp > 0 && x.rep > 0;
+      return Object.assign({ id: String(++n0), grp: x.grp || 'ARMATURES COMPLÉMENTAIRES', role: x.role || 'Repère ajouté', d: x.d, type: 'HA', sides: [1, -1], place: {}, user: i },
+        byEsp ? { kind: 'reparti', esp: x.esp, distLen: x.rep, mult: x.mult || 1 } : { kind: 'unite', count: Math.max(1, Math.round(x.n || 1)), mult: x.mult || 1, esp: x.esp > 0 ? x.esp : undefined }, sh); });
+    const bars = R.bars.concat(extra), rows = F.computeRows(bars, R.params);
+    return Object.assign({}, R, { bars, rows, recap: F.recap(rows) });
+  }
   /* Tablier en dalle : géométrie de la coupe, appuis et enveloppe ELU des moments → ferraillage proposé (repères, nomenclature). */
   function ferrDalle(M) {
     const F = FERRmod(); if (!F || !F.STRUCTURES || !F.STRUCTURES.dalle || M.T.famille !== 'dalle' || !M.sec.info || M.sec.info.Bn == null) return null;
@@ -416,7 +434,7 @@
     const d = (an && an.des && an.des.d) || 0.9 * M.h, zl = 0.9 * d, fyd = 435e3;
     const env = an && an.pts ? an.pts.map((q) => ({ z: q.x - x0, inf: Math.max(0, q.MeluMax || 0) / (zl * fyd), sup: Math.max(0, -(q.MeluMin || 0)) / (zl * fyd) })) : [];
     const g = { zl, W: M.W, h: M.h, lc: i.lc, et: i.et, er: i.er, dn: i.dn, L: Math.round((x1 - x0) * 1000) / 1000, env, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })), nApp: (M.lines || sups).length * M.sec.bear.length };
-    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle';
+    const R = F.compute('dalle', g, { cTab: 0.04, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.dalle) || {}); R.struct = 'dalle'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).dalle); R2.struct = 'dalle'; return { F, R: R2 }; }
     return { F, R };
   }
   /* Poutres préfabriquées : géométrie de la poutre de la plus grande travée, efforts ELU par poutre → ferraillage passif proposé. */
@@ -430,7 +448,7 @@
     const sp = an && an.spans ? an.spans[best.k] || an.spans[0] : null, Med = sp ? Math.abs(sp.Melu || 0) * kR : 0;
     const Ved = an && an.pts ? an.pts.reduce((m, q) => Math.max(m, Math.abs(q.VeluMax || 0), Math.abs(q.VeluMin || 0)), 0) * kR : 0;
     const g = { kind: S.tablier.type === 'PPBA' ? 'PPBA' : S.tablier.type, btab: i.btab, etab: i.etab, gtab: i.gtab, b0: i.b0, bt: i.bt, ht: i.ht, gs: i.gs, hb: i.hb, eh: i.eh, Lp: Math.round(best.L * 1000) / 1000, ap: best.ap, Med, Ved, nP: n, nT: sups.length - 1 };
-    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.poutre) || {}); R.struct = 'poutre';   // barres de poutre livrées sur commande, sans recouvrement
+    const R = F.compute('poutre', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.poutre) || {}); R.struct = 'poutre'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).poutre); R2.struct = 'poutre'; return { F, R: R2 }; }   // barres de poutre livrées sur commande, sans recouvrement
     return { F, R };
   }
   /* Hourdis des ponts à poutres : largeur, épaisseur, axes des poutres, appuis → ferraillage de l'hourdis et de la dallette de continuité. */
@@ -438,7 +456,7 @@
     const F = FERRmod(), i = M.sec.info || {}; if (!F || !F.STRUCTURES || !F.STRUCTURES.hourdis || M.T.famille !== 'poutres' || !i.btab) return null;
     const S = M.S, sups = M.supports.slice().sort((a, b) => a.x - b.x), dab = S.tablier.dab > 0 ? S.tablier.dab : 0.6, x0 = sups[0].x - dab, x1 = sups[sups.length - 1].x + dab;
     const g = { W: M.W, eh: i.eh, L: Math.round((x1 - x0) * 1000) / 1000, xb: M.sec.bear.map((x) => x + M.W / 2), btab: i.btab, hb: i.hb, b0: i.b0, sups: sups.map((sp) => ({ id: sp.id, z: Math.round((sp.x - x0) * 1000) / 1000 })) };
-    const R = F.compute('hourdis', g, { cTab: 0.03, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.hourdis) || {}); R.struct = 'hourdis';
+    const R = F.compute('hourdis', g, { cTab: 0.03, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.hourdis) || {}); R.struct = 'hourdis'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).hourdis); R2.struct = 'hourdis'; return { F, R: R2 }; }
     return { F, R };
   }
   /* Entretoises d'about des ponts à poutres : entre les poutres de rive, vérinage sous l'entretoise. */
@@ -447,7 +465,7 @@
     const xs = M.sec.bear.slice().sort((a, b) => a - b), x0 = xs[0] - (i.bt || 0.6) / 2, Le = Math.round((xs[xs.length - 1] - xs[0] + (i.bt || 0.6)) * 1000) / 1000;
     const qP = ferrPoutre(M), Rv = qP ? qP.R.geom.Ved : 1000;
     const g = { ee: i.ee || 0.40, he: Math.max(0.6, (i.hb || 1.5) - 0.25), Le, xb: xs.map((x) => Math.round((x - x0) * 1000) / 1000), b0: i.bA || i.b0 || 0.4, ent: i.ent || 3, Rv, nE: 2 * (M.supports.length - 1) };
-    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.entretoise) || {}); R.struct = 'entretoise';
+    const R = F.compute('entretoise', g, { cPoutre: 0.03, lmax: 40, norme: M.S.normeBA }, (M.S.ferrOver && M.S.ferrOver.entretoise) || {}); R.struct = 'entretoise'; { const R2 = withAdd(F, R, (M.S.ferrAdd || {}).entretoise); R2.struct = 'entretoise'; return { F, R: R2 }; }
     return { F, R };
   }
   function coffrageList(M) {

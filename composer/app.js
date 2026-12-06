@@ -1033,7 +1033,14 @@
       pn.style.cursor = 'default'; pn.style.userSelect = 'text';
       btn.onclick = () => { ferrEdOpen = !ferrEdOpen; ferrEdUI(); };
       pn.onchange = (e) => {
-        const fv = FER_V[view], t = e.target, id = t.dataset.id; if (!fv || !id) return;
+        const fv = FER_V[view], t = e.target, id = t.dataset.id; if (!fv) return;
+        if (t.dataset.x != null) {   // repère ajouté : Ø ou espacement modifiés
+          const L = (S.ferrAdd || {})[fv[0]] || [], x = L[+t.dataset.x]; if (!x) return;
+          if (t.dataset.f === 'd') x.d = +t.value;
+          if (t.dataset.f === 'esp') { const v = parseFloat(String(t.value).replace(',', '.')); if (v > 4 && v <= 200) x.esp = v / 100; }
+          recompute(); return;
+        }
+        if (!id) return;
         const k = fv[0]; S.ferrOver = S.ferrOver || {}; const m = S.ferrOver[k] = S.ferrOver[k] || {}, o = m[id] = Object.assign({}, m[id]);
         if (t.dataset.f === 'd') o.d = +t.value;
         if (t.dataset.f === 'esp') { const v = parseFloat(String(t.value).replace(',', '.')); if (v > 4 && v <= 200) o.esp = v / 100; else delete o.esp; }
@@ -1047,18 +1054,28 @@
         const b = e.target.closest('button'); if (!b) return; const fv = FER_V[view];
         if (b.dataset.a === 'close') { ferrEdOpen = false; ferrEdUI(); }
         if (b.dataset.a === 'reset' && fv && S.ferrOver) { delete S.ferrOver[fv[0]]; recompute(); }
+        if (b.dataset.a === 'del' && fv) { const L = (S.ferrAdd || {})[fv[0]] || []; L.splice(+b.dataset.x, 1); recompute(); }
+        if (b.dataset.a === 'add' && fv) {
+          const f = (k) => pn.querySelector('[data-n="' + k + '"]'), num = (k) => parseFloat(String(f(k).value || '').replace(',', '.'));
+          const x = { grp: f('grp').value.trim() || 'ARMATURES COMPLÉMENTAIRES', role: f('role').value.trim() || 'Repère ajouté', forme: f('forme').value, d: +f('d').value, L: num('L'), b: num('b') || 0, n: num('n') || 0, esp: (num('esp') || 0) / 100, rep: num('rep') || 0, mult: num('mult') || 1 };
+          const msg = pn.querySelector('.fa .err');
+          if (!(x.L > 0)) { msg.textContent = 'Indiquez la longueur L.'; return; }
+          if (x.forme !== 'droite' && !(x.b > 0)) { msg.textContent = 'Indiquez la cote b (retour, hauteur du U ou du cadre).'; return; }
+          if (!(x.n > 0) && !(x.esp > 0 && x.rep > 0)) { msg.textContent = 'Indiquez le nombre, ou l’espacement et la longueur de répartition.'; return; }
+          S.ferrAdd = S.ferrAdd || {}; (S.ferrAdd[fv[0]] = S.ferrAdd[fv[0]] || []).push(x); recompute();
+        }
       };
     }
     const fv = FER_V[view];
     btn.hidden = !fv; btn.classList.toggle('on', ferrEdOpen);
     pn.hidden = !fv || !ferrEdOpen;
     if (!fv || !ferrEdOpen || !C[fv[1]]) return;
-    let q = null, q0 = null; const keep = M.S.ferrOver;
-    try { q = C[fv[1]](M); M.S.ferrOver = {}; q0 = C[fv[1]](M); } catch (err) { console.error(err); } finally { M.S.ferrOver = keep; }
+    let q = null, q0 = null; const keep = M.S.ferrOver, keepA = M.S.ferrAdd;
+    try { q = C[fv[1]](M); M.S.ferrOver = {}; M.S.ferrAdd = {}; q0 = C[fv[1]](M); } catch (err) { console.error(err); } finally { M.S.ferrOver = keep; M.S.ferrAdd = keepA; }
     if (!q || !q0) { pn.innerHTML = '<p>Ferraillage indisponible pour ce tablier.</p>'; return; }
     const ov = (S.ferrOver || {})[fv[0]] || {}, cm = (v) => (Math.round(v * 1000) / 10).toString().replace('.', ',');
     const nOf = (id) => q.R.rows.filter((r) => r.barId === id).reduce((a, r) => Math.max(a, r.parElem), 0);
-    const rowsH = q.R.bars.map((b) => {
+    const rowsH = q.R.bars.filter((b) => b.user == null).map((b) => {
       const b0 = q0.R.bars.find((x) => x.id === b.id) || b, mod = !!ov[b.id], espOk = b.kind !== 'densite' && b.esp > 0 && !(b.kind === 'filant' && b.esp >= b.distLen - 1e-6);
       const p0 = b0.d + '|' + (b0.esp > 0 ? Math.round(b0.esp * 1000) / 10 : '');
       return `<tr${mod ? ' class="mod"' : ''}><td class="n">${esc(b.id)}</td><td class="g" title="${esc(b.grp || '')}">${esc(b.grp || '')}</td><td class="r" title="${esc(b.role || '')}">${esc(b.role || '')}</td>`
@@ -1066,9 +1083,22 @@
         + `<td>${espOk ? `<input data-id="${esc(b.id)}" data-f="esp" data-p0="${p0}" inputmode="decimal" value="${cm(b.esp)}" aria-label="Espacement du repère ${esc(b.id)} en cm">` : '<span class="na">—</span>'}</td>`
         + `<td class="nb">${nOf(b.id) || ''}</td><td class="pr">HA${b0.d}${b0.esp > 0 && espOk ? ' e' + cm(b0.esp) : ''}</td></tr>`;
     }).join('');
+    const addH = q.R.bars.filter((b) => b.user != null).map((b) => { const x = ((S.ferrAdd || {})[fv[0]] || [])[b.user] || {};
+      return `<tr class="add"><td class="n">${esc(b.id)}</td><td class="g" title="${esc(b.grp)}">${esc(b.grp)}</td><td class="r" title="${esc(b.role)}">${esc(b.role)} <span class="na">(${esc({ droite: 'droite', L: 'L', U: 'U', cadre: 'cadre' }[x.forme] || '')} L=${String(x.L).replace('.', ',')} m${x.b > 0 ? ', b=' + String(x.b).replace('.', ',') + ' m' : ''})</span></td>`
+        + `<td><select data-x="${b.user}" data-f="d" aria-label="Diamètre du repère ${esc(b.id)}">${F_DIAMS.map((d) => `<option value="${d}"${d === b.d ? ' selected' : ''}>HA${d}</option>`).join('')}</select></td>`
+        + `<td>${x.esp > 0 && !(x.n > 0) ? `<input data-x="${b.user}" data-f="esp" inputmode="decimal" value="${cm(x.esp)}" aria-label="Espacement du repère ${esc(b.id)} en cm">` : '<span class="na">—</span>'}</td>`
+        + `<td class="nb">${nOf(b.id) || ''}</td><td class="pr"><button type="button" data-a="del" data-x="${b.user}" title="Supprimer ce repère">Supprimer</button></td></tr>`; }).join('');
     const tot = q.R.rows.reduce((a, r) => a + r.masse, 0), tot0 = q0.R.rows.reduce((a, r) => a + r.masse, 0);
     pn.innerHTML = `<div class="fh"><b>Aciers — ${esc({ dalle: 'tablier en dalle', poutre: 'poutre', hourdis: 'hourdis', entretoise: 'entretoise' }[fv[0]])}</b><span>Masse ${Math.round(tot).toLocaleString('fr-FR')} kg (proposée ${Math.round(tot0).toLocaleString('fr-FR')} kg)</span><button type="button" data-a="reset" title="Revenir au ferraillage proposé par le calcul">Rétablir la proposition</button><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
-      + `<div class="fb"><table><thead><tr><th>N°</th><th>Groupe</th><th>Repère</th><th>Ø</th><th>Esp. (cm)</th><th>Nb</th><th>Proposé</th></tr></thead><tbody>${rowsH}</tbody></table></div>`
+      + `<div class="fb"><table><thead><tr><th>N°</th><th>Groupe</th><th>Repère</th><th>Ø</th><th>Esp. (cm)</th><th>Nb</th><th>Proposé</th></tr></thead><tbody>${rowsH}${addH}</tbody></table></div>`
+      + `<details class="fa"${addH ? ' open' : ''}><summary>＋ Ajouter un repère</summary><div class="fg">`
+      + `<label>Groupe<input data-n="grp" placeholder="ARMATURES COMPLÉMENTAIRES"></label><label class="w">Désignation<input data-n="role" placeholder="ex. Renfort sous bossage"></label>`
+      + `<label>Forme<select data-n="forme"><option value="droite">Droite</option><option value="L">L (retour b)</option><option value="U">U (branches b)</option><option value="cadre">Cadre L × b</option></select></label>`
+      + `<label>Ø<select data-n="d">${F_DIAMS.map((d) => `<option value="${d}"${d === 12 ? ' selected' : ''}>HA${d}</option>`).join('')}</select></label>`
+      + `<label>L (m)<input data-n="L" inputmode="decimal" placeholder="2,50"></label><label>b (m)<input data-n="b" inputmode="decimal" placeholder="0,40"></label>`
+      + `<label>Nombre<input data-n="n" inputmode="numeric" placeholder="ou esp."></label><label>Esp. (cm)<input data-n="esp" inputmode="decimal" placeholder="15"></label><label>Répartie sur (m)<input data-n="rep" inputmode="decimal" placeholder="12,0"></label>`
+      + `<label>Nb d’éléments<input data-n="mult" inputmode="numeric" value="1"></label>`
+      + `<button type="button" data-a="add" class="pri">Ajouter à la nomenclature</button><span class="err"></span></div></details>`
       + `<p class="fn">Les modifications sont reprises par la planche, la nomenclature, le récapitulatif et la vue 3D. Le calcul reste à justifier avec les valeurs retenues.</p>`;
   }
   /* séquence animée de la construction : les phases apparaissent une à une, caméra fixe */
