@@ -1617,6 +1617,63 @@
     sc.text([L / 2, H + 0.42], 'Garde-corps ' + (o.type || 'S8') + ' — barreaudage vertical e = 0,11 m, platines scellées (4 tiges M16)', { h: 8.5 });
     return sc;
   }
+  /* ───────── Équipements du pont : remblai technique, étanchéité et chaussée, gargouille, voie ballastée ───────── */
+  const SOIL = '#d9d1c3', BB = '#5f5f5f', ETA = '#1f3a5f';
+  function remblaiScene(o, u) {
+    const sc = new Scene(u), H = o.H || 6, e = o.eDT || 0.30, Ld = o.Ld || 5, t = 1.5;
+    sc.poly([[-0.5, -0.4], [0, -0.4], [0, H], [-0.5, H]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' }); sc.text([-0.25, H / 2], 'MUR DE FRONT / GARDE-GRÈVE', { h: 8, rot: 90, color: '#555' });
+    sc.poly([[0, 0], [1.0, 0], [1.0 + t * (H - e - 0.1), H - e - 0.1], [0, H - e - 0.1]], { closed: true, fill: '#e6dfcf', w: 0.9 });
+    sc.poly([[1.0, 0], [1.0 + t * (H - e - 0.1) + 1.5, 0], [1.0 + t * (H - e - 0.1) + 1.5, H - e - 0.1], [1.0 + t * (H - e - 0.1), H - e - 0.1]], { closed: true, fill: SOIL, w: 0.5 });
+    sc.poly([[0, H - e], [Ld, H - e - 0.05 * Ld], [Ld, H - 0.05 * Ld], [0, H]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([Ld / 2, H - e / 2 - 0.025 * Ld], 'DALLE DE TRANSITION', { h: 8, color: '#555' });
+    sc.line([0.02, 0.05], [0.02, H - e - 0.12], { color: '#1a7f37', w: 1.1, dash: '6 3' }); sc.circle([0.25, 0.25], 0.075, { color: '#1f5fd1', w: 1 });
+    sc.text([1.0 + t * (H - e) / 2 + 0.3, H * 0.45], 'Talus à 3/2', { h: 8, anchor: 'start' });
+    sc.text([0.5, H * 0.35], 'REMBLAI TECHNIQUE', { h: 8, rot: 90, color: '#3d3526' });
+    sc.text([1.0 + t * (H - e - 0.1) + 1.4, H * 0.2], 'Remblai courant', { h: 8, anchor: 'end', color: '#3d3526' });
+    sc.text([0.35, 0.25], 'Drain PVC Ø150 sous géotextile', { h: 8, anchor: 'start', color: '#1f5fd1' });
+    dim(sc, [0, 0], [1.0, 0], 'h', -0.6, '1.00', {}); dim(sc, [1.0, 0], [1.0 + t * (H - e - 0.1), 0], 'h', -0.6, (t * (H - e - 0.1)).toFixed(2), {}); dim(sc, [-0.5, 0], [-0.5, H], 'v', -1.1, H.toFixed(2), {});
+    sc.text([(1 + t * H) / 2, -1.25], 'Matériaux sélectionnés D ≤ 80 mm, compactage q3', { h: 8 }); sc.text([(1 + t * H) / 2, -1.75], 'par couches de 0,30 m ; écran drainant le long du mur', { h: 8 });
+    return sc;
+  }
+  function etanchScene(o, u) {
+    const sc = new Scene(u), ep = o.e || 0.25, bb = o.rail ? 0.05 : (o.bb || 0.08), L = 2.4;
+    sc.poly([[0, -ep], [L, -ep], [L, 0], [0, 0]], { closed: true, fill: CONCRETE, w: 1.4, layer: 'KLE-Contour' }); sc.text([L * 0.6, -ep / 2], 'HOURDIS / DALLE', { h: 8, color: '#555' });
+    sc.poly([[0, 0], [0.30, 0], [0.30, 0.25], [0, 0.25]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([0.15, 0.12], 'BORDURE', { h: 8, rot: 90, color: '#555' });
+    sc.poly([[0.30, 0], [L, 0], [L, 0.006], [0.306, 0.006], [0.306, 0.12], [0.30, 0.12]], { closed: true, fill: ETA, color: ETA, w: 0.6 });
+    sc.poly([[0.306, 0.006], [L, 0.006], [L, 0.006 + bb], [0.306, 0.006 + bb]], { closed: true, fill: '#8a8a8a', color: BB, w: 0.8 });
+    const lab = (p, y, t, col) => { sc.line(p, [L + 0.15, y], { color: '#555', w: 0.5 }); sc.line([L + 0.15, y], [L + 0.25, y], { color: '#555', w: 0.5 }); sc.text([L + 0.28, y], t, { h: 8, anchor: 'start', color: col || '#14171f' }); };
+    lab([L - 0.3, 0.006 + bb * 0.6], 0.30, (o.rail ? 'Protection béton ' : 'Roulement BB ') + Math.round(bb * 100) + ' cm');
+    lab([L - 0.5, 0.003], 0.12, 'Étanchéité FPM 5 mm', ETA);
+    lab([L - 0.7, -ep * 0.3], -0.10, 'Pente 2,5 %');
+    dim(sc, [0, -ep], [0, 0], 'v', -0.12, ep.toFixed(2), {}); dim(sc, [1.2, 0.006], [1.2, 0.006 + bb], 'v', 1.12, bb.toFixed(2), {}); dim(sc, [0.30, 0.12], [0.30, 0], 'v', 0.55, '0.12', {});
+    return sc;
+  }
+  function gargouilleScene(o, u) {
+    const sc = new Scene(u), ep = o.e || 0.25, r = 0.055;
+    sc.poly([[-0.8, -ep], [-r - 0.01, -ep], [-r - 0.01, 0], [-0.8, 0]], { closed: true, fill: CONCRETE, w: 1.4 }); sc.poly([[r + 0.01, -ep], [0.8, -ep], [0.8, 0], [r + 0.01, 0]], { closed: true, fill: CONCRETE, w: 1.4 });
+    sc.poly([[-r, 0.02], [-r, -ep - 0.10], [-r + 0.006, -ep - 0.10], [-r + 0.006, 0.02]], { closed: true, fill: '#555', w: 0.5 }); sc.poly([[r - 0.006, 0.02], [r - 0.006, -ep - 0.10], [r, -ep - 0.10], [r, 0.02]], { closed: true, fill: '#555', w: 0.5 });
+    sc.poly([[-0.16, 0.0], [0.16, 0.0], [0.16, 0.012], [-0.16, 0.012]], { closed: true, fill: '#555', w: 0.5 }); 
+    for (let x = -0.05; x <= 0.05 + 1e-6; x += 0.025) sc.line([x, 0.012], [x, 0.07], { color: '#333', w: 0.6 }); 
+    sc.line([-0.8, 0.012], [0.8, 0.012], { color: ETA, w: 1.2 }); sc.poly([[-0.8, 0.012], [-0.17, 0.012], [-0.17, 0.09], [-0.8, 0.09]], { closed: true, fill: '#8a8a8a', w: 0.6 }); sc.poly([[0.17, 0.012], [0.8, 0.012], [0.8, 0.09], [0.17, 0.09]], { closed: true, fill: '#8a8a8a', w: 0.6 });
+    const lg = (p, y, t) => { sc.line(p, [0.95, y], { color: '#555', w: 0.5 }); sc.text([0.98, y], t, { h: 8, anchor: 'start' }); };
+    lg([0.03, 0.06], 0.22, 'Crapaudine'); lg([0.14, 0.006], 0.10, 'Platine'); lg([r, -ep - 0.05], -ep - 0.12, 'Tube Ø100');
+    dim(sc, [-r, -ep - 0.10], [r, -ep - 0.10], 'h', -ep - 0.2, '0.11', {}); dim(sc, [0.8, -ep], [0.8, 0], 'v', 0.9, ep.toFixed(2), {}); dim(sc, [-0.3, -ep], [-0.3, -ep - 0.10], 'v', -0.4, '0.10', {});
+    return sc;
+  }
+  function voieBallastScene(o, u) {
+    const sc = new Scene(u), ep = o.e || 0.30, B = o.B || 4.5, hb = 0.35, hm = 0.65;
+    sc.poly([[0, -ep], [B, -ep], [B, 0], [0, 0]], { closed: true, fill: CONCRETE, w: 1.4 });
+    sc.poly([[0, 0], [0.25, 0], [0.25, hm], [0, hm]], { closed: true, fill: CONCRETE, w: 1.2 }); sc.text([0.125, hm / 2], 'MURET GARDE-BALLAST', { h: 8, rot: 90, color: '#555' });
+    sc.poly([[0.25, 0], [B, 0], [B, 0.06], [0.25, 0.06]], { closed: true, fill: '#cfcfcf', w: 0.6 }); sc.text([B + 0.05, 0.03], 'Étanchéité + protection béton 5 cm', { h: 8, anchor: 'start' });
+    const xt = B * 0.62, top = 0.06 + hb + 0.22; sc.poly([[0.25, 0.06], [B, 0.06], [B, top - 0.05], [xt + 1.6, top - 0.05], [xt + 1.3, top], [0.25, top]], { closed: true, fill: '#b8b4aa', w: 0.7 });
+    for (let x = 0.4; x < B - 0.1; x += 0.22) for (let y = 0.12; y < top - 0.06; y += 0.12) sc.circle([x + ((y * 10) % 2) * 0.08, y], 0.03, { color: '#7a7466', w: 0.4 });
+    sc.poly([[xt - 1.3, top - 0.22], [xt + 1.3, top - 0.22], [xt + 1.3, top], [xt - 1.3, top]], { closed: true, fill: CONCRETE, w: 1 }); sc.text([xt, top - 0.11], 'TRAVERSE BÉTON', { h: 8, color: '#555' });
+    [xt - 0.75, xt + 0.75].forEach((x) => sc.poly([[x - 0.07, top], [x + 0.07, top], [x + 0.02, top + 0.04], [x + 0.02, top + 0.13], [x + 0.035, top + 0.17], [x - 0.035, top + 0.17], [x - 0.02, top + 0.13], [x - 0.02, top + 0.04]], { closed: true, fill: '#333', w: 0.5 }));
+    sc.poly([[B - 0.9, 0.06], [B - 0.2, 0.06], [B - 0.2, 0.36], [B - 0.9, 0.36]], { closed: true, fill: 'none', color: '#333', w: 0.8 }); sc.text([B - 0.55, 0.21], 'CANIVEAU À CÂBLES', { h: 8, color: '#333' });
+    dim(sc, [xt - 1.3, 0.06], [xt - 1.3, top - 0.22], 'v', xt - 1.45, (top - 0.28).toFixed(2), {}); dim(sc, [0, hm], [0, 0], 'v', -0.15, hm.toFixed(2), {}); dim(sc, [xt - 0.75, top + 0.22], [xt + 0.75, top + 0.22], 'h', top + 0.3, '1.50', {});
+    sc.text([B / 2, -ep - 0.25], 'Épaisseur de ballast sous traverse ≥ 0,35 m ; profil du ballast selon le référentiel de l’exploitant', { h: 8 });
+    return sc;
+  }
+
   /* ───────── Dalots : plan de détails (joint entre éléments, barbacane, protection aval) et plan coté ───────── */
   function detJointScene(o, u) {
     const sc = new Scene(u), e = o.e || 0.25, j = 0.02;
@@ -1651,7 +1708,6 @@
     return sc;
   }
   /* plan coté : vue en plan du cadre et des têtes, points d'implantation repérés (coordonnées locales) */
-  /* Plan de piquetage d'un pont : axe du tracé, axes des appuis (biais), pieux numérotés ; coordonnées X (est), Y (nord) en m, origine retranchée (g.X0, g.Y0). */
   /* Plan de câblage VIPP — DEMI-ÉLÉVATION (hauteurs dilatées ×k) : tracé des câbles, ordonnées aux sections L/10 */
   function cabScene(g, u) {
     const sc = new Scene(u), C_ = g.cab, L2 = g.L / 2, k = g.k || 5, h = g.hb * k, AX = '#d000d0';
@@ -1665,6 +1721,7 @@
     sc.text([L2 * 0.5, h + 1.6], 'Hauteurs dilatées ×' + k + ' — ordonnées mesurées depuis la fibre inférieure de la poutre', { h: 9, color: '#555' });
     return sc;
   }
+  /* Plan de piquetage d'un pont : axe du tracé, axes des appuis (biais), pieux numérotés ; coordonnées X (est), Y (nord) en m, origine retranchée (g.X0, g.Y0). */
   function piqScene(g, u) {
     const sc = new Scene(u), o = (P) => [P[0] - g.ox, P[1] - g.oy], AX = '#d000d0';
     if (g.axe && g.axe.length > 1) sc.poly(g.axe.map(o), { w: 0.9, color: AX, dash: '18 4 3 4', layer: 'KLE-Axe' });
@@ -1844,5 +1901,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, cabScene, appui3DSVG, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, dalleLongiScene, dallePlanScene, dalleEpureScene, poutreElevScene, poutreAboutScene, poutreLitsScene, entretoiseElevScene, mrElevScene, mrEpinglesScene, memberElevScene, semPlanScene, dalleAboutScene, chevPlanScene, bossCoupeScene, sceneMerge, assembleElev, appScene, jointScene, gcScene, detJointScene, detBarbacaneScene, detProtectionScene, planCoteScene, piqScene, cabScene, appui3DSVG, remblaiScene, etanchScene, gargouilleScene, voieBallastScene, barPath, dotPositions, outline };
 });

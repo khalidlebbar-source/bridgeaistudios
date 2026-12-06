@@ -144,7 +144,7 @@
      ≤ 1/50 pour les coupes et détails, ou l'échelle qu'elle aurait en A0 si celle-ci est déjà plus petite), sans réduction forcée
      et sans planche supplémentaire. opt.format : 'A0' | 'A1' | 'A2' impose le format. */
   let REC = null;
-  const LONGV = /^(zl|zp|kl|kv|ke|cv|cl|cp|cs|ce|zt|cb)$/;
+  const LONGV = /^(zl|zp|kl|kv|ke|cv|cl|cp|cs|ce|zt|cb|eR|eV)$/;
   function withFmt(opt, draw, count) {
     const f = opt && FORMATS[opt.format] ? opt.format : null;
     if (f) { setFmt(f); return draw(); }
@@ -534,6 +534,16 @@
     if (!(f.B > 0)) return null;
     return { grp: 'SEMELLE', struct: 'sem', g: { B: f.B, L: f.L, e: f.e, Ned: (sp.elu || 0) * 1.1, D, s: 2.7, cols: xs }, mult: 1, params: { cSem: 0.05 } };
   }
+  /* Équipements — détails : remblai technique, étanchéité et chaussée, gargouille ; voie ballastée pour les ponts-rails */
+  function ferrEquip(M) {
+    const F = FERRmod(M); if (!F || !F.remblaiScene) return null;
+    const S = M.S, cul = M.supports.find((x) => x.kind === 'culee') || {}, g = cul.geo || {}, H = Math.max(3, Math.min(12, (cul.H || (g.fut && g.fut.H) || 6) + 1.5)), dt = (g.dt || {}), rail = S.usage === 'rail', e = M.T.famille === 'poutres' ? ((M.sec.info || {}).eh || 0.25) : M.h;
+    const table = [{ c: ['Étanchéité', 'Feuille préfabriquée monocouche soudée en plein, relevés en rive', '5 mm'] }, { c: [rail ? 'Protection' : 'Couche de roulement', rail ? 'Béton de protection de l’étanchéité' : 'Béton bitumineux', rail ? '5 cm' : '8 cm'] }].concat(rail ? [{ c: ['Ballast', 'Ballast 31,5/50, épaisseur sous traverse', '≥ 35 cm'] }] : []).concat([{ c: ['Évacuation', 'Gargouilles Ø100, tous les 12 m environ', 'Ø 100'] }, { c: ['Remblai technique', 'Matériaux sélectionnés D ≤ 80 mm, q3, talus 3/2', '1,00 m en pied'] }, { c: ['Drainage', 'Drain PVC Ø150 sous géotextile, écran drainant', 'Ø 150'] }, { c: ['Dalle de transition', 'Béton armé sur corbeau du garde-grève', fr(dt.L || 5, 2) + ' m'] }]);
+    const R = { struct: 'cote', equ: true, rail, geom: { H, eDT: 0.30, Ld: dt.L || 5, e: Math.max(0.2, Math.min(0.5, e)), rail }, params: Object.assign({}, F.DEFAULT_PARAMS), bars: [], rows: [], recap: [], table,
+      tabTitle: 'Tableau des équipements .', tabCols: [['Élément', 30], ['Matériau / spécification', 86], ['Dimension', 24]], title: 'ÉQUIPEMENTS — DÉTAILS',
+      nota: ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Étanchéité mise en œuvre sur béton sec, surfacé et sablé ; contrôle d’adhérence avant la couche de ' + (rail ? 'protection' : 'roulement') + '.', 'Remblais techniques compactés avant la pose des dalles de transition.', 'Étanchéité : feuille préfabriquée monocouche (FPM) soudée, relevé de 0,12 m le long des bordures ; ' + (rail ? 'protection en béton de 5 cm sous le ballast.' : 'couche de roulement en béton bitumineux (BB).'), 'Gargouilles : tube Ø100 en fonte ou PVC, débord de 0,10 m sous l’intrados, au point bas du dévers et hors des zones d’appui ; crapaudine amovible et platine de raccordement de l’étanchéité.', 'Fournitures conformes aux normes en vigueur et soumises au visa du maître d’œuvre.'] };
+    return { F, R };
+  }
   /* Plan de câblage VIPP : tracé parabolique par câble, ordonnées aux sections L/10, pertes de précontrainte (EC2 5.10) */
   function ferrCab(M) {
     const q = ferrPoutre(M); if (!q || !q.R.geom.cab || !q.F.cabScene) return null;
@@ -682,6 +692,7 @@
     if (FERRmod(M) && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.dt && x.geo.dt.L > 0)) { if (M.supports.some((x) => (x.lines || []).some((ln) => ln.app && ln.app.a))) L.push(['cof:app', 'Appareils d’appui & joints']); if (M.S.usage !== 'rail') L.push(['cof:corniche', 'Corniche & GC']); } { if (pileRef(M)) L.push(['cof:ferpiles', 'Ferraillage piles']); L.push(['cof:ferculees', 'Ferraillage culées']); } L.push(['cof:ferdt', 'Ferraillage DT']);
     if (FERRmod(M) && M.supports.some((x) => x.kind === 'culee' && x.geo && x.geo.retours && x.geo.retours.mode && x.geo.retours.mode !== 'aucun' && x.geo.retours.L > 0.5)) L.push(['cof:fermr', 'Ferraillage MR']);
     if (FERRmod(M) && M.supports.some((x) => x.fo && x.fo.mode === 'pieux')) L.push(['cof:ferpieux', 'Ferraillage pieux']);
+    if (FERRmod(M) && ['poutres', 'dalle'].includes(M.T.famille)) L.push(['cof:equip', 'Équipements — détails']);
     if (FERRmod(M) && C.xyAt) L.push(['cof:piquetage', 'Plan de piquetage']);
     return L;
   }
@@ -695,6 +706,7 @@
     if (which === 'ferculees') { const q = ferrCulees(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'corniche') { const q = ferrCorniche(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'app') { const q = ferrApp(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
+    if (which === 'equip') { const q = ferrEquip(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'cablage') { const q = ferrCab(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'piquetage') { const q = ferrPiq(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
     if (which === 'ferpieux') { const q = ferrPieux(M); return q ? ferrSheetSVG(M, q.F, q.R, opt) : ''; }
@@ -872,7 +884,7 @@
     const topN = cart[1] - GAP, nb = notaBlock(notaB, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipf"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipf)">${nb.draw(topN - nh)}</g>` + R_(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += (okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R_(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
-      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? (R.title || 'PLAN COTÉ — IMPLANTATION') : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL || R.piq || R.cab ? S.tablier.type + ' — travées ' + trvTxt(S.travees) + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
+      + T(cart[0] + 105, cart[1] + 140, DET ? 'PLAN DE DÉTAILS' : COT ? (R.title || 'PLAN COTÉ — IMPLANTATION') : AIL ? 'TÊTES — MURS EN AILE — FERRAILLAGE' : COR ? 'CORNICHE & GARDE-CORPS' : APP ? 'APPAREILS D’APPUI & JOINTS' : TET ? 'TÊTE — FERRAILLAGE' : MUL ? R.title : MRS ? 'MURS EN RETOUR — FERRAILLAGE' : DTS ? 'DALLES DE TRANSITION — FERRAILLAGE' : ENT ? 'ENTRETOISES — FERRAILLAGE' : HOU ? 'HOURDIS — FERRAILLAGE' : POU ? 'POUTRES — FERRAILLAGE' : DAL ? 'TABLIER — FERRAILLAGE' : 'PLAN DE FERRAILLAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, DAL || R.piq || R.cab || R.equ ? S.tablier.type + ' — travées ' + trvTxt(S.travees) + ' m' : M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
@@ -923,7 +935,13 @@
       return s + '</svg>';
     }
     if (COT) {
-      if (R.cab) {   // demi-élévation dilatée, puis about (ancrages)
+      if (R.equ) {   // remblai technique | étanchéité, gargouille (et voie ballastée)
+        const hA = (Y1 - Y0) * (R.rail ? 0.55 : 1); putV(view((u) => F.remblaiScene(g, u), 'REMBLAI TECHNIQUE — COUPE TYPE'), [X0, Y0, wv * 0.5 - GAP, hA], [50, 75, 100, 150, 200], 'eR', 'ferrT');
+        putV(view((u) => F.etanchScene(g, u), 'ÉTANCHÉITÉ ET ' + (R.rail ? 'PROTECTION' : 'CHAUSSÉE') + ' — COUPE'), [X0 + wv * 0.5, Y0, wv * 0.5, hA * 0.5 - GAP], [5, 10, 20, 25, 50], 'eE', 'ferrT');
+        putV(view((u) => F.gargouilleScene(g, u), 'GARGOUILLE — COUPE'), [X0 + wv * 0.5, Y0 + hA * 0.5, wv * 0.5, hA * 0.5], [5, 10, 20, 25], 'eG', 'ferrT');
+        if (R.rail) putV(view((u) => F.voieBallastScene({ e: g.e, B: 4.5 }, u), 'VOIE BALLASTÉE — DEMI-COUPE TRANSVERSALE'), [X0, Y0 + hA + GAP, wv, Y1 - Y0 - hA - GAP], [20, 25, 50, 75], 'eV', 'ferrT');
+      }
+      else if (R.cab) {   // demi-élévation dilatée, puis about (ancrages)
         const H1 = (Y1 - Y0) * 0.55; putV(view((u) => F.cabScene(g, u), 'POUTRE — DEMI-ÉLÉVATION : TRACÉ DES CÂBLES'), [X0, Y0, wv, H1], [25, 50, 75, 100, 125, 200], 'cb', 'ferrL');
         putV(view((u) => F.poutreAboutScene(R.poutre, R.bars, u), 'ABOUT : ANCRAGES ET FRETTAGE'), [X0, Y0 + H1 + GAP, wv * 0.5, Y1 - Y0 - H1 - GAP], [20, 25, 50], 'ca', 'ferrL');
       }

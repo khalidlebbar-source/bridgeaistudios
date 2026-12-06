@@ -676,6 +676,7 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 /* ── Enregistrer sous ── */
 .dlg-back{position:fixed;inset:0;background:rgba(20,26,38,.35);display:grid;place-items:center;z-index:200}
 .dlg{width:min(480px,calc(100vw - 32px));background:#fff;border-radius:8px;box-shadow:0 12px 40px rgba(0,0,0,.25);padding:16px 18px 14px;font-size:12.5px}
+.dlg{max-height:calc(100vh - 32px);overflow:auto}.dlg.wide{width:min(760px,calc(100vw - 32px))}.dlg .fs2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:0 14px}.dlg .dl>span{display:block}.dlg fieldset legend{font-weight:600;color:#1b2230}.dlg footer{position:sticky;bottom:-14px;background:#fff;padding:8px 0 2px}
 .dlg h3{font-size:15px;margin:0 0 12px;font-weight:600}
 .dlg .dl{display:flex;flex-direction:column;gap:4px;color:var(--mute);font-size:11.5px;margin-bottom:12px}
 .dlg .dl textarea{border:1px solid var(--line2);border-radius:4px;padding:7px 8px;font:12.5px/1.5 var(--ui);color:#1b2230;resize:vertical;margin-top:4px}.dlg .dl textarea:focus{outline:none;border-color:var(--acc)}
@@ -819,7 +820,7 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 
 <script src="composer/calc.js?v=59"></script>
 <script src="composer/draw.js?v=zg20261206"></script>
-<script src="composer/sheet.js?v=zw20261206"></script>
+<script src="composer/sheet.js?v=zx20261206"></script>
 <script src="composer/dxf.js?v=16"></script>
 <script src="composer/xlsx.js?v=2"></script>
 <script src="composer/ifc.js?v=1"></script>
@@ -827,7 +828,7 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/view3d.js?v=44"></script>
 <script src="composer/cadre.js?v=d20261206"></script>
 <script src="ferraillage/calc.js?v=zb20261206"></script>
-<script src="ferraillage/draw.js?v=zq20261206"></script>
+<script src="ferraillage/draw.js?v=zr20261206"></script>
 <script src="composer/analysis.js?v=13"></script>
 <script src="composer/diag.js?v=13"></script>
 <script src="composer/voice.js?v=13"></script>
@@ -836,6 +837,6 @@ table.t{border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:100
 <script src="composer/wizard.js?v=16"></script>
 <script src="composer/vitrine.js?v=8"></script>
 <script src="composer/mep.js?v=k20261206"></script>
-<script src="composer/app.js?v=zl20261206"></script>
+<script src="composer/app.js?v=zm20261206"></script>
 </body>
 </html>
