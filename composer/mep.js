@@ -83,6 +83,10 @@
           + '<button type="button" data-mep="al:ech" title="Même échelle que la première vue choisie">= Échelle</button><button type="button" data-mep="al:rot" title="Même angle que la première vue choisie">= Angle</button>';
         h += '<span class="sep"></span><button type="button" data-mep="reset" title="Position et échelle automatiques">Réinitialiser</button>';
       }
+      const S0 = S(), fm = S0.format || '', tg = S0.tgap != null ? S0.tgap : 8;
+      h += '<span class="sep"></span><label title="Format de la planche : automatique selon le contenu, ou imposé">Format <select data-mep="fmt">'
+        + [['', 'Auto'], ['A0', 'A0'], ['A1', 'A1'], ['A2', 'A2']].map(([v, l]) => `<option value="${v}"${v === fm ? ' selected' : ''}>${l}</option>`).join('') + '</select></label>'
+        + `<label title="Distance entre le titre de chaque vue et son dessin (cotes comprises), en mm sur le papier">Titre ↕ <input type="number" data-mep="tgap" value="${tg}" min="2" max="40" step="1" style="width:46px"> mm</label>`;
       h += '<span class="sp"></span><button type="button" data-mep="resetAll" title="Mise en page automatique de toute la planche">Tout réinitialiser</button><button type="button" data-mep="off" class="on">Terminer</button>';
       b.innerHTML = h;
     }
@@ -134,6 +138,11 @@
       if (d) { ev.preventDefault(); step(d); }
     });
     o.cont.addEventListener('change', (ev) => { const ip = ev.target.closest('.mepbar input[data-mep="ang"]'); if (!ip) return; let r = (+ip.value || 0) % 360; if (r > 180) r -= 360; if (r <= -180) r += 360; sel.forEach((v) => set(v, { r: +r.toFixed(2) })); o.redraw(); });
+    o.cont.addEventListener('change', (ev) => {
+      const f = ev.target.closest('.mepbar select[data-mep="fmt"]'), g = ev.target.closest('.mepbar input[data-mep="tgap"]');
+      if (f) { const s0 = S(); if (f.value) s0.format = f.value; else delete s0.format; o.redraw(); }
+      else if (g) { const s0 = S(), v = Math.max(2, Math.min(40, +g.value || 8)); if (v === 8) delete s0.tgap; else s0.tgap = v; o.redraw(); }
+    });
     o.cont.addEventListener('change', (ev) => { const sl = ev.target.closest('.mepbar select[data-mep="ech"]'); if (!sl) return; sel.forEach((v) => set(v, { e: +sl.value })); o.redraw(); });
     o.cont.addEventListener('pointerdown', (ev) => {
       if (ev.target.closest('.mepbar')) { ev.stopImmediatePropagation(); return; }   // la barre garde ses clics

@@ -81,7 +81,7 @@
   }
   function renderView() {
     const host = $('#host'); host.className = view === '3d' ? 'd3' : ''; $('#zoom').style.display = view === 'plan' ? '' : 'none';
-    if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
+    if (view === 'plan') { host.innerHTML = C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }); host.style.setProperty('--zw', (100 * zoom) + '%'); }
     else if (view === 'metre') host.innerHTML = metreHTML();
     else draw3D();
     if (MEP) MEP.bar();   // barre de mise en page : planche seulement
@@ -115,8 +115,8 @@
     const cmd = b.dataset.cmd; if (!cmd) return;
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-    else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan }) }]), 'application/dxf');
-    else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, { mise: S.mise && S.mise.plan }), 'image/svg+xml');
+    else if (cmd === 'dxf') download('coffrage-' + slug() + '.dxf', C.sheetsDXF([{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');
+    else if (cmd === 'svg') download('coffrage-' + slug() + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }), 'image/svg+xml');
     else if (cmd === 'jsonAs') { const n = prompt('Nom du fichier', 'cadre-' + slug()); if (n) download(n.replace(/\.json$/i, '') + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json'); }
     else if (cmd === 'json') download('cadre-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer (cadres)', version: 1, projet: S }, null, 2), 'application/json');
     else if (cmd === 'pureset') { S.bpde = {}; recompute(); }

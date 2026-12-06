@@ -3,16 +3,17 @@
    (AutoCAD, calques séparés) ; cartouche KLE, cadre, notes, onglet avec téléchargements DXF / SVG / impression PDF. */
 (function (G) {
   const SHEET = { W: 420, H: 297 };
+  const ISO_N = 2.5, ISO_T = 3.5;   // hauteurs de majuscules NF EN ISO 3098-0 pour le format A3 : cotes et notes, titres
   const LAYERS = {   // nom : [couleur ACI, type de ligne, épaisseur SVG (mm), couleur SVG]
     CONTOUR: [7, 'CONTINUOUS', 0.5, '#111'], VU: [7, 'CONTINUOUS', 0.25, '#111'], CACHE: [8, 'DASHED', 0.25, '#555'], AXE: [1, 'DASHDOT', 0.18, '#c0392b'],
     COTES: [3, 'CONTINUOUS', 0.13, '#1a4fd6'], TEXTE: [7, 'CONTINUOUS', 0.18, '#111'], APPAREILS: [5, 'CONTINUOUS', 0.35, '#1a4fd6'], CADRE: [7, 'CONTINUOUS', 0.5, '#111'],
     CARTOUCHE: [7, 'CONTINUOUS', 0.25, '#111'], BETON: [8, 'CONTINUOUS', 0, '#b9b3a6'], CABLES: [6, 'CONTINUOUS', 0.45, '#b0129b'], TERRAIN: [32, 'CONTINUOUS', 0.25, '#7a5a2a'],
     TABLEAU: [7, 'CONTINUOUS', 0.18, '#111'], BLANC: [7, 'CONTINUOUS', 0, '#fff'],
-    ACIERS: [1, 'CONTINUOUS', 0.45, '#d0021b'], REPERES: [7, 'CONTINUOUS', 0.18, '#111'], NIVEAUX: [2, 'CONTINUOUS', 0.18, '#111'], FIN: [8, 'CONTINUOUS', 0.13, '#666'],
+    ACIERS: [1, 'CONTINUOUS', 0.45, '#d0021b'], REPERES: [7, 'CONTINUOUS', 0.18, '#111'], NIVEAUX: [7, 'CONTINUOUS', 0.18, '#111'], FIN: [8, 'CONTINUOUS', 0.13, '#666'],
   };
   /* Ø → couleur ACI des plans ADFER de KLE, et teinte d'écran lisible sur fond blanc */
-  const ACI_D = { 6: 1, 8: 2, 10: 3, 12: 4, 14: 5, 16: 6, 20: 7, 25: 8, 32: 9, 40: 10 };
-  const WEB_D = { 6: '#e0161b', 8: '#b08900', 10: '#119a2e', 12: '#0090b0', 14: '#1736d8', 16: '#b0109c', 20: '#0b8f7a', 25: '#c0392b', 32: '#6b3fa0', 40: '#e07000' };
+  const ACI_D = { 6: 1, 8: 22, 10: 3, 12: 4, 14: 5, 16: 6, 20: 7, 25: 8, 32: 9, 40: 10 };
+  const WEB_D = { 6: '#e0161b', 8: '#9a3412', 10: '#119a2e', 12: '#0090b0', 14: '#1736d8', 16: '#b0109c', 20: '#0b8f7a', 25: '#c0392b', 32: '#6b3fa0', 40: '#e07000' };
   const MASSE = { 6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 14: 1.208, 16: 1.578, 20: 2.466, 25: 3.854, 32: 6.313, 40: 9.864 };
   const f2 = (v, d) => (Math.round(v * Math.pow(10, d)) / Math.pow(10, d)).toFixed(d);
   const SCALES = [10, 20, 25, 50, 75, 100, 125, 200, 250, 500, 1000, 2000];
@@ -26,7 +27,7 @@
       poly: (pts, ly, closed) => P.push({ t: 'P', p: pts, ly, c: !!closed }),
       fill: (pts, ly) => P.push({ t: 'F', p: pts, ly }),
       circle: (x, y, r, ly, filled) => { const q = []; for (let i = 0; i < 24; i++) q.push([x + r * Math.cos(i * Math.PI / 12), y + r * Math.sin(i * Math.PI / 12)]); if (filled) P.push({ t: 'F', p: q, ly, solid: 1 }); P.push({ t: 'P', p: q, ly, c: true }); },
-      text: (x, y, s, h, opt) => P.push(Object.assign({ t: 'T', x, y, s: String(s), h, ly: 'TEXTE', a: 'c', rot: 0 }, opt || {})),
+      text: (x, y, s, h, opt) => P.push(Object.assign({ t: 'T', x, y, s: String(s), h: (opt && opt.keep) ? h : Math.max(h, ISO_N), ly: 'TEXTE', a: 'c', rot: 0 }, opt || {})),   // NF EN ISO 3098-0 : 2,5 mm mini en A3
       // cote alignée entre p1 et p2, décalée de off (mm, normale à gauche de p1→p2)
       dim(p1, p2, off, s, opt) {
         opt = opt || {};
@@ -77,7 +78,7 @@
           for (let t = st / 2; t < L; t += st) { const x = A[0] + ux * t, y = A[1] + uy * t; o.line(x, y, x + (nx - ux) * ln * 0.7, y + (ny - uy) * ln * 0.7, 'TERRAIN'); } }
         P.push({ t: 'P', p: pts, ly: 'TERRAIN' }); },
       // titre de vue centré, souligné, avec l'échelle (présentation KLE)
-      vtitle(x, y, t, sc) { const w = t.length * 2.05 + 2; o.text(x, y, t, 3.6, { bold: 1 }); o.line(x - w / 2, y - 1.2, x + w / 2, y - 1.2, 'CONTOUR'); if (sc) o.text(x, y - 5, sc, 2.4); },
+      vtitle(x, y, t, sc) { const w = t.length * 2.05 + 2; o.text(x, y, t, Math.max(3.6, ISO_T), { bold: 1 }); o.line(x - w / 2, y - 1.2, x + w / 2, y - 1.2, 'CONTOUR'); if (sc) o.text(x, y - 5, sc, 2.4); },
       title: (x, y, t, sub) => { o.text(x, y, t, 3.8, { a: 'l', bold: 1 }); o.line(x, y - 1.2, x + t.length * 2.2, y - 1.2, 'CONTOUR'); if (sub) o.text(x, y - 5, sub.replace(/^échelle /, 'Éch : '), 2.4, { a: 'l' }); },
       frame: () => o.poly([[10, 10], [410, 10], [410, 287], [10, 287]], 'CADRE', true),
       // cartouche KLE en bas à droite (128 × 76 mm)
@@ -95,7 +96,7 @@
         o.text(x0 + w / 2, y0 + 44, tt[0] || 'ouvrage', fit(tt[0] || 'ouvrage', 2.8)); if (tt[1]) o.text(x0 + w / 2, y0 + 39, tt[1], fit(tt[1], 2.5));
         o.text(x0 + 3, y0 + 27, 'Note de calcul n° ' + (c.numero || '—'), 2.5, { a: 'l' });
         o.text(x0 + 3, y0 + 24, 'Échelles : ' + (c.echelles || ''), 2.2, { a: 'l' });
-        o.text(x0 + w - 3, y0 + 27, 'Format A3', 2.5, { a: 'r' });
+        o.text(x0 + w - 3, y0 + 4.5, 'FORMAT A3', 2.5, { a: 'r', bold: 1 });   // format du papier, en bas à droite du cartouche
         o.text(x0 + 3, y0 + 16, 'Date : ' + (c.date || today()), 2.5, { a: 'l' });
         o.text(x0 + 67, y0 + 16, 'Indice : A', 2.5, { a: 'l' });
         o.text(x0 + 3, y0 + 8.5, 'Établi par : KLE Ingénierie', 2.2, { a: 'l' });

@@ -49,13 +49,13 @@
   /* Repères : rangés en colonne à gauche / à droite du dessin, empilés sans chevauchement (k = mm papier / m) */
   function repLayout(v, k) {
     const reps = v.items.filter((it) => it.t === 'rep'); if (!reps.length) return [];
-    const b = baseBounds(v, k, true), cx = (b.x0 + b.x1) / 2, R = 2.4 / k, gap = 7 / k, out = [];
+    const b = baseBounds(v, k, true), cx = (b.x0 + b.x1) / 2, R = Math.max(2.4, TX.rep * 1.25) / k, gap = Math.max(7, TX.rep * 2.9) / k, out = [];
     ['L', 'R'].forEach((side) => {
       const L = reps.filter((r) => (r.side || (r.p[0] <= cx ? 'L' : 'R')) === side).sort((a, c) => c.p[1] - a.p[1]);
       const col = side === 'L' ? b.x0 - 5 / k : b.x1 + 5 / k; let prev = Infinity;
       L.forEach((r) => {
         const y = Math.min(r.p[1], prev - gap); prev = y;
-        const tw = (String(r.txt || '').length * 2.3 * 0.56 + 2.5) / k, sg = side === 'L' ? -1 : 1;
+        const tw = (String(r.txt || '').length * TX.rep * 0.56 + 2.5) / k, sg = side === 'L' ? -1 : 1;
         const q = [col, y], e = [col + sg * tw, y], c = [col + sg * (tw + R), y];
         out.push({ p: r.p, q, e, c, R, side, num: r.num, txt: r.txt, tx: side === 'L' ? e[0] + 0.6 / k : col + 0.6 / k });
       });
@@ -78,9 +78,16 @@
     return { x0, y0, x1, y1, w: x1 - x0, h: y1 - y0 };
   }
 
+  /* Hauteurs d'écriture NF EN ISO 3098-0 selon le format (hauteur des majuscules, mm) : [cotes et notes, titres, en-têtes].
+     Les plans s'impriment à leur format (A0 en A0…). CAP : hauteur des majuscules / corps de police (Arial). */
+  const ISO3098 = { A0: [3.5, 5, 7], A1: [2.5, 3.5, 5], A2: [2.5, 3.5, 5], A3: [2.5, 3.5, 5], A4: [1.8, 2.5, 3.5] };
+  const CAP = 0.716;
+  const txFor = (f) => { const [N, T, H] = ISO3098[f] || ISO3098.A3; return { N, T, H, n: N / CAP, t: T / CAP, h: H / CAP, rep: N / CAP }; };
+  const TX0 = { N: 2.5 * CAP, T: 4.2 * CAP, H: 5.6 * CAP, n: 2.5, t: 4.2, h: 5.6, rep: 2.3 };   // écran (saisie) : tailles d'origine
+  let TX = TX0;
   /* Géométrie d'une cote : ligne de cote décalée de off (m) à gauche de a→b. k = mm papier / m. */
   function dimGeom(it, k) {
-    const over = 1.5 / k, gap = 0.8 / k, off = 1.1 / k, th = 2.2 / k;
+    const over = 1.5 / k, gap = 0.8 / k, off = 1.1 / k, th = TX.n * 0.88 / k;
     let A, B, u, n, e1, e2, L, s;
     if (it.o === 'h' || it.o === 'v') {
       const h = it.o === 'h', a = it.a, b = it.b;
@@ -112,15 +119,15 @@
      k : unités SVG par mètre ; o : {ox, oy} position de l'origine ; mode 'plan' | 'live' | 'schema' ;
      W : épaisseurs (unités SVG). Retourne une chaîne SVG (groupe). */
   const COL = { ink: '#14171f', dim: '#d22b2b', dimTxt: '#14171f', axis: '#c026d3', hidden: '#3b4252', fill: '#e9e6dd', fillSeen: '#f6f4ee', code: '#1d4ed8', title: '#14171f' };
-  const HA_COL = { 6: '#a855f7', 8: '#7c3aed', 10: '#0891b2', 12: '#16a34a', 14: '#ca8a04', 16: '#ea580c', 20: '#dc2626', 25: '#be123c', 32: '#4338ca', 40: '#1e3a8a' };
+  const HA_COL = { 6: '#a855f7', 8: '#7c3aed', 10: '#0891b2', 12: '#16a34a', 14: '#9a3412', 16: '#ea580c', 20: '#dc2626', 25: '#be123c', 32: '#4338ca', 40: '#1e3a8a' };
   const haCol = (d) => HA_COL[d] || '#dc2626';
-  const HA_ACI = { 6: 30, 8: 200, 10: 4, 12: 3, 14: 2, 16: 30, 20: 1, 25: 241, 32: 5, 40: 170 };
+  const HA_ACI = { 6: 30, 8: 200, 10: 4, 12: 3, 14: 22, 16: 30, 20: 1, 25: 241, 32: 5, 40: 170 };
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function renderView(v, k, ox, oy, mode, mm, hl) {
     // mm : taille d'un « mm papier » en unités SVG (=1 sur la feuille ; ≈ px à l'écran)
     const X = (p) => (ox + p[0] * k).toFixed(2), Y = (p) => (oy - p[1] * k).toFixed(2);
     const pth = (pts, close) => 'M' + pts.map((p) => X(p) + ' ' + Y(p)).join(' L') + (close ? 'Z' : '');
-    const wT = 0.5 * mm, wt = 0.18 * mm, fs = 2.5 * mm;
+    const wT = 0.5 * mm, wt = 0.18 * mm, fs = TX.n * mm;
     let o = '';
     const dash = { hidden: `${(2 * mm).toFixed(2)} ${(1.2 * mm).toFixed(2)}`, axis: `${(6 * mm).toFixed(2)} ${(1.2 * mm).toFixed(2)} ${(1 * mm).toFixed(2)} ${(1.2 * mm).toFixed(2)}` };
     v.items.forEach((it) => {
@@ -162,17 +169,17 @@
         o += `<path d="${pth([it.a, it.b])}${pth([[it.a[0] - nn[0] * tk, it.a[1] - nn[1] * tk], [it.a[0] + nn[0] * tk, it.a[1] + nn[1] * tk]])}${pth([[it.b[0] - nn[0] * tk, it.b[1] - nn[1] * tk], [it.b[0] + nn[0] * tk, it.b[1] + nn[1] * tk]])}" stroke="#14171f" stroke-width="${wt.toFixed(2)}" fill="none"/>`;
         let ang = Math.atan2(u[1], u[0]) * 180 / Math.PI, sd = 1; if (ang > 90.01 || ang < -89.99) { ang += 180; sd = -1; }
         const m = [(it.a[0] + it.b[0]) / 2 + nn[0] * sd * 0.9 / (k / mm), (it.a[1] + it.b[1]) / 2 + nn[1] * sd * 0.9 / (k / mm)];
-        o += `<text x="${X(m)}" y="${Y(m)}" transform="rotate(${(-ang).toFixed(1)} ${X(m)} ${Y(m)})" font-size="${(2 * mm).toFixed(2)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#14171f">${esc(it.txt)}</text>`;
+        o += `<text x="${X(m)}" y="${Y(m)}" transform="rotate(${(-ang).toFixed(1)} ${X(m)} ${Y(m)})" font-size="${((TX === TX0 ? 2 : TX.n) * mm).toFixed(2)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#14171f">${esc(it.txt)}</text>`;
       } else if (it.t === 'text') {
         if (mode === 'schema' && it.noSchema) return;
-        o += `<text x="${X(it.p)}" y="${Y(it.p)}" font-size="${(it.h * mm).toFixed(2)}" fill="${it.col || COL.ink}" text-anchor="${it.a || 'middle'}" font-family="Arial,Helvetica,sans-serif"${it.it ? ' font-style="italic"' : ''}>${esc(it.s)}</text>`;
+        o += `<text x="${X(it.p)}" y="${Y(it.p)}" font-size="${(Math.max(it.h, TX === TX0 ? 0 : TX.n) * mm).toFixed(2)}" fill="${it.col || COL.ink}" text-anchor="${it.a || 'middle'}" font-family="Arial,Helvetica,sans-serif"${it.it ? ' font-style="italic"' : ''}>${esc(it.s)}</text>`;
       }
     });
     if (mode !== 'schema') repLayout(v, k / mm).forEach((r) => {
       const RC = '#c81e1e';
       o += `<path d="${pth([r.p, r.q, r.e])}" fill="none" stroke="${RC}" stroke-width="${(wt * 1.1).toFixed(2)}"/><circle cx="${X(r.p)}" cy="${Y(r.p)}" r="${(0.45 * mm).toFixed(2)}" fill="${RC}"/>`;
-      o += `<circle cx="${X(r.c)}" cy="${Y(r.c)}" r="${(r.R * k).toFixed(2)}" fill="#fff" stroke="${RC}" stroke-width="${(wt * 1.1).toFixed(2)}"/><text x="${X(r.c)}" y="${(+Y(r.c) + 0.85 * mm).toFixed(2)}" font-size="${(2.3 * mm).toFixed(2)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="${RC}">${esc(r.num)}</text>`;
-      if (r.txt) o += `<text x="${X([r.tx, 0])}" y="${(+Y(r.q) - 0.7 * mm).toFixed(2)}" font-size="${(2.3 * mm).toFixed(2)}" font-family="Arial,Helvetica,sans-serif" fill="#14171f">${esc(r.txt)}</text>`;
+      o += `<circle cx="${X(r.c)}" cy="${Y(r.c)}" r="${(r.R * k).toFixed(2)}" fill="#fff" stroke="${RC}" stroke-width="${(wt * 1.1).toFixed(2)}"/><text x="${X(r.c)}" y="${(+Y(r.c) + TX.rep * 0.36 * mm).toFixed(2)}" font-size="${(TX.rep * mm).toFixed(2)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="${RC}">${esc(r.num)}</text>`;
+      if (r.txt) o += `<text x="${X([r.tx, 0])}" y="${(+Y(r.q) - 0.7 * mm).toFixed(2)}" font-size="${(TX.rep * mm).toFixed(2)}" font-family="Arial,Helvetica,sans-serif" fill="#14171f">${esc(r.txt)}</text>`;
     });
     return o;
   }
@@ -221,12 +228,13 @@
   const CART = { V: [210, 297], H: [297, 210] };
   const MARG = { l: 20, r: 10, t: 10, b: 10 };
   const NOTA_H = 34;
+  const notaH = () => (TX === TX0 ? NOTA_H : Math.max(NOTA_H, TX.n * 2.75 + 4 * TX.n * 1.55 + TX.n * 0.9));
 
   /* Range les vues (tailles en mm) dans la feuille, en évitant le cartouche (bas droite). */
   function pack(sizes, fmt, cart) {
     const [FW, FH] = FORMATS[fmt], [CW, CH] = CART[cart];
     const x0 = MARG.l + 4, x1 = FW - MARG.r - 4, y0 = MARG.t + 4, yB = FH - MARG.b - 4;
-    const cx = FW - MARG.r - CW, cy = FH - MARG.b - CH - NOTA_H;    // coin haut gauche de la zone réservée
+    const cx = FW - MARG.r - CW, cy = FH - MARG.b - CH - notaH();    // coin haut gauche de la zone réservée
     if (cx < x0 + 40) return null;
     const pos = []; let y = y0, i = 0;
     while (i < sizes.length) {
@@ -249,29 +257,33 @@
     return pos;
   }
 
+  /* bande de titre d'une vue (titre souligné + échelle) et échelle d'agrandissement de la nomenclature, selon TX */
+  const band = () => ({ y1: TX.t * 1.05, y2: TX.t * 1.05 + TX.n * 1.3, top: TX.t * 1.05 + TX.n * 1.3 + 3.5 });
+  const nsc = () => (TX === TX0 ? 1 : Math.max(1, TX.N / (2.4 * CAP)));
   /* Choix automatique échelle / format (ou imposés). */
   function layoutSheet(views, opt, extras) {
     opt = opt || {}; extras = extras || [];
     const cart = opt.cart || 'V';
-    const sizeAt = (s) => views.map((v) => { const k = 1000 / s, b = bounds(v, k); return [Math.max(b.w * k, v.title.length * 2.9) + 16, b.h * k + 20]; }).concat(extras.map((e) => [e.w + 12, e.h + 12]));
-    const scales = opt.scale ? [opt.scale] : SCALES, fmts = opt.format ? [opt.format] : FORDER;
+    const sizeAt = (s) => views.map((v) => { const k = 1000 / s, b = bounds(v, k); return [Math.max(b.w * k, v.title.length * TX.t * 0.62) + 16, b.h * k + band().top + 6]; }).concat(extras.map((e) => [e.w * nsc() + 12, e.h * nsc() + 12]));
+    const scales = opt.scale ? [opt.scale] : SCALES, fmts = opt.format ? [opt.format] : FORDER, TXs = TX;
     let best = null;
     scales.forEach((s) => {
-      const sz = sizeAt(s);
       fmts.forEach((f, fi) => {
-        const pos = pack(sz, f, cart); if (!pos) return;
+        TX = txFor(f);   // hauteurs d'écriture du format essayé (les cotes et repères occupent plus de place en A0)
+        const sz = sizeAt(s), pos = pack(sz, f, cart); if (!pos) return;
         const score = [0, 1, 2.1, 3.8][FORDER.indexOf(f)] + Math.max(0, Math.log2(s / 20)) * 1.25 + (s < 20 ? 0.4 : 0);
         if (!best || score < best.score) best = { s, f, pos, sz, score };
       });
     });
-    if (!best) { const s = opt.scale || 250, f = opt.format || 'A0', sz = sizeAt(s); best = { s, f, sz, pos: sz.map((_, i) => [MARG.l + 10 + i * 5, MARG.t + 10 + i * 5]), forced: true }; }
+    if (!best) { const s = opt.scale || 250, f = opt.format || 'A0'; TX = txFor(f); const sz = sizeAt(s); best = { s, f, sz, pos: sz.map((_, i) => [MARG.l + 10 + i * 5, MARG.t + 10 + i * 5]), forced: true }; }
+    TX = TXs;
     return best;
   }
 
   /* Cartouche (rendu SVG en mm) */
   function cartouche(meta, x, y, cart, logos) {
     const [W, H] = CART[cart], v = cart === 'V';
-    const T = (tx, ty, s, h, opt) => `<text x="${tx}" y="${ty}" font-size="${h}" font-family="Arial,Helvetica,sans-serif"${/ fill="/.test(opt || '') ? '' : ' fill="#14171f"'}${opt || ''}>${esc(s)}</text>`;
+    const T = (tx, ty, s, h, opt) => `<text x="${tx}" y="${ty}" font-size="${(TX === TX0 ? h : Math.max(h, TX.n)).toFixed(2)}" font-family="Arial,Helvetica,sans-serif"${/ fill="/.test(opt || '') ? '' : ' fill="#14171f"'}${opt || ''}>${esc(s)}</text>`;
     const L = (x1, y1, x2, y2, w) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#14171f" stroke-width="${w || 0.25}"/>`;
     let o = `<rect x="${x}" y="${y}" width="${W}" height="${H}" fill="#fff" stroke="#14171f" stroke-width="0.7"/>`;
     const rows = v
@@ -313,6 +325,8 @@
       }
       yy += h;
     });
+    // format du papier retenu, en bas à droite du cartouche
+    o += `<rect x="${x + W - 34}" y="${y + H - 11}" width="34" height="11" fill="#fff" stroke="#14171f" stroke-width="0.35"/>` + T(x + W - 17, y + H - 3.2, 'FORMAT ' + (meta.fmt || ''), 3.8, ' text-anchor="middle" font-weight="700"');
     if (!v) {
       const rx = x + colW, rw = W - colW;
       o += L(rx, y, rx, y + H, 0.4);
@@ -323,7 +337,7 @@
     return o;
   }
   function revTable(x, y, w, h, meta) {
-    const T = (tx, ty, s, hh, opt) => `<text x="${tx}" y="${ty}" font-size="${hh}" font-family="Arial,Helvetica,sans-serif"${/ fill="/.test(opt || '') ? '' : ' fill="#14171f"'}${opt || ''}>${esc(s)}</text>`;
+    const T = (tx, ty, s, hh, opt) => `<text x="${tx}" y="${ty}" font-size="${(TX === TX0 ? hh : Math.max(hh, TX.n)).toFixed(2)}" font-family="Arial,Helvetica,sans-serif"${/ fill="/.test(opt || '') ? '' : ' fill="#14171f"'}${opt || ''}>${esc(s)}</text>`;
     let o = T(x + 2.5, y + 4.5, 'INDICES', 2.4, ' fill-opacity=".65"');
     const c1 = x + 14, c2 = x + 40, rh = 7, top = y + 8;
     o += `<line x1="${x}" y1="${top}" x2="${x + w}" y2="${top}" stroke="#14171f" stroke-width=".25"/>`;
@@ -351,24 +365,26 @@
     }
     else views = struct.views(g);
     const L = layoutSheet(views, opt, extras), [FW, FH] = FORMATS[L.f], k = 1000 / L.s, cart = (opt && opt.cart) || 'V';
-    const [CW, CH] = CART[cart];
-    const m = Object.assign({}, meta, { ech: '1/' + L.s, fmt: L.f });
+    const [CW, CH] = CART[cart], TXs = TX; TX = txFor(L.f);   // hauteurs d'écriture NF EN ISO 3098-0 du format retenu
+    try {
+    const m = Object.assign({}, meta, { ech: '1/' + L.s, fmt: L.f }), B = band(), NH = notaH();
     let o = `<rect x="0" y="0" width="${FW}" height="${FH}" fill="#fff"/>`;
     o += `<rect x="${MARG.l}" y="${MARG.t}" width="${FW - MARG.l - MARG.r}" height="${FH - MARG.t - MARG.b}" fill="none" stroke="#14171f" stroke-width="0.7"/>`;
     views.forEach((v, i) => {
       const b = bounds(v, k), [px, py] = L.pos[i], [w, h] = L.sz[i];
       const cxv = px + w / 2;
-      o += `<text x="${cxv.toFixed(1)}" y="${(py + 5).toFixed(1)}" font-size="4.2" font-weight="700" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#14171f" text-decoration="underline">${esc(v.title.toUpperCase())}</text>`;
-      o += `<text x="${cxv.toFixed(1)}" y="${(py + 10).toFixed(1)}" font-size="3" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#0f8f3b">Ech : 1/${L.s}</text>`;
-      o += renderView(v, k, px + (w - b.w * k) / 2 - b.x0 * k, py + 14 + b.y1 * k + (h - 20 - b.h * k) / 2, 'plan', 1);
+      o += `<text x="${cxv.toFixed(1)}" y="${(py + B.y1).toFixed(1)}" font-size="${TX.t.toFixed(2)}" font-weight="700" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#14171f" text-decoration="underline">${esc(v.title.toUpperCase())}</text>`;
+      o += `<text x="${cxv.toFixed(1)}" y="${(py + B.y2).toFixed(1)}" font-size="${TX.n.toFixed(2)}" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" fill="#0f8f3b">Ech : 1/${L.s}</text>`;
+      o += renderView(v, k, px + (w - b.w * k) / 2 - b.x0 * k, py + B.top + b.y1 * k + (h - B.top - 6 - b.h * k) / 2, 'plan', 1);
     });
-    extras.forEach((e, j) => { const [px, py] = L.pos[views.length + j]; o += primsSVG(e.prims, px + 6, py + 6); });
-    const nx = FW - MARG.r - CW, ny = FH - MARG.b - CH - NOTA_H;
-    o += `<rect x="${nx}" y="${ny}" width="${CW}" height="${NOTA_H}" fill="#fff" stroke="#14171f" stroke-width="0.5"/>`;
-    o += `<text x="${nx + 3}" y="${ny + 6}" font-size="3.4" font-weight="700" font-family="Arial,Helvetica,sans-serif" text-decoration="underline">NOTA :</text>`;
-    String(m.nota || '').split('\n').slice(0, 5).forEach((ln, i) => { o += `<text x="${nx + 3}" y="${ny + 12 + i * 4.6}" font-size="2.8" font-family="Arial,Helvetica,sans-serif">${esc(ln)}</text>`; });
+    extras.forEach((e, j) => { const [px, py] = L.pos[views.length + j], f = nsc(); o += `<g transform="translate(${px + 6} ${py + 6}) scale(${f.toFixed(4)})">${primsSVG(e.prims, 0, 0)}</g>`; });
+    const nx = FW - MARG.r - CW, ny = FH - MARG.b - CH - NH;
+    o += `<rect x="${nx}" y="${ny}" width="${CW}" height="${NH}" fill="#fff" stroke="#14171f" stroke-width="0.5"/>`;
+    o += `<text x="${nx + 3}" y="${(ny + TX.n * 1.35).toFixed(2)}" font-size="${TX.n.toFixed(2)}" font-weight="700" font-family="Arial,Helvetica,sans-serif" text-decoration="underline">NOTA :</text>`;
+    String(m.nota || '').split('\n').slice(0, 5).forEach((ln, i) => { o += `<text x="${nx + 3}" y="${(ny + TX.n * 2.75 + i * TX.n * 1.55).toFixed(2)}" font-size="${TX.n.toFixed(2)}" font-family="Arial,Helvetica,sans-serif">${esc(ln)}</text>`; });
     o += cartouche(m, FW - MARG.r - CW, FH - MARG.b - CH, cart, logos || {});
     return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${FW} ${FH}" width="${FW}mm" height="${FH}mm">${o}</svg>`, layout: L, FW, FH, views, extras, bars, meta: m, cart, kind: kind || 'coffrage' };
+    } finally { TX = TXs; }
   }
 
   /* ───────────────────────── Aciers : longueurs, masses, nomenclature ───────────────────────── */
@@ -482,6 +498,9 @@
   const LAYERS = [['REPERE', 1, 'CONTINUOUS'], ['NOMENCLATURE', 7, 'CONTINUOUS']].concat([6, 8, 10, 12, 14, 16, 20, 25, 32, 40].map((d) => ['HA' + d, HA_ACI[d], 'CONTINUOUS'])).concat([['COFFRAGE', 7, 'CONTINUOUS'], ['VU', 8, 'CONTINUOUS'], ['CACHE', 8, 'DASHED'], ['AXE', 6, 'CENTER'], ['COTATION', 1, 'CONTINUOUS'], ['TEXTE', 7, 'CONTINUOUS'], ['TITRE', 7, 'CONTINUOUS'], ['TERRAIN', 8, 'CONTINUOUS'], ['CADRE', 7, 'CONTINUOUS'], ['CARTOUCHE', 7, 'CONTINUOUS']]);
   function dxf(sheet) {
     const L = sheet.layout, s = L.s, sc = s / 1000;          // mm papier → m modèle
+    const TXs = TX; TX = txFor(L.f);                         // hauteurs d'écriture NF EN ISO 3098-0 du format
+    try {
+    const B = band(), hc = (fs) => Math.max(fs * CAP, TX.N) * sc;   // hauteur DXF = hauteur des majuscules
     const FH = sheet.FH, o = [];
     const p = (...a) => { for (let i = 0; i < a.length; i += 2) o.push(String(a[i]), String(a[i + 1])); };
     const N = (v) => (Math.abs(v) < 1e-9 ? 0 : v).toFixed(4);
@@ -512,10 +531,10 @@
     const k = 1000 / s;
     sheet.views.forEach((v, i) => {
       const b = bounds(v, k), [px, py] = L.pos[i], [w, h] = L.sz[i];
-      const ox = px + (w - b.w * k) / 2 - b.x0 * k, oy = py + 14 + b.y1 * k + (h - 20 - b.h * k) / 2;      // mm feuille de l'origine de la vue
+      const ox = px + (w - b.w * k) / 2 - b.x0 * k, oy = py + B.top + b.y1 * k + (h - B.top - 6 - b.h * k) / 2;      // mm feuille de l'origine de la vue
       const W = (q) => M(ox + q[0] * k, oy - q[1] * k);
-      text(M(px + w / 2, py + 5), 4.2 * sc, v.title.toUpperCase(), 'TITRE', 'middle');
-      text(M(px + w / 2, py + 10), 3 * sc, 'Ech : 1/' + s, 'TITRE', 'middle');
+      text(M(px + w / 2, py + B.y1), TX.T * sc, v.title.toUpperCase(), 'TITRE', 'middle');
+      text(M(px + w / 2, py + B.y2), TX.N * sc, 'Ech : 1/' + s, 'TITRE', 'middle');
       v.items.forEach((it) => {
         if (it.t === 'poly') { pline(it.pts.map(W), true, it.cut ? 'COFFRAGE' : 'VU'); (it.holes || []).forEach((hh) => pline(hh.map(W), true, it.cut ? 'COFFRAGE' : 'VU')); }
         else if (it.t === 'line') pline(it.pts.map(W), false, it.st === 'axis' ? 'AXE' : it.st === 'hidden' ? 'CACHE' : 'COFFRAGE');
@@ -527,10 +546,10 @@
           line(W(gm.A), W(gm.B), 'COTATION'); line(W(gm.e1[0]), W(gm.e1[1]), 'COTATION'); line(W(gm.e2[0]), W(gm.e2[1]), 'COTATION');
           const tk = 1.1 / k, t = [gm.u[0] + gm.n[0], gm.u[1] + gm.n[1]];
           [gm.A, gm.B].forEach((P) => line(W([P[0] - t[0] * tk, P[1] - t[1] * tk]), W([P[0] + t[0] * tk, P[1] + t[1] * tk]), 'COTATION'));
-          const lab = it.txt != null ? it.txt : fmt(gm.L), tw = lab.length * 2.5 * 0.56;
+          const lab = it.txt != null ? it.txt : fmt(gm.L), tw = lab.length * TX.n * 0.56;
           if (gm.L * k < tw + 1.2) { const sh = (gm.L * k / 2 + tw / 2 + 1.0) / k; gm.tp = [gm.tp[0] + gm.u[0] * sh, gm.tp[1] + gm.u[1] * sh]; }
-          text(W(gm.tp), 2.5 * sc, lab, 'COTATION', 'middle', gm.ang);
-        } else if (it.t === 'text') text(W(it.p), it.h * sc, it.s, 'TEXTE', it.a || 'middle');
+          text(W(gm.tp), TX.N * sc, lab, 'COTATION', 'middle', gm.ang);
+        } else if (it.t === 'text') text(W(it.p), hc(it.h), it.s, 'TEXTE', it.a || 'middle');
         else if (it.t === 'bar') pline(it.pts.map(W), false, 'HA' + it.d);
         else if (it.t === 'dots') it.pts.forEach((q) => circle(W(q), Math.max(it.d / 2000, 0.4 / k), 'HA' + it.d));
         else if (it.t === 'dist') {
@@ -542,43 +561,45 @@
       });
       repLayout(v, k).forEach((r) => {
         pline([r.p, r.q, r.e].map(W), false, 'REPERE'); circle(W(r.c), r.R, 'REPERE');
-        text(W([r.c[0], r.c[1] - 0.85 / k]), 2.3 * sc, String(r.num), 'REPERE', 'middle');
-        if (r.txt) text(W([r.tx, r.q[1] + 0.7 / k]), 2.3 * sc, r.txt, 'REPERE');
+        text(W([r.c[0], r.c[1] - TX.rep * 0.36 / k]), TX.N * sc, String(r.num), 'REPERE', 'middle');
+        if (r.txt) text(W([r.tx, r.q[1] + 0.7 / k]), TX.N * sc, r.txt, 'REPERE');
       });
     });
     // blocs annexes (nomenclature)
     (sheet.extras || []).forEach((e, j) => {
-      const [px, py] = L.pos[sheet.views.length + j], ox = px + 6, oy = py + 6;
+      const [px, py] = L.pos[sheet.views.length + j], ox = px + 6, oy = py + 6, f = nsc();
       e.prims.forEach((q) => {
-        if (q.t === 'line') line(M(ox + q.a[0], oy + q.a[1]), M(ox + q.b[0], oy + q.b[1]), 'NOMENCLATURE');
-        else if (q.t === 'pl') pline(q.pts.map((pp) => M(ox + pp[0], oy + pp[1])), false, 'NOMENCLATURE');
-        else if (q.t === 'circ') circle(M(ox + q.c[0], oy + q.c[1]), q.r * sc, 'NOMENCLATURE');
-        else if (q.t === 'text') text(M(ox + q.p[0], oy + q.p[1]), q.h * sc, q.s, 'NOMENCLATURE', q.a || 'start', q.rot ? -q.rot : 0);
+        if (q.t === 'line') line(M(ox + q.a[0] * f, oy + q.a[1] * f), M(ox + q.b[0] * f, oy + q.b[1] * f), 'NOMENCLATURE');
+        else if (q.t === 'pl') pline(q.pts.map((pp) => M(ox + pp[0] * f, oy + pp[1] * f)), false, 'NOMENCLATURE');
+        else if (q.t === 'circ') circle(M(ox + q.c[0] * f, oy + q.c[1] * f), q.r * f * sc, 'NOMENCLATURE');
+        else if (q.t === 'text') text(M(ox + q.p[0] * f, oy + q.p[1] * f), q.h * CAP * f * sc, q.s, 'NOMENCLATURE', q.a || 'start', q.rot ? -q.rot : 0);
       });
     });
     // nota + cartouche (traits et textes principaux)
-    const cart = sheet.cart, [CW, CH] = CART[cart], cx = FW - MARG.r - CW, cy = FH - MARG.b - CH, ny = cy - NOTA_H, m = sheet.meta;
+    const cart = sheet.cart, [CW, CH] = CART[cart], cx = FW - MARG.r - CW, cy = FH - MARG.b - CH, ny = cy - notaH(), m = sheet.meta;
     pline([M(cx, ny), M(cx + CW, ny), M(cx + CW, cy), M(cx, cy)], true, 'CARTOUCHE');
-    text(M(cx + 3, ny + 6), 3.4 * sc, 'NOTA :', 'CARTOUCHE');
-    String(m.nota || '').split('\n').slice(0, 5).forEach((ln, i) => text(M(cx + 3, ny + 12 + i * 4.6), 2.8 * sc, ln, 'CARTOUCHE'));
+    text(M(cx + 3, ny + TX.n * 1.35), TX.N * sc, 'NOTA :', 'CARTOUCHE');
+    String(m.nota || '').split('\n').slice(0, 5).forEach((ln, i) => text(M(cx + 3, ny + TX.n * 2.75 + i * TX.n * 1.55), TX.N * sc, ln, 'CARTOUCHE'));
     pline([M(cx, cy), M(cx + CW, cy), M(cx + CW, cy + CH), M(cx, cy + CH)], true, 'CARTOUCHE');
     const rowsV = [['MAÎTRE D\'OUVRAGE', m.mo, 40], ['PROJET', m.projet, 34], ['OUVRAGE', m.ouvrage, 26], ['OBJET', m.objet, 46], ['BUREAU D\'ÉTUDES', m.bet, 34], ['ENTREPRISE', m.ent, 24], ['', '', 24], ['', '', 24], ['INDICES', '', 45]];
     const rowsH = [['MAÎTRE D\'OUVRAGE', m.mo, 34], ['PROJET', m.projet, 28], ['OUVRAGE', m.ouvrage, 20], ['OBJET', m.objet, 34], ['BUREAU D\'ÉTUDES', m.bet, 28], ['', '', 22], ['', '', 22]];
     const colW = cart === 'V' ? CW : CW * 0.66; let yy = cy;
     (cart === 'V' ? rowsV : rowsH).forEach(([lab, val, h], ri, arr) => {
-      if (lab) text(M(cx + 2.5, yy + 4.5), 2.4 * sc, lab, 'CARTOUCHE');
-      if (val) text(M(cx + colW / 2, yy + h / 2 + 3), (lab === 'OBJET' ? 5 : 4) * sc, val, 'CARTOUCHE', 'middle');
+      if (lab) text(M(cx + 2.5, yy + 4.5), hc(2.4), lab, 'CARTOUCHE');
+      if (val) text(M(cx + colW / 2, yy + h / 2 + 3), hc(lab === 'OBJET' ? 5.6 : 4.2), val, 'CARTOUCHE', 'middle');
       const isId = lab === '' && arr.slice(0, ri).filter((r) => r[0] === '').length === 0;
       if (lab === '') {
         const cells = isId ? [['N° PLAN', m.num], ['INDICE', m.ind], ['ÉCHELLE', '1/' + s], ['FORMAT', L.f], ['DATE', m.date]] : [['ÉTABLI PAR', m.etabli], ['VÉRIFIÉ PAR', m.verifie], ['APPROUVÉ PAR', m.approuve]];
         const cw = colW / cells.length;
-        cells.forEach((c, i) => { if (i) line(M(cx + i * cw, yy), M(cx + i * cw, yy + h), 'CARTOUCHE'); text(M(cx + i * cw + cw / 2, yy + 6), 2.3 * sc, c[0], 'CARTOUCHE', 'middle'); if (c[1]) text(M(cx + i * cw + cw / 2, yy + h / 2 + 5), 3.6 * sc, c[1], 'CARTOUCHE', 'middle'); });
+        cells.forEach((c, i) => { if (i) line(M(cx + i * cw, yy), M(cx + i * cw, yy + h), 'CARTOUCHE'); text(M(cx + i * cw + cw / 2, yy + 6), hc(2.3), c[0], 'CARTOUCHE', 'middle'); if (c[1]) text(M(cx + i * cw + cw / 2, yy + h / 2 + 5), hc(3.8), c[1], 'CARTOUCHE', 'middle'); });
       }
       yy += h; line(M(cx, yy), M(cx + colW, yy), 'CARTOUCHE');
     });
-    if (cart === 'H') { line(M(cx + colW, cy), M(cx + colW, cy + CH), 'CARTOUCHE'); text(M(cx + colW + 2.5, cy + 4.5), 2.4 * sc, 'ENTREPRISE', 'CARTOUCHE'); if (m.ent) text(M(cx + colW + (CW - colW) / 2, cy + 18), 4 * sc, m.ent, 'CARTOUCHE', 'middle'); }
+    pline([M(cx + CW - 34, cy + CH - 11), M(cx + CW, cy + CH - 11), M(cx + CW, cy + CH), M(cx + CW - 34, cy + CH)], true, 'CARTOUCHE'); text(M(cx + CW - 17, cy + CH - 3.2), hc(3.8), 'FORMAT ' + L.f, 'CARTOUCHE', 'middle');
+    if (cart === 'H') { line(M(cx + colW, cy), M(cx + colW, cy + CH), 'CARTOUCHE'); text(M(cx + colW + 2.5, cy + 4.5), hc(2.4), 'ENTREPRISE', 'CARTOUCHE'); if (m.ent) text(M(cx + colW + (CW - colW) / 2, cy + 18), hc(4), m.ent, 'CARTOUCHE', 'middle'); }
     p(0, 'ENDSEC', 0, 'EOF');
     return o.join('\r\n') + '\r\n';
+    } finally { TX = TXs; }
   }
 
   const api = { toCP1252, KGM, finishBars, totals, nomenBlock, primsSVG, HA_COL, DIAS, f2, View, RECT, CIRC, ARC, r3, fmt, bounds, renderView, viewSVG, viewsSVG, layoutSheet, sheetSVG, dxf, FORMATS, SCALES, STRUCTS: {} };

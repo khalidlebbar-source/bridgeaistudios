@@ -491,7 +491,7 @@
           const ya = yb(bx[m]) - fl + prR, yc = yb(bx[m + 1]) + fl - prR, lower = j && bx[m] > 0;
           pred(q).forEach(([t, a, c]) => {
             if (a >= xM) return; c = Math.min(c, xM); rect(P, a, ya, c, yc, 'vuB'); line(P, [a, ya], [c, ya], 'epais'); line(P, [a, yc], [c, yc], 'epais');
-            if (c - a > 0.3) { const xc = (a + c) / 2, ym = (ya + yc) / 2; circ(P, xc, ym, 0.17, 'cercR', 16); text(P, [xc, ym], t.charAt(0), { ht: 1.6, dy: lower ? 0.55 : -0.55, fill: '#e00000', rot: lower ? 180 : 0 }); }
+            if (c - a > 0.3) { const xc = (a + c) / 2, ym = (ya + yc) / 2; circ(P, xc, ym, 0.17, 'cercR', 16); text(P, [xc, ym], t.charAt(0), { ht: 1.6, keep: true, dy: lower ? 0.55 : -0.55, fill: '#e00000', rot: lower ? 180 : 0 }); }
           });
         }
         bx.forEach((b) => line(P, [q.e0, yb(b)], [xe, yb(b)], 'axeC'));
@@ -1829,6 +1829,8 @@
 
   /* opt : { width (px), kp (px par mm papier), pad (px), id } */
   function toSVG(sc, opt) {
+    const TXo = opt && opt.txt;   // corps de police (mm papier) imposés par le format : { n : cotes et notes, t : titres }
+    const oneT = sc.P.filter((q) => q.k === 'title').length === 1;
     opt = opt || {};
     const Wpx = opt.width || 900, kp = opt.kp || 3.6, pad = opt.pad || 10, id = opt.id || 'cz';
     const P = sc.P;
@@ -1850,6 +1852,16 @@
         g(x0, y - fs); g(x0 + w, y + fs * 0.25);
         out.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${fs.toFixed(1)}" text-anchor="${anchor}"${extra || ''}>${esc(s_)}</text>`);
       };
+      let defT = null;
+      const drawT = (p, x, y) => {
+        const fs = (TXo ? TXo.t : 7) * kp;
+        out.push(`<g class="vtitle" data-a="${x.toFixed(2)} ${y.toFixed(2)}">`);   // groupe repéré : reste horizontal quand la vue est tournée (sheet.js)
+        T(x, y, p.s, fs, 'middle', ' data-l="titre"');
+        const fe = (TXo ? TXo.n : 3.4) * kp;
+        T(x, y + fs * 0.35 + fe, p.sub, fe, 'middle', ' data-l="echelle"');
+        if (p.sub2) T(x, y + fs * 0.35 + fe * 2.3, p.sub2, Math.max(4.6 * kp, fe), 'middle', ' data-l="titre"');
+        out.push('</g>');
+      };
       P.forEach((p) => {
         if (p.k === 'poly') {
           const d = p.pts.map((q, i) => (i ? 'L' : 'M') + X(q[0]).toFixed(1) + ' ' + Y(q[1]).toFixed(1)).join('') + (p.closed && p.pts.length > 2 ? 'Z' : '');
@@ -1869,18 +1881,14 @@
             if (dd) out.push(`<path d="${dd}" style="fill:none;stroke:#2eb800;stroke-width:.5"/>`);
           }
         } else if (p.k === 'text') {
-          const fs = p.ht * kp;
+          const fs = (p.keep || !TXo ? p.ht : Math.max(p.ht, TXo.n)) * kp;   // NF EN ISO 3098-0 : pas d'indication sous la hauteur du format
           T(X(p.p[0]), Y(p.p[1]) - p.dy * kp, p.s, fs, p.anchor, (p.fill ? ` fill="${p.fill}"` : '') + (p.rot ? ` transform="rotate(${p.rot} ${X(p.p[0]).toFixed(2)} ${(Y(p.p[1]) - p.dy * kp).toFixed(2)})"` : '') + (p.bold ? ' font-weight="700"' : '') + (p.lay === 'titre' ? ' fill="#000"' : '') + (p.tag ? ` data-tag="${p.tag}"` : '') + ' data-l="' + p.lay + '"');
         } else if (p.k === 'title') {
-          const fs = 7 * kp, x = X(p.p[0]), y = Y(p.p[1]);
-          out.push(`<g class="vtitle" data-a="${x.toFixed(2)} ${y.toFixed(2)}">`);   // groupe repéré : reste horizontal quand la vue est tournée (sheet.js)
-          T(x, y, p.s, fs, 'middle', ' data-l="titre"');
-          T(x, y + fs * 0.75, p.sub, 3.4 * kp, 'middle', ' data-l="echelle"');
-          if (p.sub2) T(x, y + fs * 1.65, p.sub2, 4.6 * kp, 'middle', ' data-l="titre"');
-          out.push('</g>');
+          if (oneT) { defT = p; return; }   // titre unique : placé à la fin, au-dessus de tout le dessin (cotes comprises)
+          drawT(p, X(p.p[0]), Y(p.p[1]));
         } else if (p.k === 'dim') {
           if (opt.dims === false) return;
-          const off = p.off * kp, fs = 2.9 * kp, ah = 1.8 * kp, aw = 0.32 * kp, ov = 1.2 * kp;
+          const off = p.off * kp, fs = (TXo ? TXo.n : 2.9) * kp, ah = 1.8 * kp, aw = 0.32 * kp, ov = 1.2 * kp;
           const arr = (x, y, ux, uy) => `M${x.toFixed(1)} ${y.toFixed(1)}l${(-ux * ah - uy * aw).toFixed(1)} ${(-uy * ah + ux * aw).toFixed(1)}l${(2 * uy * aw).toFixed(1)} ${(-2 * ux * aw).toFixed(1)}Z`;
           if (p.dir === 'h') {
             const ya = Y(Math.max(p.a[1], p.b[1])) - off, x1 = Math.min(X(p.a[0]), X(p.b[0])), x2 = Math.max(X(p.a[0]), X(p.b[0]));
@@ -1910,6 +1918,11 @@
           out.push(`<path d="M${x1.toFixed(1)} ${y.toFixed(1)}L${(m - 3).toFixed(1)} ${y.toFixed(1)}l2 -5l2 10l2 -5L${x2.toFixed(1)} ${y.toFixed(1)}" style="fill:none;stroke:#2b2e36;stroke-width:.8"/>`);
         }
       });
+      if (defT) {   // titre au-dessus de l'emprise du dessin, à « tgap » mm papier (réglable dans la mise en page)
+        const fs = (TXo ? TXo.t : 7) * kp, fe = (TXo ? TXo.n : 3.4) * kp, gap = (opt.tgap != null ? opt.tgap : 8) * kp;
+        const bot = fs * 0.35 + fe * (defT.sub2 ? 2.3 : 1) + fe * 0.25;
+        drawT(defT, X(defT.p[0]), (isFinite(ext[1]) ? ext[1] : Y(defT.p[1])) - gap - bot);
+      }
       return { out, ext };
     };
     let s = opt.scale || (Wpx - 2 * pad) / bw;

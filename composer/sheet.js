@@ -13,8 +13,18 @@
 })(typeof self !== 'undefined' ? self : this, function (C) {
   'use strict';
   const fr = C.fr, esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  const SW = 1189, SH = 841, K = 4;                      // feuille A0 ; K px de dessin par mm de papier
-  const FX0 = 20, FY0 = 10, FX1 = SW - 10, FY1 = SH - 10; // cadre (marge de reliure à gauche)
+  /* Formats de papier (mm, paysage). Les planches s'impriment à leur format (A0 en A0…), et les hauteurs d'écriture suivent la
+     NF EN ISO 3098-0 : [cotes et notes, titres, en-têtes] en hauteur de majuscules ; corps de police = hauteur / 0,716 (Arial). */
+  const FORMATS = { A0: [1189, 841], A1: [841, 594], A2: [594, 420] };
+  const ISO3098 = { A0: [3.5, 5, 7], A1: [2.5, 3.5, 5], A2: [2.5, 3.5, 5] };
+  const K = 4;                                             // K px de dessin par mm de papier
+  let SW = 1189, SH = 841, FMT = 'A0', TXC = null;
+  const FX0 = 20, FY0 = 10; let FX1 = SW - 10, FY1 = SH - 10; // cadre (marge de reliure à gauche)
+  function setFmt(f) {
+    FMT = FORMATS[f] ? f : 'A0'; [SW, SH] = FORMATS[FMT]; FX1 = SW - 10; FY1 = SH - 10;
+    const [N, T_, H] = ISO3098[FMT]; TXC = { N, T: T_, H, n: N / 0.716, t: T_ / 0.716, h: H / 0.716 };
+  }
+  setFmt('A0');
   const GAP = 4;
   const ECH = {
     // élévation et vue en plan : la plus grande échelle qui tient, plafonnée à 1/50
@@ -88,7 +98,7 @@
     let best = null;
     for (const e of scales) {
       const sc = ov.e ? retitle(make(e), e) : make(e);
-      const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false });
+      const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false, txt: TXC, tgap: opt.tgap });
       const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number);
       best = { svg, vb, e };
       if (vb[2] / K <= bw - 2 && vb[3] / K <= bh - 2) break;
@@ -97,6 +107,7 @@
     const w = fit ? wmm : bw, h = fit ? hmm : bh;
     const x = bx + (bw - w) / 2 + (ov.dx || 0), y = by + (bh - h) / 2 + (ov.dy || 0);
     const svg = best.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${best.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${tag}" data-vid="${id}" data-ech="${best.e}"><rect x="${best.vb[0]}" y="${best.vb[1]}" width="${best.vb[2]}" height="${best.vb[3]}" style="fill:transparent;stroke:none"/>`);
+    if (REC) REC.push({ id, e: best.e, fit, user: !!ov.e });
     return { svg: rot(svg, ov.r, x, y, w, h, best.vb), ech: best.e };
   }
 
@@ -109,7 +120,7 @@
     let r = null;
     for (const e of scales) {
       const R2 = [[mk1(e), box1, V1, G1], [mk2(e), box2, V2, G2]].map(([sc, box, id, tag]) => {
-        const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false });
+        const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false, txt: TXC, tgap: opt.tgap });
         const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number), ox = +(svg.match(/data-ox="([^"]+)"/) || [0, 0])[1];
         return { svg, vb, off: (ox - vb[0]) / K, w: vb[2] / K, h: vb[3] / K, box, tag, vid: id };
       });
@@ -126,12 +137,38 @@
       const w = q.w * k, h = q.h * k, x = X0 + (r.A - q.off) * k + (o.dx || 0), y = yc + (o.dy || 0); yc += h + GAP + slack;
       return rot(q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}" data-vid="${vid}" data-ech="${r.e}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`), o.r, x, y, w, h, q.vb);
     }).join('');
+    if (REC) [V1, V2].forEach((id) => REC.push({ id, e: r.e, fit: k >= 0.999, user: !!eo }));
     return { svg: out, ech: r.e };
+  }
+  /* Format automatique : le plus petit format où chaque vue garde une échelle lisible (≤ 1/100 pour les élévations et vues en plan,
+     ≤ 1/50 pour les coupes et détails, ou l'échelle qu'elle aurait en A0 si celle-ci est déjà plus petite), sans réduction forcée
+     et sans planche supplémentaire. opt.format : 'A0' | 'A1' | 'A2' impose le format. */
+  let REC = null;
+  const LONGV = /^(zl|zp|kl|kv|ke|cv|cl|cp|cs|ce|zt)$/;
+  function withFmt(opt, draw, count) {
+    const f = opt && FORMATS[opt.format] ? opt.format : null;
+    if (f) { setFmt(f); return draw(); }
+    const run = (g) => { setFmt(g); REC = []; const out = draw(), rec = REC; REC = null; return { out, rec, n: count ? count() : 1 }; };
+    const ref = run('A0'), eA0 = {}; ref.rec.forEach((q) => { eA0[q.id] = Math.max(eA0[q.id] || 0, q.e); });
+    for (const g of ['A2', 'A1']) {
+      const t = run(g);
+      const ok = t.n <= ref.n && t.rec.every((q) => q.user || (q.fit && q.e <= Math.max(eA0[q.id] || 0, LONGV.test(q.id) ? 100 : 50)));
+      if (ok) return t.out;
+    }
+    setFmt('A0'); return ref.out;
+  }
+  /* format retenu pour un projet (même règle), pour l'afficher ou l'enregistrer */
+  function sheetFormat(M, opt, which) {
+    const o = Object.assign({}, opt || {});
+    if (FORMATS[o.format]) return o.format;
+    if (which === 'cadre') cadreSVG(M, o); else if (which && which !== 'plan') coffrageSVG(M, which, o); else sheetSVG(M, o);
+    return FMT;
   }
 
   const T = (x, y, s, o) => {
     o = o || {};
-    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${o.fs || 3}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.b ? ' font-weight="700"' : ''}${o.i ? ' font-style="italic"' : ''}${o.c ? ` fill="${o.c}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.tag ? ` data-tag="${o.tag}"` : ''}>${esc(s)}</text>`;
+    const fs = o.keep ? (o.fs || 3) : Math.max(o.fs || 3, TXC.n);   // NF EN ISO 3098-0 : hauteur minimale du format
+    return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="${+fs.toFixed(2)}"${o.a ? ` text-anchor="${o.a}"` : ''}${o.b ? ' font-weight="700"' : ''}${o.i ? ' font-style="italic"' : ''}${o.c ? ` fill="${o.c}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.tag ? ` data-tag="${o.tag}"` : ''}>${esc(s)}</text>`;
   };
   const R = (x, y, w, h, st) => `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" style="${st || 'fill:none;stroke:#1e1e1e;stroke-width:.35'}"/>`;
   const L = (x1, y1, x2, y2, w) => `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}L${x2.toFixed(2)} ${y2.toFixed(2)}" style="stroke:#1e1e1e;stroke-width:${w || 0.3}"/>`;
@@ -168,6 +205,8 @@
     const [x, y, w, h] = box;
     return `<g data-tag="projet">` + R(x, y, w, h, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7') + `<image x="${x}" y="${y}" width="${w}" height="${h}" preserveAspectRatio="xMidYMid meet" href="${img}"/></g>`;
   }
+  /* format de papier retenu, en bas à droite du cartouche */
+  const fmtTag = (box) => { const [x, y, w, h] = box; return `<g data-tag="format">` + R(x + w - 34, y + h - 11, 34, 11, 'fill:#fff;stroke:#1e1e1e;stroke-width:.35') + T(x + w - 17, y + h - 3.2, 'FORMAT ' + FMT, { fs: TXC.n, a: 'middle', b: true }) + '</g>'; };
   const okImg = (img) => img && /^data:image\/(svg\+xml|png|jpe?g|webp);base64,[A-Za-z0-9+/=]+$/.test(img);
 
   /* cartouche A4 vertical, vierge : titre du plan et numéro de planche au milieu */
@@ -187,7 +226,7 @@
     const S = M.S;
     const piles = M.supports.filter((x) => x.kind === 'pile'), cul = M.supports.filter((x) => x.kind === 'culee');
     const pid = piles.length ? piles.map((p) => [p, piles.filter((q) => Math.abs(q.H - p.H) < 0.01).length]).sort((a, b) => b[1] - a[1] || b[0].H - a[0].H)[0][0].id : null;
-    const size = (mk, id, e) => { const sc = mk(e); if (!sc) return [0, 0]; const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false }); const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number); return [vb[2] / K, vb[3] / K]; };
+    const size = (mk, id, e) => { const sc = mk(e); if (!sc) return [0, 0]; const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false, txt: TXC, tgap: opt.tgap }); const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number); return [vb[2] / K, vb[3] / K]; };
     const c0 = cul[0], c1 = cul[cul.length - 1];
     const ttl = (sp) => sp ? 'COUPE TYPE DU TABLIER SUR ' + (sp.kind === 'pile' ? 'PILES' : 'CULEE ' + sp.id) : '';
     const L = [['zt', (e) => C.secScene(M, { ech: e, part: 'tablier', titre: 'COUPE TYPE DU TABLIER EN TRAVEE' }), 'tablier'],
@@ -204,9 +243,10 @@
     const one = wLn + wRn + wMn + 3 * GAP <= mw && Math.max(hL, hR) <= FY1 - FY0 - hLongMin - GAP;
     return { L, Rr, Mid, cart, mw, one, n: one || !Rr.length ? 1 : 2, size, hL, hR };
   }
-  function sheetCount(M) { return plan(M, {}).n; }
+  function sheetCount(M, opt) { setFmt(opt && FORMATS[opt.format] ? opt.format : 'A0'); return plan(M, opt || {}).n; }
 
-  function sheetSVG(M, opt) {
+  function sheetSVG(M, opt) { opt = opt || {}; return withFmt(opt, () => sheetSVG_(M, opt), () => plan(M, opt).n); }
+  function sheetSVG_(M, opt) {
     opt = opt || {};
     const S = M.S, ct = S.cartouche || {}, P_ = plan(M, opt), n = P_.n, k = Math.min(n, Math.max(1, opt.planche || 1));
     const { L, Rr, Mid, cart, mw, size } = P_;
@@ -215,10 +255,10 @@
       + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>`
       + R(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
     // NOTA au-dessus du cartouche, dans son cadre
-    const top = cart[1] - GAP, nb = notaBlock(S.nota, cart[0], cart[2], 3);
+    const top = cart[1] - GAP, nb = notaBlock(S.nota, cart[0], cart[2], TXC.n);
     const nh = nb ? Math.min(nb.h, top - FY0) : 0;
     if (nb) s += `<clipPath id="nclip"><rect x="${cart[0]}" y="${top - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclip)">${nb.draw(top - nh)}</g>` + R(cart[0], top - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
-    s += okImg(ct.img) ? reserveA4(cart, ct.img) : cartoucheA4(cart, k, n);
+    s += (okImg(ct.img) ? reserveA4(cart, ct.img) : cartoucheA4(cart, k, n)) + fmtTag(cart);
     // mise en page : les blocs sont calculés à leur échelle, puis centrés entre le cadre et le cartouche, espaces répartis
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     const put = (mk, id, tag, e, x, y, w, h) => { s += place(mk, [x, y, w, h], [e], id, opt, tag).svg; };
@@ -362,7 +402,8 @@
     M.supports.filter((x) => x.kind === 'culee').forEach((c) => L.push(['cof:' + c.id, 'Coffrage culée ' + c.id]));
     return L;
   }
-  function coffrageSVG(M, which, opt) {
+  function coffrageSVG(M, which, opt) { opt = opt || {}; return withFmt(opt, () => coffrageSVG_(M, which, opt)); }
+  function coffrageSVG_(M, which, opt) {
     opt = opt || {};
     const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297];
     const piles = M.supports.filter((x) => x.kind === 'pile');
@@ -414,12 +455,13 @@
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
       + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
-    const topN = cart[1] - GAP, nb = notaBlock(S.nota, cart[0], cart[2], 3), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
+    const topN = cart[1] - GAP, nb = notaBlock(S.nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipc"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipc)">${nb.draw(topN - nh)}</g>` + R(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
       + T(cart[0] + 105, cart[1] + 148, titre, { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 160, sous, { fs: 6.5, a: 'middle' }) + '</g>';
+    s += fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0;
-    const size = (mk, id, e) => { const sc = mk(e); if (!sc) return [0, 0]; const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false }); const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number); return [vb[2] / K, vb[3] / K]; };
+    const size = (mk, id, e) => { const sc = mk(e); if (!sc) return [0, 0]; const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false, txt: TXC, tgap: opt.tgap }); const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number); return [vb[2] / K, vb[3] / K]; };
     const put = (mk, id, tag, e, x, y, w, h) => { s += place(mk, [x, y, w, h], [e], id, opt, tag).svg; };
     const KT = (which === 'tablier' || which === 'tablier2') && C.cofTablier ? C.cofTablier(M, which === 'tablier2' ? 'centr' : 'rive') : null;
     const KD = which === 'tablier' && C.cofDalle ? C.cofDalle(M) : null;
@@ -476,7 +518,8 @@
   /* ───────── CADRES, PORTIQUES, DALOTS : plan de coffrage d'ensemble (disposition du plan KLE PI RN1, PL2I Zenata) ─────────
      vue en plan à gauche, coupe longitudinale A-A en haut à droite, coupe transversale B-B en bas à droite,
      élévation du mur de tête, coupe type des murs et détail du corbeau dans la colonne du cartouche, NOTA, cartouche A4. */
-  function cadreSVG(M, opt) {
+  function cadreSVG(M, opt) { opt = opt || {}; return withFmt(opt, () => cadreSVG_(M, opt)); }
+  function cadreSVG_(M, opt) {
     opt = opt || {};
     const S = M.S, ct = S.cartouche || {}, cart = [FX1 - 210, FY1 - 297, 210, 297], V = C.cadreScenes(M);
     const nota = S.nota || ['Les cotes sont exprimées en mètres, sauf indication contraire.', 'Béton : ' + (S.hyp.beton || 'C30/37') + ' ; aciers ' + (S.hyp.acier || 'HA FeE500') + '.',
@@ -484,11 +527,12 @@
     let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}mm" height="${SH}mm" role="img" class="sheet">`
       + `<style>.sheet text{font-family:'Arial Narrow','Segoe UI',Arial,sans-serif;fill:#14171f}</style>`
       + `<rect x="0" y="0" width="${SW}" height="${SH}" style="fill:#fff;stroke:none"/>` + R(FX0, FY0, FX1 - FX0, FY1 - FY0, 'fill:none;stroke:#1e1e1e;stroke-width:1');
-    const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], 3), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
+    const topN = cart[1] - GAP, nb = notaBlock(nota, cart[0], cart[2], TXC.n), nh = nb ? Math.min(nb.h, topN - FY0) : 0;
     if (nb) s += `<clipPath id="nclipk"><rect x="${cart[0]}" y="${topN - nh}" width="${cart[2]}" height="${nh}"/></clipPath><g clip-path="url(#nclipk)">${nb.draw(topN - nh)}</g>` + R(cart[0], topN - nh, cart[2], nh, 'fill:none;stroke:#1e1e1e;stroke-width:.5');
     s += okImg(ct.img) ? reserveA4(cart, ct.img) : `<g data-tag="projet">` + R(cart[0], cart[1], 210, 297, 'fill:#fff;stroke:#1e1e1e;stroke-width:.7')
       + T(cart[0] + 105, cart[1] + 140, 'PLAN DE COFFRAGE', { fs: 10, a: 'middle', ls: '.04em' }) + T(cart[0] + 105, cart[1] + 152, M.T.nom + ' — ' + fr(S.cadre.O, 2) + ' × ' + fr(S.cadre.H, 2) + ' m', { fs: 6.5, a: 'middle' })
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>';
+    s += fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     const SL = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500];
     const from = (e0) => SL.filter((e) => e >= e0);
@@ -504,5 +548,5 @@
     return s + '</svg>';
   }
 
-  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, SHEET: { W: SW, H: SH, layout } };
+  return { sheetSVG, sheetCount, coffrageSVG, coffrageList, cadreSVG, sheetFormat, SHEET_FORMATS: Object.keys(FORMATS), SHEET: { W: 1189, H: 841, layout } };
 });
