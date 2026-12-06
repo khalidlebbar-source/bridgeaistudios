@@ -173,7 +173,7 @@
       + step(2, 'Tablier', 'ponts types', 'justif') + '<span class="sarr"></span>'
       + step(3, 'Appuis', 'descente · fondations', 'tab', 'appuis') + '<span class="sarr"></span>'
       + `<div class="dd" data-dd="liv"><button class="step" data-cmd="dd" data-arg="liv"><i>4</i><span>Livrables ▾<small>notes · plans</small></span></button><div class="ddm" role="menu">`
-      + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
+      + di('consist', 'Consistance du dossier (pièces dessinées)', 'planE') + di('pdf', 'Note de prédimensionnement (PDF)', 'pdf') + di('sheetSvg', 'Plan d’ensemble (SVG vectoriel)', 'planE') + di('dxf', 'Toutes les planches DXF (AutoCAD, calques KLE)', 'dxf') + di('ifc', 'Maquette BIM IFC 4.3 (IfcBridge)', 'planE')
       + '<hr>' + di('hades', 'Calcul des groupes de pieux (méthode HADÈS)', 'appuis') + di('otOpen', 'Chaîne OUVRAGES TYPES (module de calcul)', 'justif') + `<button onclick="location.href='plans-ferraillage.html'">${ico('appuis')}Plans de coffrage et de ferraillage</button>` + '</div></div></div>';
     h += '<div class="tgrp">' + tb('new', 'Nouveau', 'new', { tip: 'Nouveau pont (assistant de création)' }) + tb('open', 'Ouvrir', 'open', { tip: 'Ouvrir un projet (.json)' }) + tb('save', 'Enregistrer', 'save', { tip: 'Enregistrer le projet (.json) — Ctrl+S' }) + tb('saveAs', 'Enregistrer sous', 'save', { tip: 'Enregistrer sous un autre nom ou un autre format (projet, SVG, DXF, PDF) — Ctrl+Maj+S' }) + tb('undo', '', 'undo', { tip: 'Annuler (Ctrl+Z)' }) + tb('redo', '', 'redo', { tip: 'Rétablir (Ctrl+Y)' }) + '</div>';
     h += '<div class="tgrp">' + tb('pick', 'Tracé', 'trace', { arg: 'trace', on: S.trace.actif, tip: 'Tracé en plan, profil en long, dévers, terrain naturel et obstacle franchi' })
@@ -1018,6 +1018,47 @@
     $('#vinfo').textContent = view.startsWith('cof:') ? 'Plan de coffrage · cliquez une vue pour modifier l’élément' : view.startsWith('plan') ? 'Plan d’ensemble · cliquez une vue ou un élément pour le modifier'
       : ({ elev: 'Coupe longitudinale', vplan: 'Vue en plan', sec: 'Coupe transversale' })[view] + ' · plan DXF 1/' + scene.ech + ' · molette : zoom · glisser : déplacer';
   }
+  /* ───────── Consistance du dossier : pièces dessinées d'un dossier KLE (PE / EXE) pour le type d'ouvrage, dans l'ordre des dossiers
+     (Lahdar, PK395+300, Adroum OA145 pour les ponts à poutres ; OA30 Taounate, BC Voie Express pour les ponts-dalles),
+     avec l'état de chaque pièce sur le site : disponible (ouvre la planche), partielle, à venir. ───────── */
+  function consistList() {
+    const cof = C.coffrageList ? C.coffrageList(M).map(([v]) => v) : [], has = (v) => cof.includes(v), nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1;
+    const fam = M.T.famille, PO = fam === 'poutres', DA = fam === 'dalle';
+    const L = [
+      ['Plan de situation', 'avenir', null, 'Plan au 1/50 000 ou 1/20 000'],
+      ['Tracé en plan', S.trace && S.trace.actif ? 'partiel' : 'avenir', S.trace && S.trace.actif ? 'vplan' : null, 'Données du tracé saisies ; vue en plan de l’ouvrage'],
+      ['Profil en long', S.trace && S.trace.actif ? 'partiel' : 'avenir', S.trace && S.trace.actif ? 'elev' : null, 'Coupe longitudinale avec TN et projet'],
+      ['Cahier des profils en travers', 'avenir', null, ''],
+      ['Plan d’ensemble', 'ok', 'plan', nP + ' planche(s) : coupe longitudinale, vue en plan, coupes types'],
+      [PO ? 'Tablier — coffrage (travées de rive / centrales)' : 'Tablier — coffrage', has('cof:tablier') ? 'ok' : 'avenir', has('cof:tablier') ? 'cof:tablier' : null, ''],
+      ['Piles — coffrage', has('cof:piles') ? 'ok' : 'avenir', has('cof:piles') ? 'cof:piles' : null, ''],
+      ['Culées — coffrage', cof.some((v) => /^cof:C\d/.test(v)) ? 'ok' : 'avenir', cof.find((v) => /^cof:C\d/.test(v)) || null, 'Sommier, garde-grève, murs en retour, dalles de transition'],
+      ['Appareils d’appui & joints de chaussée', 'avenir', null, 'Plan « APP & JOINTS »'],
+      [DA ? 'Équipements & détails' : 'Corniche & garde-corps (GC)', DA && has('cof:tablier') ? 'partiel' : 'avenir', DA && has('cof:tablier') ? 'cof:tablier' : null, DA ? 'Trottoirs, avaloirs, goutte d’eau sur le coffrage tablier' : ''],
+    ];
+    if (PO) L.push(['Poutres — ferraillage', has('cof:ferpoutre') ? 'ok' : 'avenir', 'cof:ferpoutre', ''], ['Entretoises — ferraillage', has('cof:ferentretoise') ? 'ok' : 'avenir', 'cof:ferentretoise', ''], ['Hourdis — ferraillage', has('cof:ferhourdis') ? 'ok' : 'avenir', 'cof:ferhourdis', '']);
+    else L.push(['Tablier — ferraillage', has('cof:ferdalle') ? 'ok' : 'avenir', has('cof:ferdalle') ? 'cof:ferdalle' : null, '']);
+    L.push(['Piles — ferraillage', 'avenir', null, ''], ['Culées — ferraillage', 'avenir', null, ''],
+      ['Murs en retour (MR) — ferraillage', has('cof:fermr') ? 'ok' : 'avenir', has('cof:fermr') ? 'cof:fermr' : null, ''],
+      ['Dalles de transition (DT) — ferraillage', has('cof:ferdt') ? 'ok' : 'avenir', has('cof:ferdt') ? 'cof:ferdt' : null, ''],
+      ['Pieux — ferraillage', M.supports.some((x) => x.fo && x.fo.mode === 'pieux') ? 'avenir' : 'sans', null, M.supports.some((x) => x.fo && x.fo.mode === 'pieux') ? '' : 'Fondations superficielles : sans objet'],
+      ['Corniche & GC — ferraillage', 'avenir', null, '']);
+    return L;
+  }
+  function consistUI() {
+    let m = $('#consist');
+    if (!m) {
+      m = document.createElement('div'); m.id = 'consist'; m.className = 'consist'; document.body.append(m);
+      m.onclick = (e) => { const b = e.target.closest('button'); if (e.target === m || (b && b.dataset.a === 'close')) { m.hidden = true; return; } if (b && b.dataset.v) { m.hidden = true; setView(b.dataset.v); } };
+    }
+    const L = consistList(), ST = { ok: ['✓', 'Disponible'], partiel: ['◐', 'Partielle'], avenir: ['○', 'À venir'], sans: ['—', 'Sans objet'] };
+    const nOk = L.filter((q) => q[1] === 'ok').length, nTot = L.filter((q) => q[1] !== 'sans').length;
+    m.innerHTML = `<div class="cbox" role="dialog" aria-label="Consistance du dossier"><div class="ch"><b>Consistance du dossier — pièces dessinées</b><span>${esc(M.T.nom)} · ${nOk} / ${nTot} disponibles</span><button type="button" data-a="close" aria-label="Fermer">✕</button></div>`
+      + `<table><thead><tr><th>N°</th><th>Pièce</th><th>État</th><th>Contenu</th><th></th></tr></thead><tbody>`
+      + L.map(([t, st, v, note], i) => `<tr class="${st}"><td class="n">${String(i + 1).padStart(2, '0')}</td><td>${esc(t)}</td><td class="st"><span>${ST[st][0]}</span> ${ST[st][1]}</td><td class="nt">${esc(note)}</td><td>${v && st !== 'avenir' ? `<button type="button" data-v="${esc(v)}">Ouvrir</button>` : ''}</td></tr>`).join('')
+      + `</tbody></table><p>Ordre et intitulés des dossiers d’ouvrage KLE (projet d’exécution). Les pièces « à venir » sont développées une à une.</p></div>`;
+    m.hidden = false;
+  }
   /* ───────── Modifier les aciers des planches de ferraillage des tabliers : Ø et espacement, repère par repère ─────────
      les valeurs saisies sont rangées dans S.ferrOver[planche][repère] = { d, esp } et reprises par toutes les vues (planche, nomenclature, 3D) */
   const FER_V = { 'cof:ferdalle': ['dalle', 'ferrDalle'], 'cof:ferpoutre': ['poutre', 'ferrPoutre'], 'cof:ferhourdis': ['hourdis', 'ferrHourdis'], 'cof:ferentretoise': ['entretoise', 'ferrEntretoise'], 'cof:ferdt': ['dt', 'ferrDT'], 'cof:fermr': ['mr', 'ferrMR'] };
@@ -1850,6 +1891,7 @@
         if (S.cartouche && S.cartouche.img) { S.cartouche = Object.assign({}, S.cartouche, { img: '', nom: '' }); view = 'plan'; lastGraphic = 'plan'; break; }
         $('#fCart').click(); return;
       case 'pdf': buildPrint(); window.print(); return;
+      case 'consist': consistUI(); return;
       case 'sheetSvg': { const nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1; for (let k = 1; k <= nP; k++) setTimeout(() => download('plan-ensemble-' + slug() + (nP > 1 ? '-planche-' + k : '') + '.svg', '<?xml version="1.0" encoding="UTF-8"?>\n' + C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'image/svg+xml'), 400 * (k - 1)); return; }
       case 'dxf': download('planches-' + slug() + '.dxf', allDXF(), 'application/dxf'); return;
       case 'ifc': download('maquette-' + slug() + '.ifc', C.buildIFC(M, { file: slug() }), 'application/x-step'); return;

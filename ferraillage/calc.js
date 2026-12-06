@@ -1246,7 +1246,7 @@
       const Mv = 1.35 * 25 * e * A * xG, dH = e - c - 0.012;
       // aciers horizontaux face remblai (nappe intérieure) : As réparti sur la hauteur moyenne, au moins HA12 e = 0,20
       const AsH = Mh / (0.9 * dH * 435e3) / Math.max(0.5, hm);   // m²/m de hauteur
-      let dHi = 12, eHi = 0.20; for (const d of [12, 14, 16, 20]) { const ee = r3(Math.floor(Math.PI * d * d / 4e6 / AsH / 0.025) * 0.025); dHi = d; eHi = Math.min(0.20, ee); if (ee >= 0.15) break; }
+      let dHi = 12, eHi = 0.20; for (const d of [12, 14, 16, 20, 25, 32]) { const ee = r3(Math.floor(Math.PI * d * d / 4e6 / AsH / 0.025) * 0.025); dHi = d; eHi = Math.max(0.10, Math.min(0.20, ee)); if (ee >= 0.125) break; }
       dHi = ov(dMap, String(id + 1), dHi);
       const la = r3(Math.max(0.60, 40 * dHi / 1000)), mH = encM(dHi), dV = 12, mV = encM(dV);
       const nHfull = Math.max(1, Math.floor((h2 - 2 * c) / eHi) + 1), nHvar = Math.max(0, Math.floor((h - h2) / eHi));
