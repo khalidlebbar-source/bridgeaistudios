@@ -994,6 +994,82 @@
     d.addEventListener('click', (ev) => { const b = ev.target.closest('.navl button'); if (b) go(b); else if (ev.target === d || ev.target.closest('.navx')) go(null); });
     inp.focus();
   }
+  /* ───────── Annotations libres sur les planches : texte, flèche, repère, cote libre — noir ou rouge (jamais de jaune),
+     hauteurs NF EN ISO 3098 (2,5 · 3,5 · 5 · 7 mm), coordonnées en mm de la planche ; reprises à l'écran, en SVG, PDF et DXF ───────── */
+  const ANN = { on: false, tool: 'text', c: '#000000', h: 3.5, drag: null };
+  const annList = (key) => ((S.annot || {})[key] || []);
+  function withAnn(svg, key) {
+    const L = annList(key); if (!L.length) return svg;
+    const n = (v) => (+v).toFixed(2), out = L.map((a, i) => {
+      const c = a.c === '#d00000' ? '#d00000' : '#000000', fs = n((a.h || 3.5) / 0.716), id = ` data-ann="${i}"`;
+      if (a.t === 'text') return `<text x="${n(a.x)}" y="${n(a.y)}" font-size="${fs}" fill="${c}" text-anchor="start"${id}>${esc(a.s || '')}</text>`;
+      const ang = Math.atan2(a.y2 - a.y, a.x2 - a.x), k = 2.6, hd = (x, y, t) => `M${n(x)} ${n(y)}L${n(x - k * Math.cos(t) + k * 0.35 * Math.sin(t))} ${n(y - k * Math.sin(t) - k * 0.35 * Math.cos(t))}L${n(x - k * Math.cos(t) - k * 0.35 * Math.sin(t))} ${n(y - k * Math.sin(t) + k * 0.35 * Math.cos(t))}Z`;
+      if (a.t === 'arrow') return `<g${id}><line x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(a.x2)}" y2="${n(a.y2)}" stroke="${c}" stroke-width="0.35"/><path d="${hd(a.x2, a.y2, ang)}" fill="${c}" stroke="${c}" stroke-width="0.2"/>${a.s ? `<text x="${n(a.x + (a.x <= a.x2 ? -1 : 1))}" y="${n(a.y + 1)}" font-size="${fs}" fill="${c}" text-anchor="${a.x <= a.x2 ? 'end' : 'start'}">${esc(a.s)}</text>` : ''}</g>`;
+      if (a.t === 'rep') { const r = Math.max(3, (a.h || 3.5) * 1.1); return `<g${id}><line x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(a.x2 - r * Math.cos(ang))}" y2="${n(a.y2 - r * Math.sin(ang))}" stroke="${c}" stroke-width="0.3"/><circle cx="${n(a.x)}" cy="${n(a.y)}" r="0.6" fill="${c}"/><circle cx="${n(a.x2)}" cy="${n(a.y2)}" r="${n(r)}" fill="#ffffff" stroke="${c}" stroke-width="0.35"/><text x="${n(a.x2)}" y="${n(a.y2 + (a.h || 3.5) / 2)}" font-size="${fs}" fill="${c}" text-anchor="middle">${esc(a.s || '')}</text></g>`; }
+      if (a.t === 'cote') { const t = 1.6, px = -Math.sin(ang), py = Math.cos(ang), tk = (x, y) => `<line x1="${n(x - t * Math.cos(ang + Math.PI / 4))}" y1="${n(y - t * Math.sin(ang + Math.PI / 4))}" x2="${n(x + t * Math.cos(ang + Math.PI / 4))}" y2="${n(y + t * Math.sin(ang + Math.PI / 4))}" stroke="${c}" stroke-width="0.45"/>`;
+        const mx = (a.x + a.x2) / 2 + px * 1.2, my = (a.y + a.y2) / 2 + py * 1.2, deg = ang * 180 / Math.PI, rot = deg > 90 || deg < -90 ? deg + 180 : deg;
+        return `<g${id}><line x1="${n(a.x)}" y1="${n(a.y)}" x2="${n(a.x2)}" y2="${n(a.y2)}" stroke="${c}" stroke-width="0.25"/>${tk(a.x, a.y)}${tk(a.x2, a.y2)}<text x="${n(mx)}" y="${n(my)}" font-size="${fs}" fill="${c}" text-anchor="middle" transform="rotate(${n(rot)} ${n(mx)} ${n(my)})">${esc(a.s || '')}</text></g>`; }
+      return '';
+    }).join('');
+    return svg.replace(/<\/svg>\s*$/, `<g class="annot">${out}</g></svg>`);
+  }
+  function annBar(on) {
+    ANN.on = on; let bar = $('#annBar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'annBar'; bar.className = 'annbar'; cv.appendChild(bar);
+      ['pointerdown', 'mousedown', 'wheel', 'dblclick', 'touchstart'].forEach((e) => bar.addEventListener(e, (x) => x.stopPropagation(), { passive: true }));
+      bar.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) return;
+        if (b.dataset.t) ANN.tool = b.dataset.t; if (b.dataset.c) ANN.c = b.dataset.c; if (b.dataset.h) ANN.h = +b.dataset.h; if (b.dataset.x) { annBar(false); return; } annBar(true); });
+    }
+    bar.hidden = !on || !(view.startsWith('plan') || view.startsWith('cof:')); cv.classList.toggle('annmode', on && !bar.hidden);
+    const T = [['text', 'Texte'], ['arrow', 'Flèche'], ['rep', 'Repère'], ['cote', 'Cote libre']];
+    bar.innerHTML = '<b>Annoter</b>' + T.map(([k, l]) => `<button type="button" data-t="${k}" class="${ANN.tool === k ? 'on' : ''}">${l}</button>`).join('')
+      + '<span class="sep"></span>' + [['#000000', 'Noir'], ['#d00000', 'Rouge']].map(([c, l]) => `<button type="button" data-c="${c}" class="sw${ANN.c === c ? ' on' : ''}" title="${l}" aria-label="${l}"><i style="background:${c}"></i></button>`).join('')
+      + '<span class="sep"></span>' + [2.5, 3.5, 5, 7].map((h) => `<button type="button" data-h="${h}" class="${ANN.h === h ? 'on' : ''}" title="Hauteur de texte ${String(h).replace('.', ',')} mm (NF EN ISO 3098)">${String(h).replace('.', ',')}</button>`).join('')
+      + `<span class="hint">${({ text: 'Cliquez pour placer le texte', arrow: 'Glissez de la pointe… vers le texte', rep: 'Glissez du point repéré vers la bulle', cote: 'Glissez d’un point à l’autre' })[ANN.tool]} · cliquez une annotation pour la modifier</span><button type="button" data-x="1" class="done">Terminer</button>`;
+    renderVtools();
+  }
+  const sheetPt = (ev) => { const el = $('#svgHost > svg'); if (!el) return null; const p = el.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY; const q = p.matrixTransform(el.getScreenCTM().inverse()); return [q.x, q.y]; };
+  function annScale(P) {   // échelle de la vue sous le point (zone data-ech) : longueur réelle d'une cote libre
+    const el = $('#svgHost > svg'); if (!el) return 0;
+    for (const z of el.querySelectorAll('svg.zone[data-ech]')) { const x = +z.getAttribute('x'), y = +z.getAttribute('y'), w = +z.getAttribute('width'), h = +z.getAttribute('height'); if (P[0] >= x && P[0] <= x + w && P[1] >= y && P[1] <= y + h) return +z.dataset.ech; }
+    return 0;
+  }
+  function annSave(key, L) { S.annot = S.annot || {}; if (L.length) S.annot[key] = L; else delete S.annot[key]; dosQuiet = true; recompute(true); }   // annotation : pas de recalcul du dossier à signaler
+  function annAsk(at, title, val, onOk, onDel) {
+    closeCote();
+    const d = document.createElement('div'); d.className = 'cotep'; d.id = 'coteP';
+    d.innerHTML = `<div class="cph"><b>${esc(title)}</b><button type="button" class="cpx" aria-label="Fermer">×</button></div><div class="cpi"><input type="text" value="${esc(val || '')}" style="width:100%;text-align:left" aria-label="${esc(title)}"><button type="button" class="cpok">OK</button></div>${onDel ? '<button type="button" class="cped" data-a="del">Supprimer l’annotation</button>' : ''}`;
+    document.body.appendChild(d); d.style.left = Math.max(8, Math.min(innerWidth - d.offsetWidth - 8, at.x + 12)) + 'px'; d.style.top = Math.max(8, Math.min(innerHeight - d.offsetHeight - 8, at.y + 12)) + 'px';
+    const inp = d.querySelector('input'), ok = () => { const v = inp.value; closeCote(); onOk(v); };
+    d.addEventListener('click', (ev) => { if (ev.target.closest('.cpx')) closeCote(); else if (ev.target.closest('.cpok')) ok(); else if (ev.target.closest('[data-a=del]')) { closeCote(); onDel(); } });
+    d.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); closeCote(); } else if (ev.key === 'Enter') { ev.preventDefault(); ok(); } });
+    inp.focus(); inp.select();
+  }
+  cv.addEventListener('pointerdown', (ev) => {
+    if (!ANN.on || ev.button !== 0 || !(view.startsWith('plan') || view.startsWith('cof:')) || ev.target.closest('.annbar,.mepbar,.ferrEd,.ferrEdBtn')) return;
+    ev.stopPropagation(); ev.preventDefault();
+    const key = miseKey(view), P = sheetPt(ev); if (!P) return;
+    const hit = ev.target.closest && ev.target.closest('[data-ann]');
+    if (hit) { const i = +hit.dataset.ann, L = annList(key).slice(), a = L[i]; if (!a) return;
+      annAsk({ x: ev.clientX, y: ev.clientY }, { text: 'Texte', arrow: 'Texte de la flèche', rep: 'Numéro du repère', cote: 'Valeur de la cote' }[a.t] || 'Texte', a.s, (v) => { L[i] = Object.assign({}, a, { s: v, c: ANN.c, h: ANN.h }); annSave(key, L); }, () => { L.splice(i, 1); annSave(key, L); }); return; }
+    if (ANN.tool === 'text') { annAsk({ x: ev.clientX, y: ev.clientY }, 'Texte', '', (v) => { if (!v.trim()) return; annSave(key, annList(key).concat([{ t: 'text', x: P[0], y: P[1], s: v, c: ANN.c, h: ANN.h }])); }); return; }
+    ANN.drag = { P, key, at: { x: ev.clientX, y: ev.clientY } }; cv.setPointerCapture(ev.pointerId);
+    const el = $('#svgHost > svg'), g = document.createElementNS('http://www.w3.org/2000/svg', 'line'); g.id = 'annPrev';
+    ['x1', 'x2'].forEach((k) => g.setAttribute(k, P[0])); ['y1', 'y2'].forEach((k) => g.setAttribute(k, P[1])); g.setAttribute('stroke', ANN.c); g.setAttribute('stroke-width', '0.4'); g.setAttribute('stroke-dasharray', '2 1'); el.appendChild(g);
+  }, true);
+  cv.addEventListener('pointermove', (ev) => { if (!ANN.drag) return; ev.stopPropagation(); const Q = sheetPt(ev), g = $('#annPrev'); if (Q && g) { g.setAttribute('x2', Q[0]); g.setAttribute('y2', Q[1]); } }, true);
+  cv.addEventListener('pointerup', (ev) => {
+    if (!ANN.drag) return; ev.stopPropagation();
+    const { P, key } = ANN.drag, Q = sheetPt(ev) || P; ANN.drag = null; const g = $('#annPrev'); if (g) g.remove();
+    if (Math.hypot(Q[0] - P[0], Q[1] - P[1]) < 2) return;
+    const a = { t: ANN.tool, x: P[0], y: P[1], x2: Q[0], y2: Q[1], c: ANN.c, h: ANN.h }, at = { x: ev.clientX, y: ev.clientY };
+    if (ANN.tool === 'arrow') annAsk(at, 'Texte de la flèche (facultatif)', '', (v) => { a.s = v; annSave(key, annList(key).concat([a])); });
+    else if (ANN.tool === 'rep') { const nx = annList(key).filter((x) => x.t === 'rep').length + 1; annAsk(at, 'Numéro du repère', String(nx), (v) => { a.s = v; annSave(key, annList(key).concat([a])); }); }
+    else if (ANN.tool === 'cote') { const e = annScale(P), Lm = Math.hypot(Q[0] - P[0], Q[1] - P[1]) * (e || 0) / 1000; annAsk(at, 'Valeur de la cote' + (e ? ' (vue au 1/' + e + ')' : ''), e ? Lm.toFixed(2) : '', (v) => { a.s = v; annSave(key, annList(key).concat([a])); }); }
+  }, true);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && ANN.on && !document.getElementById('coteP')) annBar(false); });
+
   /* ───────── Correction d'une cote sur une vue : la cote cliquée modifie la donnée du modèle, et tout le dossier suit ───────── */
   const COTE_LAB = { Lch: 'longueur du chevêtre', hch: 'hauteur du chevêtre', h2ch: 'hauteur du chevêtre en rive', bch: 'largeur du chevêtre', D: 'diamètre / côté des fûts', n: 'nombre de fûts', Lv: 'longueur du voile', e: 'épaisseur', bf: 'bras', a: 'pied', s: 'entraxe des pieux', B: 'largeur de la semelle', L: 'longueur de la semelle', Lx: 'semelle, côté x', Ly: 'semelle, côté y', ep: 'épaisseur' };
   const numOf = (t) => { const m = String(t || '').replace(/\s/g, '').match(/-?\d+(?:[.,]\d+)?/); return m ? parseFloat(m[0].replace(',', '.')) : NaN; };
@@ -1099,7 +1175,7 @@
   document.addEventListener('pointerdown', (ev) => { const d = document.getElementById('coteP'); if (d && !d.contains(ev.target) && !(ev.target.closest && ev.target.closest('text.dt,[data-nbar],[data-bar]'))) closeCote(); }, true);
 
   /* ───────── Suivi du dossier : après chaque modification, les pièces dont le contenu a changé sont signalées ───────── */
-  let SIG = null, sigTok = 0, sigTm = null, dosNext = null, dosRep = false;
+  let SIG = null, sigTok = 0, sigTm = null, dosNext = null, dosRep = false, dosQuiet = false;
   const UPD = new Set();
   const hashS = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + t.length; };
   function dosPieces() {
@@ -1112,8 +1188,9 @@
   }
   function dosWatch(report) {
     clearTimeout(sigTm); const tok = ++sigTok, sk = deux() ? side : '-';
-    if (report) dosRep = true;
-    sigTm = setTimeout(() => {
+    if (report && !dosQuiet) dosRep = true; dosQuiet = false;
+    const fr0 = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    fr0.then(() => { if (tok === sigTok) sigTm = setTimeout(() => {
       let L; try { L = dosPieces(); } catch (e) { return; }
       const out = {}, lab = {}; let i = 0;
       const step = () => {
@@ -1130,7 +1207,7 @@
         dosToast(ch.map((k) => [k, lab[k]]), dosNext); dosNext = null; renderTabs();
       };
       step();
-    }, 450);
+    }, 450); });
   }
   function dosToast(list, chg) {
     let t = document.getElementById('dosT'); if (t) t.remove();
@@ -1175,11 +1252,11 @@
     if (view.startsWith('cof:') && C.coffrageList && !C.coffrageList(M).some(([v]) => v === view)) view = 'plan';
     if (view.startsWith('cof:')) {
       scene = null;
-      svg = C.coffrageSVG(M, view.slice(4), { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf(view) });
+      svg = withAnn(C.coffrageSVG(M, view.slice(4), { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf(view) }), miseKey(view));
     } else if (view.startsWith('plan')) {
       const nko = JZ.sum && JZ.key === Skey() ? JZ.sum.verdicts.filter((v) => v.statut !== 'ok').length : null;
       scene = null;
-      svg = C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf('plan' + (+(view.slice(4) || 1))), planche: +(view.slice(4) || 1), justif: nko == null ? null : { ok: !nko, nko } });
+      svg = withAnn(C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf('plan' + (+(view.slice(4) || 1))), planche: +(view.slice(4) || 1), justif: nko == null ? null : { ok: !nko, nko } }), miseKey(view));
     } else {
       scene = view === 'elev' ? C.elevScene(M) : view === 'vplan' ? C.planScene(M) : C.secScene(M);
       const opt = { width: cw, id: view === 'elev' ? 've' : view === 'vplan' ? 'vp' : 'vs', kp: 3.3, pad: 18, dims: showDims };
@@ -1603,7 +1680,7 @@
     renderView(); renderRibbon();
   }
   let lastGraphic = 'plan';
-  function setView(v) { if (v !== view) picked = false; view = v; UPD.delete(v); closeCote(); if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
+  function setView(v) { if (v !== view) picked = false; view = v; UPD.delete(v); closeCote(); if (ANN.on && !(v.startsWith('plan') || v.startsWith('cof:'))) annBar(false); else if (ANN.on) setTimeout(() => annBar(true), 0); if (!v.startsWith('t:')) lastGraphic = v; renderView(); renderRibbon(); }
 
   /* ───────── Justification : chaîne des modules du site (méthodologie KLE, parties B à F) ───────── */
   const JZ = { key: null, sum: null, err: null, busy: false, map: null, id: 0, worker: null, cb: {} };
@@ -2063,8 +2140,8 @@
   /* DXF de toutes les planches, telles qu'affichées (plan d'ensemble + plans de coffrage), calques KLE */
   function allDXF() {
     const sh = [], nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1;
-    for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }) });
-    if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: C.coffrageSVG(M, v.slice(4), { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf(v) }) }));
+    for (let k = 1; k <= nP; k++) sh.push({ name: 'Plan d’ensemble' + (nP > 1 ? ' — planche ' + k : ''), svg: withAnn(C.sheetSVG(M, { dims: showDims, format: S.format, tgap: S.tgap, planche: k, mise: miseOf('plan' + k) }), 'plan' + k) });
+    if (C.coffrageList) C.coffrageList(M).forEach(([v, lab]) => sh.push({ name: lab, svg: withAnn(C.coffrageSVG(M, v.slice(4), { dims: showDims, format: S.format, tgap: S.tgap, mise: miseOf(v) }), v) }));
     return C.sheetsDXF(sh);
   }
   const saveJSON = () => download('composer-' + slug() + '.json', JSON.stringify({ app: 'BridgeAI Studios — Bridge Composer', version: 1, projet: S }, null, 2), 'application/json');
@@ -2147,6 +2224,7 @@
       case 'redo': redo(); return;
       case 'zin': zoomAt(1 / 1.25); return;
       case 'zout': zoomAt(1.25); return;
+      case 'annBar': annBar(!ANN.on); return;
       case 'dims': showDims = !showDims; renderView(); renderRibbon(); renderVtools(); return;
       default: return;
     }
@@ -2162,7 +2240,8 @@
       return;
     }
     const L = [['fit', 'Ajuster la vue (double-clic)'], ['zin', 'Zoom +'], ['zout', 'Zoom −']].concat(view === '3d' ? [['pan', 'Déplacer (pan) — sinon Maj + glisser ou bouton du milieu'], ['wire', 'Fil de fer']] : [['dims', 'Afficher les cotes']]);
-    $('#vtools').innerHTML = L.map(([c, t]) => `<button class="vt${(c === 'dims' && showDims) || (c === 'wire' && wire) || (c === 'pan' && pan3) ? ' on' : ''}" data-cmd="${c}" title="${t}" aria-label="${t}">${ico(c)}</button>`).join('');
+    $('#vtools').innerHTML = L.map(([c, t]) => `<button class="vt${(c === 'dims' && showDims) || (c === 'wire' && wire) || (c === 'pan' && pan3) ? ' on' : ''}" data-cmd="${c}" title="${t}" aria-label="${t}">${ico(c)}</button>`).join('')
+      + (view.startsWith('plan') || view.startsWith('cof:') ? `<button class="vt vta${ANN.on ? ' on' : ''}" data-cmd="annBar" title="Annoter la planche (texte, flèche, repère, cote libre)" aria-label="Annoter la planche">✎</button>` : '');
   }
 
   /* délégation des clics de commande (ruban, propriétés, outils de vue, barre d'état) */
@@ -2540,8 +2619,8 @@
     try {
       await exportLibs();
       const zip = new window.JSZip(), J = window.jspdf.jsPDF, nP = C.sheetCount ? C.sheetCount(M, { format: S.format }) : 1, L = [], o = { dims: showDims, format: S.format, tgap: S.tgap };
-      for (let k = 1; k <= nP; k++) L.push(['PLAN D ENSEMBLE' + (nP > 1 ? ' PL' + k : ''), () => C.sheetSVG(M, Object.assign({ planche: k, mise: miseOf('plan' + k) }, o))]);
-      if (C.coffrageList) C.coffrageList(M).forEach(([v, l]) => L.push([clean(l.replace(/^Ferraillage\s+(.*)$/i, '$1 FERR').replace(/^Coffrage\s+(.*)$/i, '$1 COFF')), () => C.coffrageSVG(M, v.slice(4), Object.assign({ mise: miseOf(v) }, o))]));
+      for (let k = 1; k <= nP; k++) L.push(['PLAN D ENSEMBLE' + (nP > 1 ? ' PL' + k : ''), () => withAnn(C.sheetSVG(M, Object.assign({ planche: k, mise: miseOf('plan' + k) }, o)), 'plan' + k)]);
+      if (C.coffrageList) C.coffrageList(M).forEach(([v, l]) => L.push([clean(l.replace(/^Ferraillage\s+(.*)$/i, '$1 FERR').replace(/^Coffrage\s+(.*)$/i, '$1 COFF')), () => withAnn(C.coffrageSVG(M, v.slice(4), Object.assign({ mise: miseOf(v) }, o)), v)]));
       const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;width:10px;height:10px;overflow:hidden'; document.body.appendChild(host);
       for (let i = 0; i < L.length; i++) {
         const [t, mk] = L[i], nn = String(i + 1).padStart(2, '0'), name = `${nn}-${code}-${t.replace(/\s+/g, '-')}-${ver}`;
