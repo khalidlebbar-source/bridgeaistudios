@@ -166,6 +166,8 @@
   $('#host').addEventListener('pointerdown', (ev) => { if (view !== '3d') return; drag = [ev.clientX, ev.clientY, cam.yaw, cam.pitch]; ev.target.setPointerCapture && ev.target.setPointerCapture(ev.pointerId); });
   window.addEventListener('pointermove', (ev) => { if (!drag) return; cam.yaw = drag[2] + (ev.clientX - drag[0]) * 0.008; cam.pitch = Math.max(-1.4, Math.min(1.4, drag[3] + (ev.clientY - drag[1]) * 0.006)); draw3D(); });
   window.addEventListener('pointerup', () => { drag = null; });
+  // planches : Ctrl + molette pour zoomer (comme les boutons − / ⤢ / +)
+  $('#host').addEventListener('wheel', (ev) => { if ((view !== 'plan' && view !== 'ferr') || !ev.ctrlKey) return; ev.preventDefault(); zoom = Math.max(0.5, Math.min(6, zoom * (ev.deltaY < 0 ? 1.15 : 1 / 1.15))); $('#host').style.setProperty('--zw', (100 * zoom) + '%'); }, { passive: false });
   $('#host').addEventListener('wheel', (ev) => { if (view !== '3d') return; ev.preventDefault(); cam.zoom = Math.max(0.3, Math.min(8, cam.zoom * (ev.deltaY < 0 ? 1.12 : 1 / 1.12))); draw3D(); }, { passive: false });
   window.addEventListener('resize', () => { if (view === '3d') draw3D(); });
   const q = new URLSearchParams(location.search).get('modele'); if (q && ['portique', 'cadre', 'pietons', 'dalot'].includes(q)) S = C.cadreNormalize(C.cadreDefaults(q === 'portique' ? null : q));

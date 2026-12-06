@@ -325,6 +325,54 @@
     return sc;
   }
 
+  /* ───────── Vue en plan ferraillée (dalot) : plot vu de dessus, nombre de cours des nappes transversales et des filants,
+     positions et orientation des coupes (A-A longitudinale dans l'axe de la 1re cellule, B-B transversale). x : le long du plot (0 → L),
+     y : en travers (0 → Bext). ───────── */
+  function planFerrScene(struct, g, bars, rows, u) {
+    const sc = new Scene(u), f = F.fmtCote, { L, Bext, ep } = g, cells = g.cells || [ep];
+    sc.poly([[0, 0], [L, 0], [L, Bext], [0, Bext]], { closed: true, fill: CONCRETE, w: 1.4 });
+    const hid = { dash: '6 4', w: 0.9, color: '#7b8191' };
+    cells.forEach((x0) => { sc.line([0, x0], [L, x0], hid); sc.line([0, x0 + g.O], [L, x0 + g.O], hid); });
+    const row = (id) => rows.find((r) => r.id === id && !r.suffix) || rows.find((r) => r.barId === id);
+    const bar = (id) => bars.find((b) => b.id === id);
+    const col = (id) => { const i = bars.findIndex((b) => b.id === id); return i < 0 ? INK : barColor(bars[i], i); };
+    // nappe supérieure de traverse (23) : cours transversaux, espacement e, sur la longueur du plot
+    const rT = row('23'), bT = bar('23'), c = 0.05;
+    if (rT && bT) {
+      const n = rT.n, e = bT.esp, z0 = (L - (n - 1) * e) / 2, k = Math.min(n, 7);
+      for (let i = 0; i < k; i++) { const z = z0 + i * e; sc.line([z, c], [z, Bext - c], { w: 1.6, color: col('23'), layer: 'ACIERS' }); }
+      if (n > k) { const z = z0 + (n - 1) * e; sc.line([z, c], [z, Bext - c], { w: 1.6, color: col('23'), layer: 'ACIERS' }); }
+      const zL = z0 + (n - 1) * e;
+      dim(sc, [z0, Bext], [zL, Bext], 'h', Bext + 22 * u, n + ' cours HA' + bT.d + ' e=' + f(e) + ' (rep. 23) = ' + f(zL - z0), { color: col('23') });
+    }
+    // filants supérieurs de traverse (24) : cours longitudinaux, espacement e, sur la largeur
+    const rF = row('24'), bF = bar('24');
+    if (rF && bF) {
+      const n = rF.n, e = bF.esp, y0 = (Bext - (n - 1) * e) / 2, k = Math.min(n, 4), zs = L * 0.62, ze = L - c;
+      for (let i = 0; i < k; i++) { const y = y0 + i * e; sc.line([zs, y], [ze, y], { w: 1.1, color: col('24'), layer: 'ACIERS' }); }
+      const yL = y0 + (n - 1) * e; sc.line([zs, yL], [ze, yL], { w: 1.1, color: col('24'), layer: 'ACIERS' });
+      dim(sc, [L, y0], [L, yL], 'v', L + 24 * u, n + ' cours HA' + bF.d + ' e=' + f(e) + ' (rep. 24)', { color: col('24'), out: true });
+    }
+    // coupes : B-B transversale (au milieu du plot), A-A longitudinale (dans l'axe de la 1re cellule) — traits mixtes forts aux extrémités, flèches = sens de vue
+    const cut = (a, b, lab, dir) => {
+      const L1 = { w: 2.2, color: INK, layer: 'KLE-Cotation' }, d = [b[0] - a[0], b[1] - a[1]], len = Math.hypot(d[0], d[1]), ux = d[0] / len, uy = d[1] / len, tl = 10 * u;
+      sc.line(a, b, { w: 0.8, color: INK, dash: '14 3 2 3', layer: 'KLE-Cotation' });
+      [[a, 1], [b, -1]].forEach(([P, sg]) => {
+        sc.line([P[0] - sg * ux * 4 * u, P[1] - sg * uy * 4 * u], [P[0] + sg * ux * tl, P[1] + sg * uy * tl], L1);
+        const Q = [P[0] - sg * ux * 4 * u, P[1] - sg * uy * 4 * u], A = [Q[0] + dir[0] * 12 * u, Q[1] + dir[1] * 12 * u];
+        sc.line(Q, A, L1);
+        sc.poly([[A[0] + dir[0] * 5 * u, A[1] + dir[1] * 5 * u], [A[0] - dir[1] * 3 * u, A[1] + dir[0] * 3 * u], [A[0] + dir[1] * 3 * u, A[1] - dir[0] * 3 * u]], { closed: true, fill: INK, w: 0.5, color: INK, layer: 'KLE-Cotation' });
+        sc.text([Q[0] - sg * ux * 9 * u + dir[0] * 6 * u, Q[1] - sg * uy * 9 * u + dir[1] * 6 * u], lab, { h: 13, weight: 700 });
+      });
+    };
+    cut([L / 2, -10 * u], [L / 2, Bext + 10 * u], 'B', [-1, 0]);
+    if (g.xCut != null) cut([-10 * u, g.xCut], [L + 10 * u, g.xCut], 'A', [0, 1]);
+    dim(sc, [0, 0], [L, 0], 'h', -38 * u, f(L));
+    dim(sc, [0, 0], [0, Bext], 'v', -22 * u, f(Bext));
+    sc.text([L / 2, -56 * u], 'Plot vu de dessus : nappe supérieure de la traverse ; piédroits en traits cachés', { h: 10, color: DIM, italic: true });
+    return sc;
+  }
+
   /* ───────── Barres en coupe ───────── */
   /* ───────── Trajets cintrés ─────────
      Un trajet est une liste de sommets {p:[x,y], b} où b est le « bulge » DXF du segment
@@ -1064,5 +1112,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, barPath, dotPositions, outline };
 });

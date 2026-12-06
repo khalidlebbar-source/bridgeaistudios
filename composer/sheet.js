@@ -625,8 +625,10 @@
     };
     const SC = [10, 20, 25, 50, 75, 100, 125, 150, 200];
     const wv = Math.max(80, xt - X0 - 3 * GAP);
-    putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), 'COUPE TRANSVERSALE — FERRAILLAGE'), [X0, Y0, wv, 0.6 * AH], SC, 'fT', 'ferrT');
-    putV(view((u) => F.longiScene('dalot', g, R.bars, p, u), 'COUPE LONGITUDINALE A-A — FERRAILLAGE'), [X0, Y0 + 0.6 * AH + GAP, wv, 0.4 * AH - GAP], SC, 'fL', 'ferrL');
+    putV(view((u) => F.ferraillageScene('dalot', g, R.bars, p, u), 'COUPE TRANSVERSALE B-B — FERRAILLAGE'), [X0, Y0, wv, 0.5 * AH], SC, 'fT', 'ferrT');
+    const wh = (wv - 2 * GAP) / 2;
+    putV(view((u) => F.longiScene('dalot', g, R.bars, p, u), 'COUPE LONGITUDINALE A-A — FERRAILLAGE'), [X0, Y0 + 0.5 * AH + GAP, wh, 0.5 * AH - GAP], SC, 'fL', 'ferrL');
+    if (F.planFerrScene) putV(view((u) => F.planFerrScene('dalot', g, R.bars, R.rows, u), 'VUE EN PLAN — FERRAILLAGE'), [X0 + wh + 2 * GAP, Y0 + 0.5 * AH + GAP, wh, 0.5 * AH - GAP], SC, 'fP', 'ferrP');
     if (REC && tb0.h > AH) REC.push({ id: 'tab', e: 9999, fit: false });   // nomenclature trop haute pour ce format
     return s + '</svg>';
   }

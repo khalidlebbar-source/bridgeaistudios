@@ -16,7 +16,7 @@
   function addCSS() {
     if (css || typeof document === 'undefined') return; css = true;
     const st = document.createElement('style');
-    st.textContent = `.mepbar{position:absolute;right:10px;top:8px;z-index:5;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100% - 20px);background:rgba(255,255,255,.96);border:1px solid #d5dbe4;border-radius:8px;padding:5px 8px;box-shadow:0 4px 14px rgba(0,0,0,.08);font:12px system-ui,sans-serif;color:#1b2230}
+    st.textContent = `.mepbar{position:absolute;left:10px;top:8px;z-index:5;display:flex;align-items:center;gap:6px;flex-wrap:wrap;max-width:calc(100% - 150px);background:rgba(255,255,255,.96);border:1px solid #d5dbe4;border-radius:8px;padding:5px 8px;box-shadow:0 4px 14px rgba(0,0,0,.08);font:12px system-ui,sans-serif;color:#1b2230}
 .mepbar button{border:1px solid #d5dbe4;background:#fff;border-radius:5px;padding:3px 8px;cursor:pointer;font:inherit;color:inherit}.mepbar button:hover{border-color:#1f5fd1}.mepbar button.on{background:#1f5fd1;color:#fff;border-color:#1f5fd1}
 .mepbar .sep{width:1px;height:18px;background:#d5dbe4}.mepbar .sp{flex:1}.mepbar span{color:#6b7383}.mepbar select{font:inherit}
 .mep svg.zone{cursor:move}.mep svg.zone>rect:first-child{stroke:#9db7e6!important;stroke-width:1px!important;stroke-dasharray:6 4;vector-effect:non-scaling-stroke}
