@@ -429,55 +429,66 @@
     return P;
   }
 
-  /* Nomenclature des aciers « comme la Pile P3 » + récapitulatif (primitives mm, origine en haut à gauche) */
-  const NCOL = [['', 8], ['N°', 8], ['HA Ø', 10], ['Par élt', 11], ['Nb élts', 11], ['Total', 11], ['Esp.', 11], ['L. unit.', 13], ['Façonnage', 64], ['L. tot.', 16], ['Poids', 15]];
+  /* Nomenclature générale des aciers au format des plans KLE (ADFER) + récapitulatif (primitives mm, origine en haut à gauche) :
+     N° · TYPE · Ø · Nombre (Par Elément · d'éléments · Total) · Esp · Long. Unitaire · Façonnage · Mandrin (cm) · Long. TOTALE · Indice,
+     groupe en colonne verticale à gauche ; pied « * : LONGUEUR MOYENNE · Diamètre moyen » ; récapitulatif DIAMETRE / MASSE (kg/ml) /
+     LONG. (m) / MASSE (Kg) avec D.MOY(mm) et TOTAL(kg) ; « Diamètre moyen · Masse totale » ; volume de béton et ratio. */
+  const NCOL = [['', 8], ['N°', 9], ['TYPE', 8], ['Ø', 8], ['Par Elément', 11], ["d'éléments", 11], ['Total', 11], ['Esp', 12], ['Long.|Unitaire', 14], ['Façonnage', 50], ['Mandrin|(cm)', 10], ['Long.|TOTALE', 17], ['Indice', 6]];
   const DIAS = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40];
   function nomenBlock(bars, title, vol) {
-    const rh = 8, hh = 11, W = NCOL.reduce((a, c) => a + c[1], 0), P = [];
-    const xs = []; let x = 0; NCOL.forEach((c) => { xs.push(x); x += c[1]; });
-    const T = (p, s, h, o) => P.push(Object.assign({ t: 'text', p, s, h }, o || {}));
-    const Ln = (a, b, w) => P.push({ t: 'line', a, b, w: w || 0.25 });
-    Ln([0, 0], [W, 0], 0.5); T([W / 2, 6.2], title || 'NOMENCLATURE DES ACIERS', 3.6, { a: 'middle', bold: true });
-    let y = 9; Ln([0, y], [W, y], 0.5);
-    // en-tête sur deux niveaux (Nombre)
-    NCOL.forEach((c, i) => { if (i >= 3 && i <= 5) return; T([xs[i] + c[1] / 2, y + hh / 2 + 1], c[0], 2.4, { a: 'middle', bold: true }); });
-    T([xs[3] + 16.5, y + 4], 'Nombre', 2.4, { a: 'middle', bold: true }); Ln([xs[3], y + 5.5], [xs[6], y + 5.5]);
-    [3, 4, 5].forEach((i) => T([xs[i] + NCOL[i][1] / 2, y + 9.4], NCOL[i][0], 2.1, { a: 'middle' }));
-    const yH = y; y += hh; Ln([xs[1], y], [W, y], 0.35);
-    const yR = y; let g0 = y, gname = bars.length ? bars[0].grp : '';
-    const flushGrp = (yy) => { if (!gname) return; Ln([0, g0], [xs[1], g0], 0.35); T([xs[0] + 5.2, (g0 + yy) / 2], String(gname).toUpperCase(), 2.3, { a: 'middle', rot: -90, col: '#c81e1e' }); };
-    bars.forEach((b) => {
-      if (b.grp !== gname) { flushGrp(y); g0 = y; gname = b.grp; }
-      const cells = [null, String(b.rep), String(b.d), String(b.nu), String(b.ne), String(b.n), b.esp ? f2(b.esp) : '-', f2(b.L), null, f2(b.Lt), (Math.round(b.kg * 10) / 10).toFixed(1)];
-      cells.forEach((c, i) => { if (c != null) T([xs[i] + NCOL[i][1] / 2, y + 5.3], c, 2.4, { a: 'middle', col: i === 2 ? haCol(b.d) : null, bold: i === 1 }); });
-      shapePrims(b, xs[8], y + 0.4, NCOL[8][1], rh - 0.8).forEach((q) => P.push(q));
-      y += rh; Ln([xs[1], y], [W, y], 0.18);
-    });
-    flushGrp(y); Ln([0, y], [W, y], 0.5);
-    NCOL.forEach((c, i) => { if (i) Ln([xs[i], i >= 4 && i <= 5 ? yH + 5.5 : yH], [xs[i], y], i === 1 ? 0.35 : 0.18); });
-    Ln([0, 0], [0, y], 0.5); Ln([W, 0], [W, y], 0.5);
-    // récapitulatif par diamètre
-    const tot = {}, len = {}; bars.forEach((b) => { tot[b.d] = (tot[b.d] || 0) + b.kg; len[b.d] = (len[b.d] || 0) + b.Lt; });
-    const used = DIAS.filter((d) => tot[d]).concat(Object.keys(tot).map(Number).filter((d) => !DIAS.includes(d)));
+    const P = [], f3 = (v) => (Math.round(v * 1000) / 1000).toFixed(3);
+    const xs = []; let x = 0; NCOL.forEach((c) => { xs.push(x); x += c[1]; }); const W = x;
+    const T = (p, s_, h, o) => P.push(Object.assign({ t: 'text', p, s: s_, h }, o || {}));
+    const Ln = (a, b_, w) => P.push({ t: 'line', a, b: b_, w: w || 0.25 });
+    const Box = (x0, y0, w, h, lw) => { Ln([x0, y0], [x0 + w, y0], lw); Ln([x0, y0 + h], [x0 + w, y0 + h], lw); Ln([x0, y0], [x0, y0 + h], lw); Ln([x0 + w, y0], [x0 + w, y0 + h], lw); };
+    const len = {}, tot = {}; bars.forEach((b) => { len[b.d] = (len[b.d] || 0) + b.Lt; tot[b.d] = (tot[b.d] || 0) + b.kg; });
     const TT = Object.values(tot).reduce((a, c) => a + c, 0);
-    y += 5; const ry = y, lw = 40, cw = Math.min(18, (W - lw - 24) / Math.max(1, used.length)), r2 = 6.5;
-    Ln([0, y], [W, y], 0.5); T([W / 2, y + 5.2], 'RÉCAPITULATIF DES ACIERS', 3.2, { a: 'middle', bold: true }); y += 7.5; Ln([0, y], [W, y], 0.35);
-    const rowsR = [['HA Ø', (d) => String(d), true], ['Poids (kg/ml)', (d) => KGM(d).toFixed(3)], ['Longueur (m)', (d) => len[d].toFixed(1)], ['Poids (kg)', (d) => tot[d].toFixed(1), true]];
-    rowsR.forEach(([lab, fn, bold], ri) => {
-      T([2, y + 4.4], lab, 2.4, { bold: !!bold });
-      used.forEach((d, j) => T([lw + j * cw + cw / 2, y + 4.4], fn(d), 2.4, { a: 'middle', bold: !!bold, col: ri === 0 ? haCol(d) : null }));
-      if (ri === 3) { T([W - 12, y + 4.4], TT.toFixed(1), 2.5, { a: 'middle', bold: true }); }
-      if (ri === 0) T([W - 12, y + 4.4], 'TOTAL', 2.4, { a: 'middle', bold: true });
-      y += r2; Ln([0, y], [W, y], ri === 3 ? 0.35 : 0.18);
+    let Ls = 0, D2 = 0; Object.keys(len).forEach((d) => { Ls += len[d]; D2 += d * d * len[d]; }); const dm = Ls > 0 ? Math.sqrt(D2 / Ls) : 0;
+    let y = 0;
+    Box(xs[1], y, W - xs[1], 10, 0.5); T([(xs[1] + W) / 2, y + 6.6], 'Nomenclature générale des aciers .', 3.6, { a: 'middle' }); y += 10;
+    const yH = y, h1 = 5.5, h2 = 5;
+    Box(xs[1], y, W - xs[1], h1 + h2, 0.5);
+    NCOL.forEach((c, i) => {
+      if (!i) return; const cx = xs[i] + c[1] / 2;
+      if (i >= 4 && i <= 6) { T([cx, y + h1 + 3.4], c[0], 1.6, { a: 'middle' }); return; }
+      if (i === 12) { T([cx + 0.6, y + (h1 + h2) / 2], c[0], 1.6, { a: 'middle', rot: -90 }); return; }
+      const lab = c[0].split('|'); lab.forEach((q, k) => T([cx, y + (h1 + h2) / 2 + (k - (lab.length - 1) / 2) * 2.6 + 0.9], q, lab.length > 1 ? 2.1 : (i === 9 ? 3.0 : 2.4), { a: 'middle' }));
     });
-    used.forEach((d, j) => Ln([lw + j * cw, ry + 7.5], [lw + j * cw, y], 0.18)); Ln([lw + used.length * cw, ry + 7.5], [lw + used.length * cw, y], 0.18); Ln([W - 24, ry + 7.5], [W - 24, y], 0.35);
-    // volume, ratio, total
-    const v3 = vol || 0, third = W / 3;
-    T([2, y + 4.6], 'Vol. béton (m³) :', 2.5, { bold: true }); T([third - 3, y + 4.6], v3 ? v3.toFixed(2) : '-', 2.5, { a: 'end' });
-    T([third + 2, y + 4.6], 'Ratio (kg/m³) :', 2.5, { bold: true }); T([2 * third - 3, y + 4.6], v3 ? (TT / v3).toFixed(1) : '-', 2.5, { a: 'end' });
-    T([2 * third + 2, y + 4.6], 'Total (kg) :', 2.5, { bold: true }); T([W - 3, y + 4.6], TT.toFixed(1), 2.5, { a: 'end', bold: true });
-    Ln([third, y], [third, y + 7]); Ln([2 * third, y], [2 * third, y + 7]);
-    y += 7; Ln([0, y], [W, y], 0.5); Ln([0, ry], [0, y], 0.5); Ln([W, ry], [W, y], 0.5);
+    T([xs[4] + 16.5, y + 3.9], 'Nombre', 2.2, { a: 'middle' }); Ln([xs[4], y + h1], [xs[7], y + h1]);
+    y += h1 + h2;
+    const y0 = y; let g0 = y, gname = bars.length ? bars[0].grp : '';
+    const flushGrp = (yy) => { if (!gname) return; Ln([0, g0], [xs[1], g0], 0.35); Ln([0, yy], [xs[1], yy], 0.35); T([xs[0] + 5.0, (g0 + yy) / 2], String(gname).toUpperCase(), 2.3, { a: 'middle', rot: -90 }); };
+    bars.forEach((b, k) => {
+      if (b.grp !== gname) { flushGrp(y); g0 = y; gname = b.grp; }
+      const tall = !b.circle && (b.closed || (b.shape && b.shape.length >= 4)), rh = tall ? 12 : 8;
+      const bends = !!b.circle || b.closed || (b.shape && b.shape.length > 2);
+      const mand = bends ? ((b.d <= 16 ? 4 : 7) * b.d / 10).toFixed(1) : '';
+      const cells = [null, String(b.rep), b.type || 'HA', String(b.d), String(b.nu), String(b.ne), String(b.n), b.esp ? f3(b.esp) : '', f3(b.L) + (b.moy ? '*' : ''), null, mand, f3(b.Lt), ''];
+      cells.forEach((c, i) => { if (c) T([xs[i] + NCOL[i][1] / 2, y + rh / 2 + 1.0], c, i === 10 ? 1.9 : 2.7, { a: 'middle' }); });
+      shapePrims(b, xs[9], y + 0.4, NCOL[9][1], rh - 0.8).forEach((q) => { if (q.col) q.col = '#1e1e1e'; P.push(q); });
+      y += rh; const nx = bars[k + 1]; Ln([xs[1], y], [W, y], !nx || nx.grp !== b.grp ? 0.35 : 0.18);
+    });
+    flushGrp(y);
+    NCOL.forEach((c, i) => { if (i) Ln([xs[i], i >= 5 && i <= 6 ? yH + h1 : yH], [xs[i], y], i === 1 || i === 12 ? 0.5 : 0.18); });
+    Ln([W, yH - 10], [W, y], 0.5); Ln([0, y0], [0, y], 0.35);
+    Box(xs[1], y, W - xs[1], 7, 0.5); T([xs[1] + 2, y + 4.6], '*  : LONGUEUR MOYENNE', 2.1); T([xs[9] + NCOL[9][1] / 2, y + 4.8], 'Diamètre moyen : ' + dm.toFixed(1), 2.8, { a: 'middle' }); y += 11;
+    // récapitulatif
+    const rx = xs[1], lw = 20, cw = (W - rx - lw) / (DIAS.length + 3), rh = 7;
+    Box(rx, y, W - rx, 9, 0.5); T([(rx + W) / 2, y + 6.2], 'RECAPITULATIF DES ACIERS', 3.4, { a: 'middle' }); y += 10.5;
+    const ry = y, rows = [['DIAMETRE', DIAS.map((d) => 'HA' + d).concat(['HA-', 'D.MOY(mm)'])], ['MASSE|(kg/ml)', DIAS.map((d) => KGM(d).toFixed(3)).concat(['-', dm.toFixed(2)])],
+      ['LONG. (m)', DIAS.map((d) => (len[d] ? len[d].toFixed(1) : '-')).concat(['-', 'TOTAL(kg)'])], ['MASSE (Kg)', DIAS.map((d) => (tot[d] ? tot[d].toFixed(1) : '-')).concat(['-', TT.toFixed(1)])]];
+    rows.forEach(([lab, vals], ri) => {
+      const lb = lab.split('|'); lb.forEach((q, k) => T([rx + lw / 2, y + rh / 2 + (k - (lb.length - 1) / 2) * 2.3 + 0.8], q, 1.9, { a: 'middle' }));
+      vals.forEach((v, j) => T([rx + lw + j * cw + (j === vals.length - 1 ? cw : cw / 2), y + rh / 2 + 0.9], v, j === vals.length - 1 ? 2.3 : 2.0, { a: 'middle' }));
+      y += rh; Ln([rx, y], [W, y], ri === 3 ? 0.5 : 0.18);
+    });
+    Box(rx, ry, W - rx, y - ry, 0.5); for (let j = 0; j <= DIAS.length + 1; j++) Ln([rx + lw + j * cw, ry], [rx + lw + j * cw, y], j === DIAS.length + 1 ? 0.5 : 0.18);
+    const v3 = vol || 0;
+    Box(rx, y, W - rx, 7, 0.5); Ln([rx + (W - rx) * 0.5, y], [rx + (W - rx) * 0.5, y + 7], 0.35);
+    T([rx + 2, y + 4.6], 'Diamètre moyen : ' + dm.toFixed(1) + ' mm', 2.3); T([W - 2, y + 4.6], 'Masse totale : ' + TT.toFixed(1) + ' kg', 2.3, { a: 'end' }); y += 7;
+    Box(rx, y, W - rx, 7, 0.35); Ln([rx + (W - rx) * 0.5, y], [rx + (W - rx) * 0.5, y + 7], 0.25);
+    T([rx + 2, y + 4.6], 'Volume de béton : ' + (v3 ? v3.toFixed(2) + ' m³' : '-'), 2.3); T([W - 2, y + 4.6], 'Ratio : ' + (v3 ? (TT / v3).toFixed(1) + ' kg/m³' : '-'), 2.3, { a: 'end' }); y += 7;
+    void title;
     return { w: W, h: y, prims: P, total: TT, ratio: v3 ? TT / v3 : 0 };
   }
   function primsSVG(P, ox, oy) {

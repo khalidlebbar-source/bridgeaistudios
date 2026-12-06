@@ -1106,6 +1106,86 @@
   }
 
 
+  /* ───────── Nomenclature et récapitulatif au format des plans KLE (ADFER) ─────────
+     rows : lignes de computeRows ; rec : recap(rows) ; o : { n (hauteur du texte, mm), t (titres), grp(row) → libellé du groupe,
+     blocs } → { svg, w, h } en mm papier, origine en haut à gauche.
+     Colonnes : N° · TYPE · Ø · Nombre (Par élément · d'éléments · Total) · Esp · Long. unitaire · Façonnage · Mandrin (cm) · Long. TOTALE · Indice ;
+     libellé du groupe (radier, piédroits…) en colonne verticale à gauche ; pied « * : LONGUEUR MOYENNE · Diamètre moyen » ;
+     récapitulatif DIAMETRE / MASSE (kg/ml) / LONG. (m) / MASSE (Kg) avec D.MOY(mm) et TOTAL(kg), puis « Diamètre moyen · Masse totale ». */
+  function nomenKLE(rows, rec, o) {
+    o = o || {};
+    const n = o.n || 3.5, t = o.t || n * 1.43, ink = '#1e1e1e', E = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const W_ = [['', 2.4], ['N°', 3.0], ['TYPE', 2.6], ['Ø', 2.4], ['Par Elément', 3.6], ["d'éléments", 3.6], ['Total', 3.6], ['Esp', 4.0], ['Long.|Unitaire', 4.6], ['Façonnage', 15], ['Mandrin|(cm)', 3.0], ['Long.|TOTALE', 6.0], ['Indice', 1.7]];
+    const xs = []; let X = 0; W_.forEach((c) => { xs.push(X); X += c[1] * n; }); const W = X;
+    const T = (x, y, s, fs, a, b, extra) => `<text x="${x.toFixed(2)}" y="${y.toFixed(2)}" font-size="${(fs / 0.716).toFixed(2)}" text-anchor="${a || 'middle'}"${b ? ' font-weight="bold"' : ''}${extra || ''} fill="${ink}">${E(s)}</text>`;
+    const Ln = (x1, y1, x2, y2, w) => `<path d="M${x1.toFixed(2)} ${y1.toFixed(2)}H${x2.toFixed(2)}" stroke="${ink}" stroke-width="${w || 0.25}" fill="none"/>`.replace(`H${x2.toFixed(2)}`, Math.abs(y1 - y2) < 1e-9 ? `H${x2.toFixed(2)}` : `L${x2.toFixed(2)} ${y2.toFixed(2)}`);
+    const Rc = (x, y, w, h, sw) => `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" fill="none" stroke="${ink}" stroke-width="${sw || 0.35}"/>`;
+    const f3 = (v) => (Math.round(v * 1000) / 1000).toFixed(3);
+    const dMoy = () => { let L = 0, D2 = 0; rec.lignes.forEach((l) => { L += l.longueur; D2 += l.d * l.d * l.longueur; }); return L > 0 ? Math.sqrt(D2 / L) : 0; };
+    let s = '', y = 0;
+    // titre
+    const th = 2.6 * n; s += Rc(xs[1], y, W - xs[1], th, 0.5) + T((xs[1] + W) / 2, y + th / 2 + t * 0.36, 'Nomenclature générale des aciers .', t * 0.9); y += th;
+    // en-tête sur deux niveaux
+    const h1 = 1.6 * n, h2 = 1.4 * n, yH = y;
+    s += Rc(xs[1], y, W - xs[1], h1 + h2, 0.5);
+    W_.forEach((c, i) => {
+      if (!i) return;
+      const cx = xs[i] + c[1] * n / 2;
+      if (i >= 4 && i <= 6) { s += T(cx, y + h1 + h2 * 0.62, c[0], n * 0.5); return; }
+      if (i === 12) { s += T(0, 0, c[0], n * 0.55, 'middle', false, ` transform="translate(${(cx + n * 0.2).toFixed(2)} ${(y + (h1 + h2) / 2).toFixed(2)}) rotate(-90)"`); return; }
+      const lab = c[0].split('|'), fs = lab.length > 1 ? n * 0.72 : (i === 9 ? n * 1.0 : n * 0.85);
+      lab.forEach((q, k) => { s += T(cx, y + (h1 + h2) / 2 + (k - (lab.length - 1) / 2) * fs * 1.25 + fs * 0.36, q, i === 2 ? n * 0.55 : fs); });
+    });
+    s += T(xs[4] + 5.4 * n, y + h1 * 0.66, 'Nombre', n * 0.72) + Ln(xs[4], y + h1, xs[7], y + h1, 0.25);
+    y += h1 + h2;
+    // lignes
+    const rowH = (r) => ((r.shape && r.shape.segs && r.shape.segs.length >= 3) ? 3.6 : 2.3) * n;
+    const y0 = y; let g0 = y, gname = rows.length && o.grp ? o.grp(rows[0]) : '', out = '';
+    const flush = (yy) => { if (!gname) return; out += Ln(xs[0], g0, xs[1], g0, 0.35) + T(0, 0, String(gname).toUpperCase(), n * 0.8, 'middle', false, ` transform="translate(${(xs[0] + 1.25 * n).toFixed(2)} ${((g0 + yy) / 2).toFixed(2)}) rotate(-90)"`) + Ln(xs[0], yy, xs[1], yy, 0.35); };
+    rows.forEach((r, k) => {
+      const gn = o.grp ? o.grp(r) : '';
+      if (gn !== gname) { flush(y); g0 = y; gname = gn; }
+      const h = rowH(r), yc = y + h / 2 + n * 0.36, dens = r.kind === 'densite';
+      const bends = (r.shape.segs || []).length > 1 || (r.shape.hooks || []).some((q) => q);
+      const cells = [null, r.id, r.type || 'HA', r.d, r.n, (r.mult || 1) * (r.nbElem || 1), r.total, dens ? '' : f3(r.esp), f3(r.L) + (dens ? '*' : ''), null, bends ? (r.D * 100).toFixed(1) : '', f3(r.Ltot), ''];
+      cells.forEach((c, i) => { if (c == null || c === '') return; const fs = i === 10 ? n * 0.6 : n * 0.9; s += T(xs[i] + W_[i][1] * n / 2, y + h / 2 + fs * 0.36, c, fs); });
+      // croquis de façonnage (noir, cotes en mètres)
+      const cw = W_[9][1] * n - 1.2 * n, ch = h - 0.5 * n, vw = 150, vh = 150 * ch / cw;
+      const cq = croquisSVG(r.shape, ink, vw, Math.max(30, vh)).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '').replace(/stroke-width="2\.2"/, 'stroke-width="1.3"');
+      s += `<svg x="${(xs[9] + 0.6 * n).toFixed(2)}" y="${(y + 0.25 * n).toFixed(2)}" width="${cw.toFixed(2)}" height="${ch.toFixed(2)}" viewBox="0 0 ${vw} ${Math.max(30, vh).toFixed(1)}" preserveAspectRatio="xMidYMid meet">${cq}</svg>`;
+      y += h;
+      const sep = k === rows.length - 1 || (o.grp && o.grp(rows[k + 1]) !== gn) || (rows[k + 1] && rows[k + 1].barId !== r.barId);
+      s += Ln(xs[1], y, W, y, sep ? 0.35 : 0.18);
+    });
+    flush(y); s += out;
+    W_.forEach((c, i) => { if (i) s += Ln(xs[i], i >= 5 && i <= 6 ? yH + h1 : yH, xs[i], y, i === 1 || i === 12 ? 0.5 : 0.25); });
+    s += Ln(W, yH - th, W, y, 0.5) + Ln(xs[0], y0, xs[0], y, 0.35);
+    // pied
+    const fh = 2.0 * n; s += Rc(xs[1], y, W - xs[1], fh, 0.5) + T(xs[1] + n, y + fh / 2 + n * 0.3, '*  : LONGUEUR MOYENNE', n * 0.75, 'start') + T(xs[9] + W_[9][1] * n / 2, y + fh / 2 + n * 0.36, 'Diamètre moyen : ' + dMoy().toFixed(1), n);
+    y += fh + 1.2 * n;
+    // récapitulatif
+    const L_ = rec.lignes, nC = L_.length + 3, lw = 6.2 * n, cw = (W - xs[1] - lw) / (L_.length + 3), rx0 = xs[1];
+    s += Rc(rx0, y, W - rx0, 2.6 * n, 0.5) + T((rx0 + W) / 2, y + 1.3 * n + t * 0.36, 'RECAPITULATIF DES ACIERS', t * 0.9); y += 3.0 * n;
+    const rr = [['DIAMETRE', L_.map((l) => 'HA' + l.d).concat(['HA-', 'D.MOY(mm)'])],
+      ['MASSE|(kg/ml)', L_.map((l) => l.ml.toFixed(3)).concat(['-', dMoy().toFixed(2)])],
+      ['LONG. (m)', L_.map((l) => (l.masse ? l.longueur.toFixed(1) : '-')).concat(['-', 'TOTAL(kg)'])],
+      ['MASSE (Kg)', L_.map((l) => (l.masse ? l.masse.toFixed(1) : '-')).concat(['-', rec.total.toFixed(1)])]];
+    const ryy = y, rh = 2.2 * n;
+    rr.forEach(([lab, vals], ri) => {
+      const lb = lab.split('|'); lb.forEach((q, k) => { s += T(rx0 + lw / 2, y + rh / 2 + (k - (lb.length - 1) / 2) * n * 0.85 + n * 0.25, q, n * 0.7); });
+      vals.forEach((v, j) => { const last = j === vals.length - 1; s += T(rx0 + lw + j * cw + (last ? cw : cw / 2), y + rh / 2 + n * 0.3, v, last ? n * 0.85 : n * 0.75); });
+      y += rh; s += Ln(rx0, y, W, y, ri === rr.length - 1 ? 0.5 : 0.25);
+    });
+    s += Rc(rx0, ryy, W - rx0, y - ryy, 0.5);
+    for (let j = 0; j <= L_.length + 1; j++) s += Ln(rx0 + lw + j * cw, ryy, rx0 + lw + j * cw, y, j === L_.length + 1 ? 0.5 : 0.25);
+    void nC;
+    const fh2 = 2.0 * n; s += Rc(rx0, y, W - rx0, fh2, 0.5) + Ln(rx0 + (W - rx0) * 0.55, y, rx0 + (W - rx0) * 0.55, y + fh2, 0.35)
+      + T(rx0 + n, y + fh2 / 2 + n * 0.3, 'Diamètre moyen : ' + dMoy().toFixed(1) + ' mm', n * 0.8, 'start')
+      + T(W - n, y + fh2 / 2 + n * 0.3, 'Masse totale : ' + rec.total.toFixed(1) + ' kg' + (o.blocs > 1 ? ' (' + o.blocs + ' plots)' : ''), n * 0.8, 'end');
+    y += fh2;
+    return { svg: `<g font-family="'Arial Narrow', Arial, sans-serif">${s}</g>`, w: W, h: y };
+  }
+
   /* ───────── Coupe longitudinale A-A de la semelle (mur) ─────────
      Plan vertical parallèle au mur, à l'abscisse g.xCut. Axe horizontal z le long du plot (0 → L),
      dessiné compact : les deux extrémités sur Ls ≈ 1,5 m, ligne de coupure au milieu. */
@@ -1193,5 +1273,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, nomenKLE, barPath, dotPositions, outline };
 });

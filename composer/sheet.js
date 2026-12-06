@@ -567,39 +567,9 @@
       + T(cart[0] + 105, cart[1] + 162, S.projet.ouvrage || S.projet.nom || '', { fs: 5, a: 'middle' }) + '</g>') + fmtTag(cart);
     const X0 = FX0 + 4, X1 = cart[0] - GAP - 4, Y0 = FY0 + 4, Y1 = FY1 - 4, AW = X1 - X0, AH = Y1 - Y0;
     // ── nomenclature et récapitulatif (tableaux en mm papier), colonne de droite ──
-    const n_ = TXC.n, kq = n_ / 4.9, rowH = n_ * 1.9, kc = n_ / 9.5;   // kc : mm papier par px de croquis (texte des croquis à la hauteur normalisée)
-    const cols = [['N°', 10], ['Désignation', 105], ['Ø', 16], ['Nb / élém.', 22], ['Nb élém.', 17], ['Total', 18], ['Esp.', 16], ['L unit.', 20], ['Façonnage', 0], ['L tot. (m)', 22], ['Masse (kg)', 22]].map(([t, w]) => [t, w ? w * kq : 150 * kc + 4]);
-    const TW = cols.reduce((a, c) => a + c[1], 0), rh = Math.max(rowH, 40 * kc + 2), hh = rowH * 1.3;
-    const col = (id) => { const i = R.bars.findIndex((b) => b.id === id); return F.barColor(R.bars[i], i); };
-    const tab = (x0, y0) => {
-      let o = `<g data-tag="nomenclature">` + T(x0 + TW / 2, y0 + TXC.t, 'NOMENCLATURE DES ACIERS', { fs: TXC.t, a: 'middle', b: true });
-      let y = y0 + TXC.t * 1.6, x = x0;
-      o += R_(x0, y, TW, hh, 'fill:#f1f3f6;stroke:#1e1e1e;stroke-width:.35');
-      cols.forEach(([t, w]) => { o += T(x + w / 2, y + hh * 0.68, t, { fs: n_, a: 'middle', b: true }) + L(x, y, x, y + hh + R.rows.length * rh); x += w; });
-      o += L(x0 + TW, y, x0 + TW, y + hh + R.rows.length * rh); y += hh;
-      R.rows.forEach((row) => {
-        const b = R.bars.find((q) => q.id === row.barId) || {}, cells = [row.id, b.role || row.type, 'HA' + row.d, String(row.parElem), String(row.nbElem), String(row.total), row.kind === 'densite' ? row.esp + '/m²' : row.esp.toFixed(2), row.L.toFixed(2), '', row.Ltot.toFixed(1), row.masse.toFixed(1)];
-        x = x0; o += L(x0, y, x0 + TW, y, 0.2);
-        cells.forEach((c, j) => {
-          const w = cols[j][1];
-          if (j === 8) o += `<svg x="${(x + 2).toFixed(2)}" y="${(y + (rh - 40 * kc) / 2).toFixed(2)}" width="${(150 * kc).toFixed(2)}" height="${(40 * kc).toFixed(2)}" viewBox="0 0 150 40">${F.croquisSVG(row.shape, col(row.barId), 150, 40).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '')}</svg>`;
-          else o += T(j === 1 ? x + 1.5 : x + w / 2, y + rh / 2 + n_ * 0.36, j === 1 ? fit(c, w - 3, n_) : c, { fs: n_, a: j === 1 ? null : 'middle', b: j === 0 });
-          x += w;
-        });
-        y += rh;
-      });
-      o += L(x0, y, x0 + TW, y, 0.35);
-      // récapitulatif par diamètre
-      y += rowH; const rc = R.recap.lignes.filter((l) => l.masse > 0), cw = 30 * kq, lw = 40 * kq, RW = lw + cw * (rc.length + 1);
-      o += T(x0 + RW / 2, y + TXC.t, 'RÉCAPITULATIF DES ACIERS', { fs: TXC.t, a: 'middle', b: true }); y += TXC.t * 1.6;
-      [['HA Ø', (l) => String(l.d), 'TOTAL'], ['Poids (kg/ml)', (l) => l.ml.toFixed(3), ''], ['Longueur (m)', (l) => (l.longueur || 0).toFixed(1), R.recap.longueur.toFixed(1)], ['Poids (kg)', (l) => (l.masse || 0).toFixed(1), R.recap.total.toFixed(1)]].forEach(([lab, fn, tot], ri) => {
-        o += R_(x0, y, RW, rowH, ri === 0 ? 'fill:#f1f3f6;stroke:#1e1e1e;stroke-width:.3' : 'fill:none;stroke:#1e1e1e;stroke-width:.3') + T(x0 + 1.5, y + rowH * 0.66, lab, { fs: n_, b: ri === 0 || ri === 3 });
-        rc.forEach((l, j) => { o += L(x0 + lw + j * cw, y, x0 + lw + j * cw, y + rowH, 0.2) + T(x0 + lw + j * cw + cw / 2, y + rowH * 0.66, fn(l), { fs: n_, a: 'middle', b: ri === 0 || ri === 3 }); });
-        o += L(x0 + lw + rc.length * cw, y, x0 + lw + rc.length * cw, y + rowH, 0.3) + T(x0 + lw + rc.length * cw + cw / 2, y + rowH * 0.66, tot, { fs: n_, a: 'middle', b: true });
-        y += rowH;
-      });
-      return { svg: o + '</g>', h: y - y0, w: Math.max(TW, RW) };
-    };
+    const n_ = TXC.n;
+    const grpOf = (r) => { const k = parseInt(r.barId, 10); return k < 10 || k >= 30 ? (g.sems ? 'Semelles' : 'Radier') : k < 20 ? 'Piédroits' : 'Traverse'; };
+    const tab = (x0, y0) => { const K_ = F.nomenKLE(R.rows, R.recap, { n: n_, t: TXC.t, grp: grpOf, blocs: p.blocs }); return { svg: `<g data-tag="nomenclature" transform="translate(${x0.toFixed(2)} ${y0.toFixed(2)})">${K_.svg}</g>`, h: K_.h, w: K_.w }; };
     const tb0 = tab(0, 0), xt = X1 - tb0.w;
     s += tab(xt, Y0).svg;
     // ── vues ferraillées (moteur FERR) : rendues en unités du moteur, texte au corps normalisé, placées comme les vues du coffrage ──
