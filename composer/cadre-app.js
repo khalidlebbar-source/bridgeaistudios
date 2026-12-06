@@ -41,7 +41,7 @@
     if (step === 'ouv') h += box(txt('Nom du projet', 'projet.nom') + txt('Ouvrage', 'projet.ouvrage') + (D ? '' : sel('Usage', 'usage', Object.entries(C.CADRE_USAGES).filter(([k]) => k !== 'hydraulique')))
       + `<tr><td>Nombre d’ouvertures</td><td class="v" colspan="2"><div class="seg">${(P ? [1, 2, 3, 4] : [1, 2, 3, 4, 5, 6]).map((k) => `<button type="button" data-n="${k}" class="${c.n === k ? 'on' : ''}">${k}</button>`).join('')}</div></td></tr>`
       + (P ? '' : num('… ou saisir', 'cadre.n', ''))
-      + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Nombre de plots', 'cadre.nL', '')
+      + num('Ouverture libre O', 'cadre.O', 'm') + num('Hauteur libre H', 'cadre.H', 'm') + num('Longueur de l’ouvrage', 'cadre.Lo', 'm') + num('Biais φ (100 = droit)', 'cadre.biais', 'gr') + num('Nombre de plots', 'cadre.nL', '')
       + (P ? '' : num('Blocs juxtaposés', 'cadre.blocs', '', 'Ex. Tanger : 75 ouvertures = 15 blocs de 5 ouvertures.') + (c.blocs > 1 ? num('Joint entre blocs', 'cadre.jb', 'm') : '')));
     if (step === 'str') h += box('<tr class="grp"><td colspan="3">Épaisseurs</td></tr>' + num('Traverse', 'cadre.et', 'm') + (P ? '' : num('Radier', 'cadre.er', 'm')) + num('Piédroits de rive', 'cadre.ep', 'm') + (c.n > 1 ? num('Piédroits intermédiaires', 'cadre.ei', 'm') : '')
       + '<tr class="grp"><td colspan="3">Goussets</td></tr>' + num('Gousset supérieur', 'cadre.gs', 'm') + (P ? '' : num('Gousset inférieur', 'cadre.gi', 'm'))
@@ -123,7 +123,7 @@
   });
   function params() {
     const c = S.cadre, g = M.geo;
-    return [['Type', M.T.titre], ['Nombre d’ouvertures par bloc', c.n], ['Nombre de blocs', c.blocs], ['Ouverture libre', c.O, 'm'], ['Hauteur libre', c.H, 'm'], ['Longueur de l’ouvrage', c.Lo, 'm'],
+    return [['Type', M.T.titre], ['Nombre d’ouvertures par bloc', c.n], ['Nombre de blocs', c.blocs], ['Ouverture libre', c.O, 'm'], ['Hauteur libre', c.H, 'm'], ['Longueur de l’ouvrage', c.Lo, 'm'], ['Biais', c.biais, 'gr'],
       ['Traverse', c.et, 'm'], ['Radier', c.type === 'portique' ? '—' : c.er, 'm'], ['Piédroits de rive', c.ep, 'm'], ['Piédroits intermédiaires', c.ei, 'm'], ['Largeur d’un bloc', g.B, 'm'], ['Hauteur hors tout', g.Ht, 'm'],
       ['Remblai sur traverse', c.hr, 'm'], ['Têtes', c.tete.type], ['Dalles de transition', c.dt.on ? c.dt.L + ' m' : 'non']];
   }

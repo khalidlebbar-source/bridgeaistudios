@@ -86,7 +86,10 @@
     const zR = P ? 0 : c.er, zT = zR + c.H;                       // dessus radier (ou semelle), sous-face traverse
     const sem = P ? leg.map(([x, e], k) => { const Bs = Math.max(c.sem.B, e + 0.6), off = k === 0 ? -(Bs - e - c.sem.av) : k === n ? -c.sem.av : -(Bs - e) / 2; return { x: x + off, B: Bs, e: c.sem.e }; }) : [];
     const tete = c.tete, H1 = Ht + c.hr, cor = { b: 0.30, h: 0.30 };
-    const geo = { B, Ht, Wt, x0s, leg, zR, zT, sem, H1, cor, P };
+    /* biais φ (gr) : angle entre l'axe de l'ouvrage (piédroits, y) et l'axe de la voie portée (têtes). Les longueurs mesurées le long
+       des têtes sont multipliées par kb = 1/sin φ ; l'ouvrage est dessiné en plan et en 3D par cisaillement y' = y + (x − Wt/2)·cot φ. */
+    const phi = (c.biais || 100) * Math.PI / 200, kb = 1 / Math.sin(phi), cot = Math.abs(c.biais - 100) < 0.01 ? 0 : Math.cos(phi) / Math.sin(phi);
+    const geo = { B, Ht, Wt, x0s, leg, zR, zT, sem, H1, cor, P, kb, cot };
     // métrés : rows {p, t, f, o}
     const MT = [], add = (code, des, u, rows, key) => { rows = rows.filter((r) => r.f.every(isFinite) && Math.abs(r.f.reduce((a, b) => a * b, 1)) > 1e-9); if (!rows.length) return; MT.push({ code, des, u, key, rows, q: sum(rows.map((r) => r.f.reduce((a, b) => a * b, 1))) }); };
     const nb = c.blocs, Lo = c.Lo, ni = n - 1;
@@ -104,7 +107,7 @@
     if (cDT) bet.push({ p: 'Corbeaux', t: 'Corbeaux d’appui des dalles de transition 0,30 × 0,30', f: [2, cor.b * cor.h, Lo], o: '2 × section × longueur' });
     // têtes
     const nT = tete.type === 'aucune' ? 0 : 2;     // têtes amont et aval
-    if (c.par.on && c.hr >= 0.2) bet.push({ p: 'Parapets', t: 'Parapets en tête de traverse (amont et aval) ép. ' + frn(c.par.e) + ', hauteur ' + frn(c.hr), f: [2 * c.blocs, g0B(c, n), c.hr, c.par.e], o: 'Nbre × longueur × hauteur × épaisseur' });
+    if (c.par.on && c.hr >= 0.2) bet.push({ p: 'Parapets', t: 'Parapets en tête de traverse (amont et aval) ép. ' + frn(c.par.e) + ', hauteur ' + frn(c.hr), f: [2 * c.blocs, rnd3(g0B(c, n) * kb), c.hr, c.par.e], o: 'Nbre × longueur (le long de la tête) × hauteur × épaisseur' });
     const hm = (H1 + tete.H2) / 2;
     const rT = [];
     if (tete.type === 'aile') {
@@ -116,10 +119,10 @@
       rT.push({ p: 'Têtes', t: 'Murs en U' + (tete.ev > 0 ? ' évasés (' + frn(tete.ev) + ' gr)' : '') + ' (4) — ép. ' + frn(tete.e), f: [2 * nT, rnd3(Lw), hm, tete.e], o: 'Nbre × longueur développée × hauteur moyenne × épaisseur' });
       if (!P) rT.push({ p: 'Têtes', t: 'Radier des têtes' + (tete.ev > 0 ? ' (trapèze, largeur moyenne)' : ''), f: [nT, tete.La, rnd3(Wm), c.er], o: 'Nbre × longueur × largeur moyenne × épaisseur' });
       if (tete.ret > 0) rT.push({ p: 'Têtes', t: 'Retours des murs en about (4) ' + frn(tete.ret) + ' m, ép. ' + frn(tete.e), f: [2 * nT, tete.ret, tete.H2, tete.e], o: 'Nbre × longueur × hauteur × épaisseur' });
-      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × ' + frn(tete.hp || 0.8) + ' en extrémité de radier' + (tete.ret > 0 ? ', retours compris' : ''), f: [nT, rnd3(We + 2 * (tete.ret || 0)), 0.30, tete.hp || 0.8], o: 'Nbre × largeur × épaisseur × profondeur' });
+      if (tete.para) rT.push({ p: 'Têtes', t: 'Parafouilles 0,30 × ' + frn(tete.hp || 0.8) + ' en extrémité de radier' + (tete.ret > 0 ? ', retours compris' : ''), f: [nT, rnd3(We * kb + 2 * (tete.ret || 0)), 0.30, tete.hp || 0.8], o: 'Nbre × largeur × épaisseur × profondeur' });
     } else if (tete.type === 'soutenement') {
-      rT.push({ p: 'Têtes', t: 'Murs de soutènement en tête (voile) ép. ' + frn(tete.e), f: [nT, Wt + 2 * tete.La, hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
-      rT.push({ p: 'Têtes', t: 'Semelles des murs de soutènement ' + frn(tete.B) + ' × ' + frn(tete.es), f: [nT, Wt + 2 * tete.La, tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
+      rT.push({ p: 'Têtes', t: 'Murs de soutènement en tête (voile) ép. ' + frn(tete.e), f: [nT, rnd3(Wt * kb + 2 * tete.La), hm, tete.e], o: 'Nbre × longueur × hauteur moyenne × épaisseur' });
+      rT.push({ p: 'Têtes', t: 'Semelles des murs de soutènement ' + frn(tete.B) + ' × ' + frn(tete.es), f: [nT, rnd3(Wt * kb + 2 * tete.La), tete.B, tete.es], o: 'Nbre × longueur × largeur × épaisseur' });
     }
     const rDT = cDT ? [{ p: 'Dalles de transition', t: 'Dalles de transition ' + frn(c.dt.L) + ' × ' + frn(c.dt.e), f: [2, c.dt.L, c.dt.e, Lo], o: '2 × longueur × épaisseur × largeur' }] : [];
     add('1.1', 'Béton de l’ouvrage (' + TYPES[c.type].nom.toLowerCase() + ')', 'm³', bet, 'beton');
@@ -129,12 +132,12 @@
     const per = 2 * (c.H - gS - gI) + 2 * (c.O - gS - gI) + 2 * Math.SQRT2 * (gS + gI) - (P ? c.O : c.O - 2 * gI);   // intrados d'une ouverture, hors dessus du radier / sol
     const secA = sum(bet.filter((r) => /Traverse|Radier|Piédroits|Goussets/.test(r.p)).map((r) => r.f.reduce((a, b) => a * b, 1))) / Lo / nb;
     const rCS = [{ p: 'Ouvertures', t: 'Intrados des ouvertures (piédroits, sous-face de traverse, goussets)', f: [nb * n, per, Lo], o: 'Nbre d’ouvertures × développé × longueur' },
-      { p: 'Têtes', t: 'Faces de tête de l’ouvrage (amont et aval)', f: [2, nb, secA], o: '2 × Nbre de blocs × section du bloc' }];
-    if (rT.length) rCS.push({ p: 'Têtes', t: 'Parements vus des murs de tête', f: [tete.type === 'soutenement' ? nT : 2 * nT, tete.type === 'soutenement' ? Wt + 2 * tete.La : tete.La, hm], o: 'Nbre × longueur × hauteur moyenne' });
+      { p: 'Têtes', t: 'Faces de tête de l’ouvrage (amont et aval)' + (kb > 1.0001 ? ', biaises' : ''), f: [2, nb, rnd3(secA * kb)], o: kb > 1.0001 ? '2 × Nbre de blocs × section du bloc / sin φ' : '2 × Nbre de blocs × section du bloc' }];
+    if (rT.length) rCS.push({ p: 'Têtes', t: 'Parements vus des murs de tête', f: [tete.type === 'soutenement' ? nT : 2 * nT, tete.type === 'soutenement' ? rnd3(Wt * kb + 2 * tete.La) : tete.La, hm], o: 'Nbre × longueur × hauteur moyenne' });
     const rCO = [{ p: 'Piédroits', t: 'Faces extérieures des piédroits de rive', f: [2, Ht, Lo], o: '2 × hauteur × longueur' },
       { p: 'Traverse', t: 'Rives de traverse et de radier', f: [2, P ? c.et : c.et + c.er, Lo], o: '2 × épaisseurs × longueur' }];
     if (P) sem.forEach((s) => rCO.push({ p: 'Semelles', t: 'Rives de semelle', f: [2, s.e, Lo], o: '2 × épaisseur × longueur' }));
-    if (rT.length) rCO.push({ p: 'Têtes', t: 'Parements arrière des murs de tête', f: [tete.type === 'soutenement' ? nT : 2 * nT, tete.type === 'soutenement' ? Wt + 2 * tete.La : tete.La, hm], o: 'Nbre × longueur × hauteur moyenne' });
+    if (rT.length) rCO.push({ p: 'Têtes', t: 'Parements arrière des murs de tête', f: [tete.type === 'soutenement' ? nT : 2 * nT, tete.type === 'soutenement' ? rnd3(Wt * kb + 2 * tete.La) : tete.La, hm], o: 'Nbre × longueur × hauteur moyenne' });
     if (cDT) rCO.push({ p: 'Dalles de transition', t: 'Rives des dalles de transition', f: [2, 2 * (c.dt.L + Lo), c.dt.e], o: '2 × périmètre × épaisseur' });
     add('1.4', 'Coffrage soigné (parements vus)', 'm²', rCS, 'coffS');
     add('1.5', 'Coffrage ordinaire (parements enterrés)', 'm²', rCO, 'coffO');
@@ -153,10 +156,10 @@
     add('2.4', 'Remblai technique contigu', 'm³', [{ p: 'Remblai', t: 'Remblai derrière les piédroits de rive', f: [2, Math.max(2, 0.5 * H1), H1, Lo], o: '2 × largeur moyenne max(2 ; 0,5 H) × hauteur × longueur' }], 'remblai');
     // équipements
     add('3.1', 'Étanchéité (chape) sur traverse et faces enterrées', 'm²', [{ p: 'Traverse', t: 'Dessus de traverse', f: [Wt, Lo], o: 'largeur × longueur' }, { p: 'Piédroits', t: 'Faces enterrées des piédroits (badigeon)', f: [2, Ht, Lo], o: '2 × hauteur × longueur' }], 'etanch');
-    if (c.nL > 1 || nb > 1) add('3.2', 'Joints waterstop', 'm', [c.nL > 1 && { p: 'Joints', t: 'Joints de dilatation transversaux', f: [c.nL - 1, nb, 2 * (B + Ht)], o: 'Nbre de joints × Nbre de blocs × périmètre du bloc' }, nb > 1 && { p: 'Joints', t: 'Joints entre blocs', f: [nb - 1, 2 * Ht + 0, Lo / Lo, Lo], o: 'Nbre × 2 × hauteur × longueur' }].filter(Boolean).map((r) => (r.f.length === 4 ? Object.assign(r, { f: [r.f[0], 2 * Ht, r.f[3]] }) : r)), 'joint');
+    if (c.nL > 1 || nb > 1) add('3.2', 'Joints waterstop', 'm', [c.nL > 1 && { p: 'Joints', t: 'Joints de dilatation transversaux', f: [c.nL - 1, nb, rnd3(2 * (B * kb + Ht))], o: 'Nbre de joints × Nbre de blocs × périmètre du bloc' + (kb > 1.0001 ? ' (joints parallèles aux têtes)' : '') }, nb > 1 && { p: 'Joints', t: 'Joints entre blocs', f: [nb - 1, 2 * Ht + 0, Lo / Lo, Lo], o: 'Nbre × 2 × hauteur × longueur' }].filter(Boolean).map((r) => (r.f.length === 4 ? Object.assign(r, { f: [r.f[0], 2 * Ht, r.f[3]] }) : r)), 'joint');
     add('3.3', 'Drainage derrière les piédroits et les murs', 'm²', [{ p: 'Drainage', t: 'Nappe drainante + drain Ø160', f: [2, H1, Lo], o: '2 × hauteur × longueur' }], 'drain');
-    if (S.usage !== 'hydraulique') add('3.4', 'Garde-corps sur les têtes', 'm', [{ p: 'Têtes', t: 'Garde-corps en crête des têtes', f: [nT, Wt + (tete.type === 'aile' ? 2 * tete.La * Math.cos(tete.ang * Math.PI / 200) : 0)], o: 'Nbre de têtes × longueur' }], 'gc');
-    if (S.usage === 'hydraulique') add('3.5', 'Perrés maçonnés / enrochements amont et aval', 'm²', [{ p: 'Têtes', t: 'Protection du lit amont et aval', f: [nT, Wt + 2, 3.0], o: 'Nbre × (largeur + 2,00) × 3,00 m' }], 'perre');
+    if (S.usage !== 'hydraulique') add('3.4', 'Garde-corps sur les têtes', 'm', [{ p: 'Têtes', t: 'Garde-corps en crête des têtes', f: [nT, rnd3(Wt * kb + (tete.type === 'aile' ? 2 * tete.La * Math.cos(tete.ang * Math.PI / 200) : 0))], o: 'Nbre de têtes × longueur' }], 'gc');
+    if (S.usage === 'hydraulique') add('3.5', 'Perrés maçonnés / enrochements amont et aval', 'm²', [{ p: 'Têtes', t: 'Protection du lit amont et aval', f: [nT, rnd3(Wt * kb + 2), 3.0], o: 'Nbre × (largeur le long de la tête + 2,00) × 3,00 m' }], 'perre');
     const surf = Wt * Lo;
     return { S, T: { nom: TYPES[c.type].nom + (n > 1 ? ' ' + n + ' ouvertures' : ''), famille: 'cadre', titre: TYPES[c.type].titre }, geo, metres: MT, W: Wt, Ldeck: Lo, surf,
       travees: Array.from({ length: n }, () => c.O), warn: warnings(S, geo) };
@@ -342,6 +345,17 @@
     D.dv(P, Wt, 0, Lo, Wt + D.m(18) + (c.dt.on ? c.dt.L : 0));
     let ymax = Lo + (t.type === 'aucune' ? 0 : t.type === 'aile' ? t.La * Math.cos(a) : t.La) + 1;
     title(P, [Wt / 2, ymax + D.m(14)], 'VUE EN PLAN', ech);
+    if (g.cot) {   // ouvrage biais : têtes parallèles à la voie portée, piédroits suivant l'axe de l'ouvrage
+      const sh = (q) => [q[0], q[1] + (q[0] - Wt / 2) * g.cot];
+      P.forEach((q) => {
+        if (q.pts) q.pts = q.pts.map(sh);
+        if (q.k === 'dim' && q.dir === 'h') { const d = ((q.a[0] + q.b[0]) / 2 - Wt / 2) * g.cot; q.a = [q.a[0], q.a[1] + d]; q.b = [q.b[0], q.b[1] + d]; }   // cotes transversales : perpendiculaires aux piédroits
+        else { if (q.a) q.a = sh(q.a); if (q.b) q.b = sh(q.b); }
+        if (q.p && q.k !== 'title') q.p = sh(q.p);
+      });
+      let yt = -Infinity; P.forEach((q) => { if (q.pts) q.pts.forEach((v) => { yt = Math.max(yt, v[1]); }); });
+      P.forEach((q) => { if (q.k === 'title') { q.p = [Wt / 2, yt + D.m(14)]; q.sub2 = 'Biais ' + fr(c.biais, 1) + ' gr — ouverture biaise ' + fr(c.O * g.kb, 2) + ' m'; } });
+    }
     return { P, ech };
   }
 
@@ -513,6 +527,7 @@
         const same = o.every((k) => Math.abs(A.lo[k] - B.lo[k]) < 1e-4 && Math.abs(A.hi[k] - B.hi[k]) < 1e-4);
         if (o.every((k) => A.lo[k] >= B.lo[k] - 1e-4 && A.hi[k] <= B.hi[k] + 1e-4) && (d > 1e-4 || !(same && j < i))) { drop.add(i); break; } } });
     const F2 = F.filter((_, i) => !drop.has(i));
+    if (g.cot) F2.forEach((fc) => { fc.p = fc.p.map((q) => [q[0], q[1] + (q[0] - g.Wt / 2) * g.cot, q[2]]); });   // ouvrage biais
     const bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
     F2.forEach((fc) => fc.p.forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
     return { faces: F2, box: bx };
