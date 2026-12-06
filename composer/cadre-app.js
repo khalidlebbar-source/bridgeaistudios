@@ -65,6 +65,9 @@
     const T = [['plan', 'Plan de coffrage']].concat(S.cadre.type !== 'portique' ? [['ferr', 'Plan de ferraillage']] : [], [['3d', 'Vue 3D'], ['metre', 'Métré & estimation']]);
     if (view === 'ferr' && S.cadre.type === 'portique') view = 'plan';
     $('#bar').innerHTML = T.map(([k, l]) => `<button type="button" class="mtab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`).join('')
+      + (view === '3d' && can3F() ? '<span class="sep"></span><button type="button" class="btn' + (v3 === 'beton' ? ' on' : '') + '" data-cmd="v3:beton">Béton</button> <button type="button" class="btn' + (v3 === 'ferr' ? ' on' : '') + '" data-cmd="v3:ferr">Ferraillage</button>'
+        + (v3 === 'ferr' ? ' ' + [['radier', 'Radier'], ['piedroits', 'Piédroits'], ['traverse', 'Traverse']].map(([k, l]) => `<button type="button" class="btn${f3.hide[k] ? '' : ' on'}" data-cmd="f3:${k}" title="Afficher / masquer">${l}</button>`).join(' ')
+          + ` <button type="button" class="btn${f3.tranche ? ' on' : ''}" data-cmd="f3:tranche" title="Tranche de 1,50 m ou plot entier">${f3.tranche ? 'Tranche 1,50 m' : 'Plot entier'}</button>` : '') : '')
       + (view === 'ferr' && window.FERR ? '<span class="sep"></span><button type="button" class="btn" data-cmd="ferrDxf" title="DXF du moteur de ferraillage (calques KLE, barres cintrées)">DXF aciers (KLE)</button> <a class="btn" href="' + ferrLink() + '" target="_blank" rel="noopener" title="Changer un diamètre, un espacement, l’enrobage…">Modifier les aciers</a>' : '')
       + '<span class="sp"></span><a class="btn" href="composer.html">Nouveau</a> <label class="btn" style="margin-bottom:5px">Ouvrir<input type="file" accept=".json" id="openf" hidden></label> <button type="button" class="btn" data-cmd="json">Enregistrer</button> <button type="button" class="btn" data-cmd="jsonAs">Enregistrer sous</button> <span class="sep"></span><button type="button" class="btn" data-cmd="xls">Excel : détail des calculs + BPDE</button> <button type="button" class="btn" data-cmd="dxf">DXF (calques KLE)</button> <button type="button" class="btn" data-cmd="svg">SVG</button>';
   }
@@ -121,7 +124,14 @@
     else draw3D();
     if (MEP) MEP.bar();   // barre de mise en page : planche seulement
   }
-  function draw3D() { const host = $('#host'), w = Math.max(300, host.clientWidth || 900), h = Math.max(240, host.clientHeight || 600); host.innerHTML = C.render3D(C.cadre3D(M), cam, { width: w, height: h }); }
+  /* vue 3D : béton, ou ferraillage (dalots et cadres fermés) — filtres par élément et tranche de 1,50 m pour la lisibilité */
+  let v3 = 'beton'; const f3 = { hide: {}, tranche: true };
+  const can3F = () => S.cadre.type !== 'portique' && window.FERR && window.FERR.ferr3DSVG;
+  function draw3D() {
+    const host = $('#host'), w = Math.max(300, host.clientWidth || 900), h = Math.max(240, host.clientHeight || 600);
+    if (v3 === 'ferr' && can3F()) { const r = ferrRes(); host.innerHTML = window.FERR.ferr3DSVG('dalot', r.geom, r.bars, r.rows, cam, { width: w, height: h, hide: f3.hide, zmax: f3.tranche ? 1.5 : 0 }); return; }
+    host.innerHTML = C.render3D(C.cadre3D(M), cam, { width: w, height: h });
+  }
   let MEP = null;   // mise en page des vues de la planche (composer/mep.js)
   function recompute() { M = C.cadreCompute(S); S = M.S; save(); renderPC(); renderBar(); renderView(); }
 
@@ -148,6 +158,8 @@
     if (b.dataset.n) { S.cadre.n = +b.dataset.n; recompute(); return; }
     if (b.dataset.z != null) { const z = +b.dataset.z; zoom = z === 0 ? 1 : Math.max(0.5, Math.min(6, zoom * (z > 0 ? 1.4 : 1 / 1.4))); renderView(); return; }
     const cmd = b.dataset.cmd; if (!cmd) return;
+    if (cmd.startsWith('v3:')) { v3 = cmd.slice(3); renderBar(); draw3D(); return; }
+    if (cmd.startsWith('f3:')) { const k = cmd.slice(3); if (k === 'tranche') f3.tranche = !f3.tranche; else f3.hide[k] = !f3.hide[k]; renderBar(); draw3D(); return; }
     const ouv = (S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + fx(S.cadre.O, 2) + ' × ' + fx(S.cadre.H, 2) + ' m';
     if (cmd === 'xls') download('Metre-BPDE-' + slug() + '.xlsx', C.metreXLSX(M, C.cadreBPDE(M), { ouvrage: ouv, date: today(), labW: 'Largeur totale de l’ouvrage (m)', labL: 'Longueur de l’ouvrage (m)', labS: 'Surface (largeur × longueur)', labC: 'COÛT HT AU m² D’OUVRAGE', params: params() }), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
     else if (cmd === 'dxf') download((view === 'ferr' ? 'ferraillage-' : 'coffrage-') + slug() + '.dxf', C.sheetsDXF(view === 'ferr' && window.FERR ? [{ name: 'Plan de ferraillage — ' + M.T.nom, svg: ferrSheet() }] : [{ name: 'Plan de coffrage — ' + M.T.nom, svg: C.cadreSVG(M, { mise: S.mise && S.mise.plan, format: S.format, tgap: S.tgap }) }]), 'application/dxf');

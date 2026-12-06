@@ -382,6 +382,57 @@
     return sc;
   }
 
+  /* ───────── Rendu 3D du ferraillage (dalot) ─────────
+     Toutes les barres d'un plot, à leurs nombres réels : barres de la coupe transversale répétées à l'espacement le long du plot,
+     filants (points de la coupe) prolongés sur la longueur, U de fermeture des joints répartis sur la largeur ; béton en fantôme
+     (arêtes). Repère : x en travers (coupe), y le long du plot, z vertical. Biais : barres transversales parallèles aux têtes.
+     cam = { yaw, pitch, zoom, panX, panY } (comme la vue 3D de l'ouvrage) ; opt = { width, height, hide: { id: true } }. */
+  function ferr3DSVG(struct, g, bars, rows, cam, opt) {
+    opt = opt || {};
+    const L0 = g.L, L = opt.zmax ? Math.min(L0, opt.zmax) : L0, Bext = g.Bext, c = 0.05, hide = opt.hide || {};   // zmax : tranche du plot (lisibilité)
+    const grp = (id) => (+id < 10 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');
+    const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : -Math.cos(phi);
+    const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
+    const segs = [];   // { a, b, col, w }
+    const add = (pts, col, w, id) => { for (let i = 1; i < pts.length; i++) segs.push({ a: pts[i - 1], b: pts[i], col, w, id }); };
+    const rowN = (id) => { const r = rows.find((q) => q.barId === id); return r ? r.n : 0; };
+    bars.forEach((bar, i) => {
+      if (hide[bar.id] || hide[grp(bar.id)] || bar.kind === 'densite') return;
+      const col = barColor(bar, i), w = Math.max(1, F.encM(bar.d) * 120), pl = bar.place || {};
+      if (bar.kind === 'reparti' && pl.items && pl.items.length) {   // barres de la coupe, répétées le long du plot
+        const n = rowN(bar.id) || F.barCount(bar), e = bar.esp, z0 = (L0 - (n - 1) * e) / 2;
+        for (let k = 0; k < n; k++) { const z = z0 + k * e; if (z > L + 1e-9) break; pl.items.forEach((it) => add(it.pts.map((q) => W3(q[0], q[1], z)), col, w, bar.id)); }
+      } else if (bar.kind === 'filant' && pl.dots) {               // filants : le long du plot
+        const it = bar.longi && bar.longi.items && bar.longi.items[0], zs = it ? it.pts.map((q) => q[0]) : [c, L - c];
+        const za = Math.min(...zs), zb = Math.min(L, Math.max(...zs));
+        dotPositions(bar).forEach((pts) => pts.forEach((q) => add([W3(q[0], q[1], za), W3(q[0], q[1], zb)], col, w, bar.id)));
+      } else if (bar.longi && bar.longi.items && !pl.items) {      // U de fermeture des joints, répartis sur la largeur
+        const n = rowN(bar.id) || F.barCount(bar), x0 = c, x1 = Bext - c;
+        for (let k = 0; k < n; k++) { const x = n === 1 ? (x0 + x1) / 2 : x0 + (x1 - x0) * k / (n - 1); bar.longi.items.forEach((it2) => { if (it2.pts.every((q) => q[0] <= L + 1e-9)) add(it2.pts.map((q) => W3(x, q[1], q[0])), col, w, bar.id); }); }
+      }
+    });
+    // béton en fantôme : contours de la coupe aux deux extrémités du plot et arêtes longitudinales
+    const ol = outline(struct, g), ghost = [];
+    [ol.outer].concat(ol.holes).forEach((poly) => {
+      [0, L].forEach((z) => { const P = poly.concat([poly[0]]).map((q) => W3(q[0], q[1], z)); for (let i = 1; i < P.length; i++) ghost.push({ a: P[i - 1], b: P[i] }); });
+      poly.forEach((q) => ghost.push({ a: W3(q[0], q[1], 0), b: W3(q[0], q[1], L) }));
+    });
+    // projection (même caméra que la vue 3D de l'ouvrage)
+    const Wv = opt.width || 900, Hv = opt.height || 600;
+    const all = segs.concat(ghost), bx = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
+    all.forEach((sg) => [sg.a, sg.b].forEach((q) => { for (let k = 0; k < 3; k++) { bx[k] = Math.min(bx[k], q[k]); bx[k + 3] = Math.max(bx[k + 3], q[k]); } }));
+    const cx = (bx[0] + bx[3]) / 2, cy = (bx[1] + bx[4]) / 2, cz = (bx[2] + bx[5]) / 2;
+    const cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const diag = Math.hypot(bx[3] - bx[0], bx[4] - bx[1], bx[5] - bx[2]) || 1, k = Math.min(Wv, Hv * 1.6) / diag * 0.95 * (cam.zoom || 1);
+    const Pj = (q) => { const X = q[0] - cx, Y = q[1] - cy, Z = q[2] - cz, x1 = X * cyw - Y * syw, y1 = X * syw + Y * cyw; return [Wv / 2 + (cam.panX || 0) + x1 * k, Hv / 2 + (cam.panY || 0) - (Z * cp + y1 * sp) * k, y1 * cp - Z * sp]; };
+    const gl = ghost.map((sg) => { const a = Pj(sg.a), b = Pj(sg.b); return `M${a[0].toFixed(1)} ${a[1].toFixed(1)}L${b[0].toFixed(1)} ${b[1].toFixed(1)}`; }).join('');
+    const pr = segs.map((sg) => { const a = Pj(sg.a), b = Pj(sg.b); return { a, b, d: (a[2] + b[2]) / 2, col: sg.col, w: sg.w, id: sg.id }; }).sort((p1, p2) => p2.d - p1.d);
+    const kw = Math.max(0.6, Math.min(3, k / 120));
+    const lines = pr.map((q) => `<path data-bar="${q.id}" d="M${q.a[0].toFixed(1)} ${q.a[1].toFixed(1)}L${q.b[0].toFixed(1)} ${q.b[1].toFixed(1)}" stroke="${q.col}" stroke-width="${(q.w * kw).toFixed(2)}" stroke-linecap="round"/>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${Wv} ${Hv}" role="img" aria-label="Vue 3D du ferraillage"><rect width="${Wv}" height="${Hv}" fill="#fff"/>`
+      + `<path d="${gl}" fill="none" stroke="#9aa3b2" stroke-width="0.8" stroke-dasharray="5 3"/><g fill="none">${lines}</g></svg>`;
+  }
+
   /* ───────── Barres en coupe ───────── */
   /* ───────── Trajets cintrés ─────────
      Un trajet est une liste de sommets {p:[x,y], b} où b est le « bulge » DXF du segment
@@ -1121,5 +1172,5 @@
     return sc;
   }
 
-  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, barPath, dotPositions, outline };
+  return { COLORS, ACI_WEB, barColor, rayHit, Scene, bounds, longiScene, planFerrScene, ferr3DSVG, toSVG, fitScale, fitRender, filletPath, samplePath, pathLength, arcPts, coffrageScene, secondScene, ferraillageScene, croquisGeom, croquisSVG, barPath, dotPositions, outline };
 });
