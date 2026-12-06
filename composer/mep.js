@@ -1,6 +1,7 @@
 /* BridgeAI Studios — Bridge Composer : MISE EN PAGE DES PLANCHES (commune à tous les types d'ouvrages).
  * Sur une planche, chaque vue (svg.zone[data-vid]) peut être déplacée à la souris, recevoir une échelle imposée, et être
  * alignée sur une autre (hauts, centres sur une horizontale ou une verticale, bords gauches, même échelle).
+ * Alignement comme PowerPoint (gauche, centre, droite, haut, milieu, bas, distribuer) et repères magnétiques au déplacement.
  * Échelle : liste, ou boutons − / + (touches − / +). Rotation : le titre de la vue reste horizontal, au-dessus de la vue.
  * Les réglages sont rangés dans le projet : S.mise[clé de planche][id de vue] = { dx, dy (mm), e (échelle 1/e), r (angle) },
  * et repris par sheet.js (place / placePair) pour l'affichage comme pour les exports SVG, DXF et PDF. */
@@ -37,6 +38,18 @@
         const xs = P.map((q) => q[0]), ys = P.map((q) => q[1]); return { x: Math.min(...xs), y: Math.min(...ys), w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys) };
       } catch (e) { return { x: +z.getAttribute('x'), y: +z.getAttribute('y'), w: +z.getAttribute('width'), h: +z.getAttribute('height') }; }
     };
+    function guides(gl) {
+      const rt = o.root(); if (!rt) return;
+      rt.querySelectorAll('.mepguide').forEach((n) => n.remove());
+      const vb = (rt.getAttribute('viewBox') || '0 0 1189 841').split(/\s+/).map(Number);
+      gl.forEach(([d, t]) => {
+        const l = document.createElementNS('http://www.w3.org/2000/svg', 'line'); l.setAttribute('class', 'mepguide');
+        if (d === 'v') { l.setAttribute('x1', t); l.setAttribute('x2', t); l.setAttribute('y1', vb[1]); l.setAttribute('y2', vb[1] + vb[3]); }
+        else { l.setAttribute('y1', t); l.setAttribute('y2', t); l.setAttribute('x1', vb[0]); l.setAttribute('x2', vb[0] + vb[2]); }
+        l.setAttribute('style', 'stroke:#e0387a;stroke-width:1px;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none');
+        rt.appendChild(l);
+      });
+    }
     const cur = (vid) => { const m = S().mise && S().mise[o.key()]; return (m && m[vid]) || {}; };
     function set(vid, v) {
       const s = S(), k = o.key(); s.mise = s.mise || {}; s.mise[k] = s.mise[k] || {};
@@ -57,12 +70,17 @@
       if (!on) { b.innerHTML = '<button type="button" data-mep="on" title="Déplacer les vues, choisir leur échelle, les aligner">✥ Mise en page</button>'; return; }
       const z0 = sel.length ? zoneOf(sel[0]) : null, ech = z0 ? +z0.dataset.ech : 0;
       let h = '<b>Mise en page</b>';
-      if (!sel.length) h += '<span>Glissez une vue pour la déplacer · cliquez-la pour la sélectionner (Maj : plusieurs)</span>';
+      if (!sel.length) h += '<span>Glissez une vue pour la déplacer (repères d’alignement magnétiques) · cliquez-la pour la sélectionner (Maj ou Ctrl : plusieurs)</span>';
+      else if (sel.length === 1) h += '<span>Maj ou Ctrl + clic sur une autre vue pour les aligner</span>';
       else {
         h += `<button type="button" data-mep="ech:-1" title="Réduire : échelle inférieure (touche −)">−</button><label>Échelle 1/<select data-mep="ech">${(ECHS.includes(ech) ? ECHS : ECHS.concat(ech).sort((a, c) => a - c)).map((e) => `<option value="${e}"${e === ech ? ' selected' : ''}>${e}</option>`).join('')}</select></label><button type="button" data-mep="ech:1" title="Agrandir : échelle supérieure (touche +)">+</button>`;
         const r0 = cur(sel[0]).r || 0;
         h += `<span class="sep"></span><button type="button" data-mep="rot:90" title="Tourner de 90° (sens trigonométrique)">⟲ 90°</button><button type="button" data-mep="rot:-90" title="Tourner de 90° (sens horaire)">⟳ 90°</button><label>Angle <input type="number" data-mep="ang" value="${r0}" step="1" style="width:58px"> °</label>`;
-        if (sel.length > 1) h += '<span class="sep"></span><button type="button" data-mep="al:top" title="Aligner les hauts sur la première vue choisie">⤒ Hauts</button><button type="button" data-mep="al:cy" title="Centres sur une même horizontale (première vue)">⇹ Horizontale</button><button type="button" data-mep="al:cx" title="Centres sur une même verticale (première vue)">⇅ Verticale</button><button type="button" data-mep="al:left" title="Aligner les bords gauches">⇤ Gauches</button><button type="button" data-mep="al:ech" title="Même échelle que la première vue">= Échelle</button><button type="button" data-mep="al:rot" title="Même angle que la première vue">= Angle</button>';
+        if (sel.length > 1) h += '<span class="sep"></span><span>Aligner</span>'
+          + '<button type="button" data-mep="al:left" title="Aligner à gauche">⇤ Gauche</button><button type="button" data-mep="al:cx" title="Centrer (sur une même verticale)">⇅ Centre</button><button type="button" data-mep="al:right" title="Aligner à droite">⇥ Droite</button>'
+          + '<button type="button" data-mep="al:top" title="Aligner en haut">⤒ Haut</button><button type="button" data-mep="al:cy" title="Aligner au milieu (sur une même horizontale)">⇹ Milieu</button><button type="button" data-mep="al:bottom" title="Aligner en bas">⤓ Bas</button>'
+          + (sel.length > 2 ? '<button type="button" data-mep="al:dh" title="Distribuer horizontalement (espaces égaux)">↔ Distribuer</button><button type="button" data-mep="al:dv" title="Distribuer verticalement (espaces égaux)">↕ Distribuer</button>' : '')
+          + '<button type="button" data-mep="al:ech" title="Même échelle que la première vue choisie">= Échelle</button><button type="button" data-mep="al:rot" title="Même angle que la première vue choisie">= Angle</button>';
         h += '<span class="sep"></span><button type="button" data-mep="reset" title="Position et échelle automatiques">Réinitialiser</button>';
       }
       h += '<span class="sp"></span><button type="button" data-mep="resetAll" title="Mise en page automatique de toute la planche">Tout réinitialiser</button><button type="button" data-mep="off" class="on">Terminer</button>';
@@ -78,16 +96,23 @@
       if (c.startsWith('rot:')) { const d = +c.slice(4); sel.forEach((v) => { let r = ((cur(v).r || 0) + d) % 360; if (r > 180) r -= 360; if (r <= -180) r += 360; set(v, { r }); }); o.redraw(); return; }
       if (c === 'resetAll') { if (S().mise) delete S().mise[o.key()]; sel = []; o.redraw(); return; }
       if (c.startsWith('al:') && sel.length > 1) {
-        const z0 = zoneOf(sel[0]); if (!z0) return;
-        const ref = zBox(z0), how = c.slice(3), e0 = +z0.dataset.ech;
-        sel.slice(1).forEach((v) => {
-          const z = zoneOf(v); if (!z) return;
-          if (how === 'ech') { set(v, { e: e0 }); return; }
-          if (how === 'rot') { set(v, { r: cur(sel[0]).r || 0 }); return; }
-          const q = zBox(z), p = cur(v);
-          const ddx = how === 'cx' ? (ref.x + ref.w / 2) - (q.x + q.w / 2) : how === 'left' ? ref.x - q.x : 0;
-          const ddy = how === 'cy' ? (ref.y + ref.h / 2) - (q.y + q.h / 2) : how === 'top' ? ref.y - q.y : 0;
-          set(v, { dx: +((p.dx || 0) + ddx).toFixed(2), dy: +((p.dy || 0) + ddy).toFixed(2) });
+        const how = c.slice(3), z0 = zoneOf(sel[0]); if (!z0) return;
+        if (how === 'ech') { const e0 = +z0.dataset.ech; sel.slice(1).forEach((v) => set(v, { e: e0 })); o.redraw(); return; }
+        if (how === 'rot') { sel.slice(1).forEach((v) => set(v, { r: cur(sel[0]).r || 0 })); o.redraw(); return; }
+        /* comme PowerPoint : alignement sur l'emprise de la sélection (bord le plus à gauche, le plus haut…, centre de l'ensemble) */
+        const B = sel.map((v) => { const z = zoneOf(v); return z ? { v, b: zBox(z) } : null; }).filter(Boolean);
+        const L = Math.min(...B.map((q) => q.b.x)), R = Math.max(...B.map((q) => q.b.x + q.b.w)), T = Math.min(...B.map((q) => q.b.y)), Bo = Math.max(...B.map((q) => q.b.y + q.b.h));
+        const mv_ = (q, ddx, ddy) => { const p = cur(q.v); set(q.v, { dx: +((p.dx || 0) + ddx).toFixed(2), dy: +((p.dy || 0) + ddy).toFixed(2) }); };
+        if (how === 'dh' || how === 'dv') {
+          const H = how === 'dh', S_ = B.slice().sort((a, b) => (H ? a.b.x - b.b.x : a.b.y - b.b.y));
+          const tot = S_.reduce((a, q) => a + (H ? q.b.w : q.b.h), 0), gap = ((H ? R - L : Bo - T) - tot) / (S_.length - 1);
+          let pos = H ? L : T;
+          S_.forEach((q) => { if (H) mv_(q, pos - q.b.x, 0); else mv_(q, 0, pos - q.b.y); pos += (H ? q.b.w : q.b.h) + gap; });
+        } else B.forEach((q) => {
+          const b = q.b;
+          const ddx = how === 'left' ? L - b.x : how === 'right' ? R - (b.x + b.w) : how === 'cx' ? (L + R) / 2 - (b.x + b.w / 2) : 0;
+          const ddy = how === 'top' ? T - b.y : how === 'bottom' ? Bo - (b.y + b.h) : how === 'cy' ? (T + Bo) / 2 - (b.y + b.h / 2) : 0;
+          if (ddx || ddy) mv_(q, ddx, ddy);
         });
         o.redraw();
       }
@@ -117,7 +142,8 @@
       ev.stopImmediatePropagation(); ev.preventDefault();
       const m = rt.getScreenCTM();
       const g = z.parentNode && z.parentNode.classList && z.parentNode.classList.contains('vrot') ? z.parentNode : null;
-      mv = { z, g, t0: g ? g.getAttribute('transform') : '', vid: z.dataset.vid, x: ev.clientX, y: ev.clientY, k: 1 / Math.hypot(m.a, m.b), x0: +z.getAttribute('x'), y0: +z.getAttribute('y'), moved: false, shift: ev.shiftKey, dx: 0, dy: 0 };
+      mv = { z, g, t0: g ? g.getAttribute('transform') : '', vid: z.dataset.vid, x: ev.clientX, y: ev.clientY, k: 1 / Math.hypot(m.a, m.b), x0: +z.getAttribute('x'), y0: +z.getAttribute('y'), moved: false, shift: ev.shiftKey || ev.ctrlKey || ev.metaKey, dx: 0, dy: 0,
+        others: zones().filter((q) => q !== z).map(zBox), me: zBox(z) };
       o.cont.setPointerCapture(ev.pointerId);
     }, true);
     o.cont.addEventListener('pointermove', (ev) => {
@@ -126,11 +152,24 @@
       if (!mv.moved && Math.hypot(ev.clientX - mv.x, ev.clientY - mv.y) < 4) return;
       mv.moved = true;
       mv.dx = (ev.clientX - mv.x) * mv.k; mv.dy = (ev.clientY - mv.y) * mv.k;
+      /* repères magnétiques : bords et centres alignés sur ceux des autres vues (Alt : sans aimantation) */
+      const gl = [], tol = 8 * mv.k;
+      if (!ev.altKey) {
+        const b = mv.me, xs = (q) => [q.x, q.x + q.w / 2, q.x + q.w], ys = (q) => [q.y, q.y + q.h / 2, q.y + q.h];
+        let bx = null, by = null;
+        mv.others.forEach((q) => {
+          xs({ x: b.x + mv.dx, w: b.w }).forEach((a) => xs(q).forEach((t) => { const d = t - a; if (Math.abs(d) <= tol && (!bx || Math.abs(d) < Math.abs(bx.d))) bx = { d, t }; }));
+          ys({ y: b.y + mv.dy, h: b.h }).forEach((a) => ys(q).forEach((t) => { const d = t - a; if (Math.abs(d) <= tol && (!by || Math.abs(d) < Math.abs(by.d))) by = { d, t }; }));
+        });
+        if (bx) { mv.dx += bx.d; gl.push(['v', bx.t]); }
+        if (by) { mv.dy += by.d; gl.push(['h', by.t]); }
+      }
+      guides(gl);
       if (mv.g) mv.g.setAttribute('transform', `translate(${mv.dx.toFixed(2)} ${mv.dy.toFixed(2)}) ${mv.t0}`);
       else { mv.z.setAttribute('x', (mv.x0 + mv.dx).toFixed(2)); mv.z.setAttribute('y', (mv.y0 + mv.dy).toFixed(2)); }
     }, true);
     o.cont.addEventListener('pointerup', (ev) => {
-      if (!mv) return; const d = mv; mv = null; ev.stopImmediatePropagation();
+      if (!mv) return; const d = mv; mv = null; ev.stopImmediatePropagation(); guides([]);
       if (d.moved) {
         const p = cur(d.vid);
         set(d.vid, { dx: +((p.dx || 0) + d.dx).toFixed(2), dy: +((p.dy || 0) + d.dy).toFixed(2) });

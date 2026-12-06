@@ -58,6 +58,29 @@
     return `<g class="vrot" transform="rotate(${-r} ${cx.toFixed(2)} ${cy.toFixed(2)})">${svg}</g>`;
   }
   const retitle = (sc, e) => (sc && sc.P ? Object.assign({}, sc, { P: sc.P.map((q) => (q.k === 'title' && q.sub ? Object.assign({}, q, { sub: q.sub.replace(/1\/\d+/, '1/' + e) }) : q)) }) : sc);
+  /* quart de tour d'une scène (sens horaire à l'écran) : l'axe vertical passe à l'horizontale ; textes gardés lisibles, titre replacé au-dessus */
+  function quarter(sc) {
+    if (!sc) return sc;
+    const R_ = (q) => [q[1], -q[0]];
+    const P = sc.P.map((q) => {
+      q = Object.assign({}, q);
+      if (q.k === 'poly') q.pts = q.pts.map(R_);
+      else if (q.k === 'dim') { q.a = R_(q.a); q.b = R_(q.b); if (q.dir === 'h') q.dir = 'v'; else { q.dir = 'h'; q.off = -q.off; } }
+      else if (q.k === 'brk') { q.a = R_(q.a); q.b = R_(q.b); }
+      else if (q.k === 'circ' || q.k === 'line') { if (q.c) q.c = R_(q.c); if (q.a) q.a = R_(q.a); if (q.b) q.b = R_(q.b); }
+      else if (q.k === 'text') {
+        q.p = R_(q.p); let r = (q.rot || 0) + 90;
+        if (r > 90) { r -= 180; q.anchor = q.anchor === 'start' ? 'end' : q.anchor === 'end' ? 'start' : q.anchor; }
+        q.rot = r || undefined;
+      } else if (q.k === 'title') q.p = R_(q.p);
+      return q;
+    });
+    let x0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    P.forEach((q) => { if (q.k === 'poly') q.pts.forEach((v) => { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); y1 = Math.max(y1, v[1]); }); });
+    const off = 14 * (sc.ech || 100) / 1000;
+    P.forEach((q) => { if (q.k === 'title') q.p = [(x0 + x1) / 2, y1 + off]; });
+    return Object.assign({}, sc, { P });
+  }
   function place(make, box, scales, id, opt, tag) {
     const [bx, by, bw, bh] = box;
     const ov = (opt && opt.mise && opt.mise[id]) || {};
@@ -78,16 +101,17 @@
   }
 
   /* élévation et vue en plan : même échelle, abscisses alignées (axe de C0 sur la même verticale) */
-  function placePair(mk1, box1, mk2, box2, scales, opt) {
-    const mise = (opt && opt.mise) || {}, eo = (mise.zl && mise.zl.e) || (mise.zp && mise.zp.e);
+  function placePair(mk1, box1, mk2, box2, scales, opt, ids) {
+    const [[V1, G1], [V2, G2]] = ids || [['zl', 'travees'], ['zp', 'trace']];
+    const mise = (opt && opt.mise) || {}, eo = (mise[V1] && mise[V1].e) || (mise[V2] && mise[V2].e);
     if (eo) { scales = [eo]; const m1 = mk1, m2 = mk2; mk1 = (e) => retitle(m1(e), e); mk2 = (e) => retitle(m2(e), e); }
     const bx = box1[0], bw = Math.min(box1[2], box2[2]), Y0 = box1[1], Htot = box2[1] + box2[3] - box1[1];
     let r = null;
     for (const e of scales) {
-      const R2 = [[mk1(e), box1, 'zl', 'travees'], [mk2(e), box2, 'zp', 'trace']].map(([sc, box, id, tag]) => {
+      const R2 = [[mk1(e), box1, V1, G1], [mk2(e), box2, V2, G2]].map(([sc, box, id, tag]) => {
         const svg = C.toSVG(sc, { scale: K * 1000 / e, kp: K, pad: 2 * K, id, dims: opt.dims !== false });
         const vb = svg.match(/viewBox="([^"]+)"/)[1].split(/\s+/).map(Number), ox = +(svg.match(/data-ox="([^"]+)"/) || [0, 0])[1];
-        return { svg, vb, off: (ox - vb[0]) / K, w: vb[2] / K, h: vb[3] / K, box, tag };
+        return { svg, vb, off: (ox - vb[0]) / K, w: vb[2] / K, h: vb[3] / K, box, tag, vid: id };
       });
       const A = Math.max(R2[0].off, R2[1].off), U = Math.max(...R2.map((q) => A - q.off + q.w));
       r = { R2, A, U, e };
@@ -98,7 +122,7 @@
     const slack = Math.max(0, Htot - GAP - (r.R2[0].h + r.R2[1].h) * k) / 3;
     let yc = Y0 + slack;
     const out = r.R2.map((q) => {
-      const vid = q.tag === 'travees' ? 'zl' : 'zp', o = mise[vid] || {};
+      const vid = q.vid, o = mise[vid] || {};
       const w = q.w * k, h = q.h * k, x = X0 + (r.A - q.off) * k + (o.dx || 0), y = yc + (o.dy || 0); yc += h + GAP + slack;
       return rot(q.svg.replace(/^<svg[^>]*>/, `<svg x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" viewBox="${q.vb.join(' ')}" preserveAspectRatio="xMidYMid meet" overflow="visible" class="zone" data-tag="${q.tag}" data-vid="${vid}" data-ech="${r.e}"><rect x="${q.vb[0]}" y="${q.vb[1]}" width="${q.vb[2]}" height="${q.vb[3]}" style="fill:transparent;stroke:none"/>`), o.r, x, y, w, h, q.vb);
     }).join('');
@@ -469,11 +493,13 @@
     const SL = [20, 25, 50, 75, 100, 125, 150, 200, 250, 300, 400, 500, 750, 1000, 1250, 1500, 2000, 2500];
     const from = (e0) => SL.filter((e) => e >= e0);
     const go = (make, box, scales, id, tag) => { if (!make(scales[0])) return 0; const r = place((e) => make(e), box, scales, id, opt, tag); s += r.svg; return r.ech; };
-    const wl = 0.42 * AW;
-    go((e) => V.vp(M, { ech: e }), [X0, Y0, wl, AH], from(100), 'kv', 'vp');
-    go((e) => V.cl(M, { ech: e }), [X0 + wl + 2 * GAP, Y0, AW - wl - 2 * GAP, 0.44 * AH], from(100), 'kl', 'cl');
-    go((e) => V.ct(M, { ech: e }), [X0 + wl + 2 * GAP, Y0 + 0.46 * AH, AW - wl - 2 * GAP, 0.54 * AH], from(50), 'kt', 'ct');
-    const small = [[V.el, from(100), 'ke'], [V.cm, from(50), 'km'], [V.dt, from(20), 'kd']].filter(([f]) => f(M, { ech: 50 }));
+    /* première mise en page, comme sur les plans : coupe longitudinale en haut, vue en plan dessous (même échelle, axes alignés),
+       coupe transversale à droite ; chaque vue à la plus grande échelle normalisée qui tient, pour remplir la planche */
+    const wl = 0.55 * AW, xr = X0 + wl + 3 * GAP, wr = X1 - xr;
+    const pr = placePair((e) => V.cl(M, { ech: e }), [X0, Y0, wl, 0.40 * AH], (e) => quarter(V.vp(M, { ech: e })), [X0, Y0 + 0.40 * AH + GAP, wl, 0.60 * AH - GAP], from(20), opt, [['kl', 'cl'], ['kv', 'vp']]);
+    s += pr.svg;
+    go((e) => V.ct(M, { ech: e }), [xr, Y0, wr, AH], from(20), 'kt', 'ct');
+    const small = [[V.el, from(20), 'ke'], [V.cm, from(20), 'km'], [V.dt, from(20), 'kd']].filter(([f]) => f(M, { ech: 50 }));
     if (small.length) { const y0 = Y0, hh = (topN - nh - GAP - y0) / small.length; small.forEach(([f, sc, id], k) => go((e) => f(M, { ech: e }), [cart[0], y0 + k * hh, 210, hh - GAP], sc, id, id)); }
     return s + '</svg>';
   }
