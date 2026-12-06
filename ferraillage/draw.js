@@ -405,7 +405,7 @@
     opt = opt || {};
     const L0 = g.L, L = opt.zmax ? Math.min(L0, opt.zmax) : L0, Bext = g.Bext, c = 0.05, hide = opt.hide || {};   // zmax : tranche du plot (lisibilité)
     const grp = (id) => (+id < 10 || +id >= 30 ? 'radier' : +id < 20 ? 'piedroits' : 'traverse');   // radier ou semelles (portique : 1-7, 31-37)
-    const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : -Math.cos(phi);
+    const phi = (g.biais || 100) * Math.PI / 200, sb = Math.sin(phi), cs = Math.abs((g.biais || 100) - 100) < 0.01 ? 0 : Math.cos(phi);   // même sens de biais que la vue 3D du béton (y' = y + x·cot φ)
     const W3 = (xs, ys, z) => [xs * sb, z + xs * cs, ys];   // coupe (xs le long des têtes, ys vertical) + position z le long de l'axe → monde
     // copies : ensemble de l'ouvrage — plots successifs (dz) et blocs juxtaposés (dxs, le long des têtes) ; [[0, 0]] = un plot
     const copies = opt.copies && opt.copies.length ? opt.copies : [[0, 0]];
