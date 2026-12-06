@@ -900,8 +900,8 @@
     }
     if (COT) {
       if (R.piq) {   // vue d'ensemble, puis détail d'une culée et d'une pile (numéros des pieux lisibles)
-        const H1 = (Y1 - Y0) * 0.42; putV(view((u) => F.piqScene(g, u), 'VUE EN PLAN — POINTS DE PIQUETAGE'), [X0, Y0, wv, H1], [200, 250, 500, 750, 1000, 1500, 2000, 2500], 'pq', 'ferrP');
-        const det = [g.sup[0], g.sup.find((q) => /^P/.test(q.id))].filter(Boolean);
+        const H1 = (Y1 - Y0) * (g.sup.some((q) => q.pieux.length) ? 0.42 : 1); putV(view((u) => F.piqScene(g, u), 'VUE EN PLAN — POINTS DE PIQUETAGE'), [X0, Y0, wv, H1], [200, 250, 500, 750, 1000, 1500, 2000, 2500], 'pq', 'ferrP');
+        const det = [g.sup.find((q) => /^C/.test(q.id) && q.pieux.length), g.sup.find((q) => /^P/.test(q.id) && q.pieux.length)].filter(Boolean);   // détails cotés des appuis sur pieux
         det.forEach((q, i) => { const pts = [q.a1, q.a2].concat(q.pieux.map((k) => k.P)), xs = pts.map((a) => a[0]), ys = pts.map((a) => a[1]), ox = Math.min(...xs) - 4, oy = Math.min(...ys) - 4;
           const gd = { axe: [[Math.min(...xs) - 3, q.P[1] + (Math.min(...xs) - 3 - q.P[0]) * (g.axe[1][1] - g.axe[0][1]) / ((g.axe[1][0] - g.axe[0][0]) || 1)], [Math.max(...xs) + 3, q.P[1] + (Math.max(...xs) + 3 - q.P[0]) * (g.axe[1][1] - g.axe[0][1]) / ((g.axe[1][0] - g.axe[0][0]) || 1)]], sup: [q], ox, oy, det: true };
           putV(view((u) => F.piqScene(gd, u), 'DÉTAIL — ' + (/^C/.test(q.id) ? 'CULÉE ' : 'PILE ') + q.id), [X0 + i * wv / det.length, Y0 + H1 + GAP, wv / det.length - GAP, Y1 - Y0 - H1 - GAP], [50, 75, 100, 125, 200], 'pd' + i, 'ferrP'); });
