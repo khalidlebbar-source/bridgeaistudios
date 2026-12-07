@@ -1414,12 +1414,19 @@
       const S0 = pickBars(AsS, [25, 32], 4, wb, 0.10, 0.125), I0 = pickBars(AsI, [20, 25, 32], 4, wb, 0.10, 0.125);
       const dS = ov(dMap, '1', S0.d), dI = ov(dMap, '2', I0.d), mS = encM(dS), mI = encM(dI), yS = h - c - mCd - mS / 2, yI = c + mCd + mI / 2, lr = r3(Math.min(h - 2 * c, 0.5));
       const xsS = c + mCd + mS / 2, xsI = c + mCd + mI / 2;
-      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers supérieurs (M− = ' + Math.round(Mm) + ' kN·m)', d: dS, kind: 'unite', count: S0.n, mult: 1,
-        segs: [{ l: lr, a: -90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xsS, yS], [b - xsS, yS]] }], tag: -1 },
-        el: { lines: [[c, yS - lr, c, yS, L - c, yS, L - c, yS - lr]] } });
-      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers inférieurs (M+ = ' + Math.round(Mp) + ' kN·m)', d: dI, kind: 'unite', count: I0.n, mult: 1,
-        segs: [{ l: lr, a: 90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: -90 }], hooks: [0, 0], sides: [1, -1], place: { dots: [{ mode: 'poly', pts: [[xsI, yI], [b - xsI, yI]] }], tag: 1 },
-        el: { lines: [[c + 0.02, yI + lr, c + 0.02, yI, L - c - 0.02, yI, L - c - 0.02, yI + lr]] } });
+      // KLE : espacement libre ≥ max(1,5 Ø ; 2 cm) — au-delà, aciers disposés en plusieurs lits (entraxe vertical Ø + max(Ø ; 25 mm)), bras de levier recalculé au centre de gravité des lits
+      const lits = (d, n0, Mreq, Amin) => { const lim = Math.max(1.5 * d, 20), nPer = Math.max(2, Math.floor((wb * 1000 + lim) / (d + lim))), dy = (d + Math.max(d, 25)) / 1000, A1 = Math.PI * d * d / 4e6; let n = n0, k = 1;
+        for (let it = 0; it < 8; it++) { k = Math.ceil(n / nPer); const yG = dy * (k - 1) / 2, need = Math.max(Mreq / (0.9 * (dd - yG) * 435e3), Amin), nN = Math.max(n0, Math.ceil(need / A1)); if (nN <= n) break; n = nN; }
+        k = Math.ceil(n / nPer); const per = []; for (let j = 0; j < k; j++) per.push(Math.min(nPer, n - j * nPer)); return { n, k, per, dy }; };
+      const LS = lits(dS, S0.n, Mm, 0.0040 * b * h), LI = lits(dI, I0.n, Mp, 0.0015 * b * h);
+      const rowDots = (Q, y0, sg, xs0) => Q.per.map((nj, j) => ({ mode: 'list', pts: Array.from({ length: nj }, (_, i) => [r3(nj === 1 ? b / 2 : xs0 + (b - 2 * xs0) * i / (nj - 1)), r3(y0 + sg * j * Q.dy)]) }));
+      const txtL = (Q) => (Q.k > 1 ? ' en ' + Q.k + ' lits (' + Q.per.join(' + ') + ')' : '');
+      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers supérieurs' + txtL(LS) + ' (M− = ' + Math.round(Mm) + ' kN·m)', d: dS, kind: 'unite', count: LS.n, mult: 1, lits: LS.k, perLit: LS.per, Mm, Mp,
+        segs: [{ l: lr, a: -90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: 90 }], hooks: [0, 0], sides: [1, -1], place: { dots: LS.k > 1 ? rowDots(LS, yS, -1, xsS) : [{ mode: 'poly', pts: [[xsS, yS], [b - xsS, yS]] }], tag: -1 },
+        el: { lines: LS.per.map((_, j) => { const y = r3(yS - j * LS.dy); return [c + 0.02 * j, y - lr, c + 0.02 * j, y, L - c - 0.02 * j, y, L - c - 0.02 * j, y - lr]; }) } });
+      mk({ grp: 'ARMATURES PRINCIPALES', role: 'Aciers inférieurs' + txtL(LI) + ' (M+ = ' + Math.round(Mp) + ' kN·m)', d: dI, kind: 'unite', count: LI.n, mult: 1, lits: LI.k, perLit: LI.per,
+        segs: [{ l: lr, a: 90 }, { l: r3(L - 2 * c), a: 0 }, { l: lr, a: -90 }], hooks: [0, 0], sides: [1, -1], place: { dots: LI.k > 1 ? rowDots(LI, yI, 1, xsI) : [{ mode: 'poly', pts: [[xsI, yI], [b - xsI, yI]] }], tag: 1 },
+        el: { lines: LI.per.map((_, j) => { const y = r3(yI + j * LI.dy); return [c + 0.02 * (j + 1), y + lr, c + 0.02 * (j + 1), y, L - c - 0.02 * (j + 1), y, L - c - 0.02 * (j + 1), y + lr]; }) } });
       const nP = Math.max(1, Math.floor((h - 2 * c - 0.2) / 0.15));
       mk({ grp: 'ACIERS DE PEAU', role: 'Aciers de peau (2 faces) e=0.150', d: h >= 1.2 ? 20 : 16, kind: 'unite', count: nP, mult: 2, segs: [{ l: r3(L - 2 * c), a: 0 }], hooks: [0, 0], sides: [1, -1],
         place: { dots: [{ mode: 'poly', pts: [[c + mCd + 0.007, yI + 0.18], [c + mCd + 0.007, yS - 0.18]] }, { mode: 'poly', pts: [[b - c - mCd - 0.007, yI + 0.18], [b - c - mCd - 0.007, yS - 0.18]] }], tag: 1 },

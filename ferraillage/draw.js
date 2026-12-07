@@ -495,7 +495,7 @@
         }); }); }
     if (chev) { const g = chev.g, Y = g.b / 2; box(x0, -Y, zC, x0 + g.L, Y, zC + g.h);
       chev.bars.forEach((b) => { bi++; const r = b.role || '';
-        if (/Aciers (supérieurs|inférieurs)/.test(r)) { const sup = /supérieurs/.test(r), z = sup ? zC + g.h - c - 0.02 : zC + c + 0.02, n = Math.max(2, Math.min(60, cnt(b))); for (let k = 0; k < n; k++) { const y = -Y + c + (2 * Y - 2 * c) * k / (n - 1); add([[x0 + c, y, z], [x0 + g.L - c, y, z]], b, bi); } }
+        if (/Aciers (supérieurs|inférieurs)/.test(r)) { const sup = /supérieurs/.test(r), dz = (b.d + Math.max(b.d, 25)) / 1000; (b.perLit || [cnt(b)]).forEach((nj, j) => { const z = sup ? zC + g.h - c - 0.02 - j * dz : zC + c + 0.02 + j * dz, n = Math.max(2, Math.min(60, nj)); for (let k = 0; k < n; k++) { const y = -Y + c + (2 * Y - 2 * c) * k / (n - 1); add([[x0 + c, y, z], [x0 + g.L - c, y, z]], b, bi); } }); }
         else if (/peau/i.test(r)) [0.35, 0.65].forEach((t) => [-Y + c, Y - c].forEach((y) => add([[x0 + c, y, zC + g.h * t], [x0 + g.L - c, y, zC + g.h * t]], b, bi)));
         else if (/Étriers en U|Cadres intérieurs|^Cadres/.test(r) || /Cadres et etriers/.test(r)) { if (/Chapeaux/.test(r)) return; steps(g.L - 2 * c, b.esp || 0.15, 80).forEach((v) => { const x = x0 + c + v; add([[x, -Y + c, zC + c], [x, Y - c, zC + c], [x, Y - c, zC + g.h - c], [x, -Y + c, zC + g.h - c], [x, -Y + c, zC + c]], b, bi); }); }
       }); }
