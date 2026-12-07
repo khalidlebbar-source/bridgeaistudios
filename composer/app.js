@@ -719,7 +719,8 @@
     if (M.T.famille === 'poutres' && M.sec.info && M.sec.info.btab) {   // tablier : toutes les cotes de la poutre, du hourdis et des prédalles (vide = modèle)
       const I = M.sec.info, pp = (l, k, d, u) => pNum(l, 'tablier.p.' + k, u == null ? 'm' : u, { val: S.tablier.p && S.tablier.p[k] > 0 ? S.tablier.p[k] : '', ph: fr(d, k === 'n' ? 0 : 3) });
       h += sec('tab', 'Tablier', I.n + ' poutres' + (S.tablier.jumeaux ? ' (2 × ' + I.n / 2 + ')' : '') + ' · h ' + fr(M.h, 2) + ' m', tab(
-        G('Poutres') + pp('Nombre de poutres' + (S.tablier.jumeaux ? ' (par tablier)' : ''), 'n', S.tablier.jumeaux ? I.n / 2 : I.n, '') + pp('Entraxe des poutres', 'ent', I.ent) + pp('Débord de rive (axe poutre → bord)', 'rive', I.rive)
+        `<tr class="btns"><td colspan="2"><button type="button" class="tgopen" data-cmd="tabGuide">Saisie guidée du tablier — schémas et cotes en direct</button></td></tr>`
+        + G('Poutres') + pp('Nombre de poutres' + (S.tablier.jumeaux ? ' (par tablier)' : ''), 'n', S.tablier.jumeaux ? I.n / 2 : I.n, '') + pp('Entraxe des poutres', 'ent', I.ent) + pp('Débord de rive (axe poutre → bord)', 'rive', I.rive)
         + pNum('Hauteur de la poutre', 'tablier.hp', 'm', { val: S.tablier.hp || '', ph: fr(I.hb + 0.02, 2) })
         + G('Table') + pp('Largeur de la table', 'tab', I.btab) + pp('Épaisseur de la table (bord)', 'etab', I.etab) + pp('Goussets sous la table', 'gtab', I.gtab)
         + G('Âme et talon') + pp('Âme en travée', 'b0', I.b0) + pp('Âme sur appui', 'bA', I.bA) + pp('Longueur de transition de l’âme', 'TR', I.TR)
@@ -2184,6 +2185,7 @@
       case 'conv': docWin('CONVENTIONS KLE', conventionsHTML(), false); return;
       case 'voix': voiceInput(); return;
       case 'tnImport': tnImport(); return;
+      case 'tabGuide': tabGuide(); return;
       case 'nomImport': nomImport(); return;
       case 'noteCalc': { const w = window.open('', '_blank'); if (!w) { alert('Autorisez les fenêtres surgissantes pour ouvrir la note.'); return; } w.document.write(noteCalcHTML(true)); w.document.close(); return; }
       case 'faconXls': download((S.projet.code || codeDef()) + '-FACONNAGE-METRE-' + (S.projet.version || 'V01') + '.xlsx', faconXLSX(), 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'); return;
@@ -2919,6 +2921,122 @@
     const t0 = esc((S.projet.ouvrage || S.projet.nom || 'Ouvrage') + ' — ' + M.T.nom + ' ' + M.S.travees.map((x) => fr(x, 2)).join(' + ') + ' m');
     const RC = ND().recalc; if (RC) h = T('Recalcul d’un ouvrage existant').replace(/<h2>\d+\. /, '<h2>0. ') + ul(['Armatures existantes relevées sur les plans de l’ouvrage et reportées repère par repère dans les planches de ferraillage ;', 'Charges actuelles : ' + (S.usage === 'rail' ? 'modèle de charge LM71 et SW/2 (α = ' + n2(S.alpha || 1, 2) + ')' : 'système de charges en vigueur, classe ' + esc(String(S.classe || 'I'))) + ' ;', 'Chaque vérification compare les sections requises aux sections existantes.']) + h.replace(/Retenu/g, 'Existant').replace(/— vérifié\./g, '— existant suffisant.');
     return `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Note de calcul — ferraillage — ${t0}</title><style>${css}</style></head><body><h1>${RC ? 'NOTE DE RECALCUL — OUVRAGE EXISTANT' : 'NOTE DE CALCUL — JUSTIFICATION DU FERRAILLAGE'}</h1><div class="sub">${t0} — ${esc(S.projet.code || '')} ${esc(S.projet.version || '')} — ${today()}</div>${h}${autoPrint ? '<script>setTimeout(function(){window.print()},400)</' + 'script>' : ''}</body></html>`;
+  }
+  /* ═══════ Saisie guidée du tablier à poutres — inspirée du module VIPP : schéma de principe repéré, vue de l'ouvrage cotée en direct, bordereau par étapes ═══════
+     Convention du module VIPP : valeurs saisies en rouge, valeurs du modèle (calculées) en noir ; cotes des dessins en bleu. */
+  let tgStep = 0;
+  const TG_STEPS = [['Profil en travers', 'largeurs · poutres · équipements'], ['Poutre', 'table · âme · talon'], ['Hourdis et prédalles', 'épaisseurs · prédalles'], ['Abouts et entretoises', 'about · entretoises · joint']];
+  function tgFields(step) {
+    const I = M.sec.info || {}, rail = S.usage === 'rail', P = S.tablier.p || {}, pv = (k) => (P[k] > 0 ? P[k] : null);
+    const F = (code, lab, path, unit, user, model, o) => Object.assign({ code, lab, path, unit, user, model }, o || {});
+    if (step === 0) return (rail ? [F('NVOIE', 'Nombre de voies ferrées', 'profil.nbVoiesFer', '', S.profil.nbVoiesFer, 2, { int: 1 }), F('EVOIE', 'Entraxe des voies', 'profil.entraxe', 'm', S.profil.entraxe, 4.5)]
+      : [F('ETROTG', 'Trottoir gauche', 'profil.trottoirG', 'm', S.profil.trottoirG, 1), F('ESURCH', 'Chaussée (largeur roulable)', 'profil.roulable', 'm', S.profil.roulable, 7), F('ETROTD', 'Trottoir droit', 'profil.trottoirD', 'm', S.profil.trottoirD, 1)])
+      .concat([F('NPOUT', 'Nombre de poutres' + (S.tablier.jumeaux ? ' (par tablier)' : ''), 'tablier.p.n', '', pv('n'), S.tablier.jumeaux ? I.n / 2 : I.n, { int: 1 }), F('ENTRAX', 'Entraxe des poutres', 'tablier.p.ent', 'm', pv('ent'), I.ent), F('EEXT', 'Encorbellement (axe poutre de rive → bord)', 'tablier.p.rive', 'm', pv('rive'), I.rive)]);
+    if (step === 1) return [F('HPOUT', 'Hauteur de la poutre', 'tablier.hp', 'm', S.tablier.hp > 0 ? S.tablier.hp : null, (I.hb || 0) + 0.02), F('ETAB', 'Largeur de la table', 'tablier.p.tab', 'm', pv('tab'), I.btab), F('HTAB', 'Épaisseur de la table à son extrémité', 'tablier.p.etab', 'm', pv('etab'), I.etab), F('HGOUS', 'Hauteur des goussets sous la table', 'tablier.p.gtab', 'm', pv('gtab'), I.gtab),
+      F('EAME', 'Épaisseur d’âme en travée', 'tablier.p.b0', 'm', pv('b0'), I.b0), F('EAMEA', 'Épaisseur d’âme sur appui', 'tablier.p.bA', 'm', pv('bA'), I.bA), F('LTRANS', 'Longueur de transition de l’âme', 'tablier.p.TR', 'm', pv('TR'), I.TR),
+      F('ETALON', 'Largeur du talon', 'tablier.p.bt', 'm', pv('bt'), I.bt), F('HTALON', 'Hauteur du pied de talon', 'tablier.p.ht', 'm', pv('ht'), I.ht), F('HCHANF', 'Hauteur du chanfrein du talon (travée)', 'tablier.p.gs', 'm', pv('gs'), I.gs), F('HCHANFA', 'Hauteur du chanfrein du talon (appui)', 'tablier.p.gsA', 'm', pv('gsA'), I.gsA)];
+    if (step === 2) return [F('HHOUR', 'Épaisseur du hourdis', 'tablier.p.eh', 'm', pv('eh'), I.eh), F('EPRED', 'Épaisseur des prédalles', 'tablier.p.pre', 'm', pv('pre'), I.pre), F('LPRED', 'Largeur courante des prédalles', 'tablier.p.prA', 'm', pv('prA'), I.prA), F('APRED', 'Appui des prédalles sur la table', 'tablier.p.prR', 'm', pv('prR'), I.prR)];
+    return [F('ABOUT', 'Axe d’appui → bout de poutre (culée)', 'tablier.dab', 'm', S.tablier.dab > 0 ? S.tablier.dab : null, 0.6), F('DENT', 'Bout de poutre → entretoise d’about', 'tablier.p.ea', 'm', pv('ea'), I.ea), F('ENTAPP', 'Épaisseur de l’entretoise d’about', 'tablier.p.ee', 'm', pv('ee'), I.ee), F('JOINT', 'Joint entre poutres sur pile', 'tablier.p.jt', 'm', pv('jt'), I.jt)];
+  }
+  /* figure : primitives en coordonnées du modèle (m, y vers le haut), mise à l'échelle dans la boîte */
+  function tgFig(prims, w, h) {
+    const P = []; prims.forEach((q) => { (q.pts || []).forEach((p) => P.push(p)); if (q.a) { P.push(q.a, q.b); if (q.off != null) P.push(q.k === 'h' ? [q.a[0], q.off] : [q.off, q.a[1]]); } if (q.at) P.push(q.at); });
+    const x0 = Math.min(...P.map((p) => p[0])), x1 = Math.max(...P.map((p) => p[0])), y0 = Math.min(...P.map((p) => p[1])), y1 = Math.max(...P.map((p) => p[1])), m = 46, k = Math.min((w - 2 * m) / Math.max(1e-6, x1 - x0), (h - 2 * m) / Math.max(1e-6, y1 - y0));
+    const X = (x) => (m + (x - x0) * k + ((w - 2 * m) - (x1 - x0) * k) / 2).toFixed(1), Y = (y) => (h - m - (y - y0) * k - ((h - 2 * m) - (y1 - y0) * k) / 2).toFixed(1), BL = '#1f5fd1';
+    let s = `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" class="tgsv">`;
+    prims.forEach((q) => {
+      if (q.pts) s += `<path d="M${q.pts.map((p) => X(p[0]) + ' ' + Y(p[1])).join('L')}${q.open ? '' : 'Z'}" fill="${q.fill || 'none'}" stroke="${q.stroke || '#3a3f4a'}" stroke-width="${q.w || 1.1}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''}/>`;
+      else if (q.k === 'h' || q.k === 'v') { const H_ = q.k === 'h', A = H_ ? [q.a[0], q.off] : [q.off, q.a[1]], B = H_ ? [q.b[0], q.off] : [q.off, q.b[1]], c = q.col || BL;
+        s += `<line x1="${X(q.a[0])}" y1="${Y(q.a[1])}" x2="${X(A[0])}" y2="${Y(A[1])}" stroke="#b8c1cf" stroke-width=".6"/><line x1="${X(q.b[0])}" y1="${Y(q.b[1])}" x2="${X(B[0])}" y2="${Y(B[1])}" stroke="#b8c1cf" stroke-width=".6"/>`;
+        s += `<line x1="${X(A[0])}" y1="${Y(A[1])}" x2="${X(B[0])}" y2="${Y(B[1])}" stroke="${c}" stroke-width=".8"/>` + [A, B].map((p) => `<line x1="${+X(p[0]) - 3}" y1="${+Y(p[1]) + 3}" x2="${+X(p[0]) + 3}" y2="${+Y(p[1]) - 3}" stroke="${c}" stroke-width="1"/>`).join('');
+        const mx = H_ ? (+X(A[0]) + +X(B[0])) / 2 : +X(A[0]), my = H_ ? +Y(A[1]) - 4 : (+Y(A[1]) + +Y(B[1])) / 2;
+        s += H_ ? `<text x="${mx}" y="${my}" text-anchor="middle" font-size="11.5" fill="${c}"${q.code ? ' font-family="ui-monospace,monospace"' : ''}>${esc(q.t)}</text>` : `<text x="${mx - 4}" y="${my}" text-anchor="middle" font-size="11.5" fill="${c}" transform="rotate(-90 ${mx - 4} ${my})"${q.code ? ' font-family="ui-monospace,monospace"' : ''}>${esc(q.t)}</text>`; }
+      else if (q.at) s += `<text x="${X(q.at[0])}" y="${Y(q.at[1])}" text-anchor="${q.anchor || 'middle'}" font-size="${q.fs || 11.5}" fill="${q.col || '#3a3f4a'}"${q.code ? ' font-family="ui-monospace,monospace"' : ''}>${esc(q.t)}</text>`;
+      else if (q.c) s += `<circle cx="${X(q.c[0])}" cy="${Y(q.c[1])}" r="${q.r || 8}" fill="#fff" stroke="#3a3f4a"/><text x="${X(q.c[0])}" y="${+Y(q.c[1]) + 4}" text-anchor="middle" font-size="10.5">${esc(q.t)}</text>`;
+    });
+    return s + '</svg>';
+  }
+  const tgBeam = (xc, yTop, I, hb) => { const t = I.btab / 2, b0 = I.b0 / 2, bt = I.bt / 2, y = yTop; return [[xc - t, y], [xc + t, y], [xc + t, y - I.etab], [xc + b0, y - I.etab - I.gtab], [xc + b0, y - hb + I.ht + I.gs], [xc + bt, y - hb + I.ht], [xc + bt, y - hb], [xc - bt, y - hb], [xc - bt, y - hb + I.ht], [xc - b0, y - hb + I.ht + I.gs], [xc - b0, y - I.etab - I.gtab], [xc - t, y - I.etab]]; };
+  const CON = '#ece8df';
+  function tgSchema(step) {   // schéma de principe : repères seuls (proportions types)
+    const I0 = { btab: 1.5, etab: 0.12, gtab: 0.18, b0: 0.24, bt: 0.8, ht: 0.22, gs: 0.35 }, pr = [];
+    if (step === 0) { const W = 11, xs = [-3.9, -1.3, 1.3, 3.9]; pr.push({ pts: [[-W / 2, 0], [W / 2, 0], [W / 2, -0.25], [-W / 2, -0.25]], fill: CON }); xs.forEach((x, i) => { pr.push({ pts: tgBeam(x, -0.25, I0, 1.9), fill: CON }); pr.push({ c: [x, -2.65], t: String(i + 1) }); });
+      pr.push({ k: 'h', a: [-W / 2, 0], b: [-W / 2 + 1, 0], off: 0.7, t: 'ETROTG', code: 1, col: '#c0392b' }, { k: 'h', a: [-W / 2 + 1, 0], b: [W / 2 - 1, 0], off: 0.7, t: 'ESURCH', code: 1, col: '#c0392b' }, { k: 'h', a: [W / 2 - 1, 0], b: [W / 2, 0], off: 0.7, t: 'ETROTD', code: 1, col: '#c0392b' });
+      pr.push({ k: 'h', a: [-W / 2, -2.15], b: [xs[0], -2.15], off: -3.2, t: 'EEXT', code: 1, col: '#c0392b' }, { k: 'h', a: [xs[0], -2.15], b: [xs[1], -2.15], off: -3.2, t: 'ENTRAX', code: 1, col: '#c0392b' }, { k: 'h', a: [xs[3], -2.15], b: [W / 2, -2.15], off: -3.2, t: 'EEXT', code: 1, col: '#c0392b' });
+      pr.push({ at: [0, -3.75], t: 'NPOUT poutres numérotées de gauche à droite', fs: 11, code: 1, col: '#c0392b' }); }
+    else if (step === 1) { const hb = 2.0; pr.push({ pts: tgBeam(0, 0, I0, hb), fill: CON });
+      pr.push({ k: 'h', a: [-0.75, 0], b: [0.75, 0], off: 0.35, t: 'ETAB', code: 1, col: '#c0392b' }, { k: 'v', a: [0.75, 0], b: [0.75, -0.12], off: 1.15, t: 'HTAB', code: 1, col: '#c0392b' }, { k: 'v', a: [0.12, -0.12], b: [0.12, -0.3], off: 1.55, t: 'HGOUS', code: 1, col: '#c0392b' },
+        { k: 'h', a: [-0.12, -1.0], b: [0.12, -1.0], off: -1.0, t: 'EAME', code: 1, col: '#c0392b' }, { k: 'h', a: [-0.4, -hb], b: [0.4, -hb], off: -hb - 0.3, t: 'ETALON', code: 1, col: '#c0392b' },
+        { k: 'v', a: [0.4, -hb], b: [0.4, -hb + 0.22], off: 0.85, t: 'HTALON', code: 1, col: '#c0392b' }, { k: 'v', a: [0.4, -hb + 0.22], b: [0.4, -hb + 0.57], off: 1.25, t: 'HCHANF', code: 1, col: '#c0392b' }, { k: 'v', a: [-0.75, 0], b: [-0.75, -hb], off: -1.2, t: 'HPOUT', code: 1, col: '#c0392b' });
+      pr.push({ at: [0, -hb - 0.75], t: 'EAMEA : âme épaissie sur appui, raccordée sur LTRANS', fs: 11, col: '#c0392b' }); }
+    else if (step === 2) { const hb = 1.0; [-1.3, 1.3].forEach((x) => pr.push({ pts: tgBeam(x, -0.24, I0, hb), fill: CON })); pr.push({ pts: [[-2.3, 0], [2.3, 0], [2.3, -0.24], [-2.3, -0.24]], fill: CON }); pr.push({ pts: [[-0.65, -0.24], [0.65, -0.24], [0.65, -0.32], [-0.65, -0.32]], fill: '#c9d3e3' });
+      pr.push({ k: 'v', a: [2.3, 0], b: [2.3, -0.24], off: 2.7, t: 'HHOUR', code: 1, col: '#c0392b' }, { k: 'v', a: [0, -0.24], b: [0, -0.32], off: 0.25, t: 'EPRED', code: 1, col: '#c0392b' }, { k: 'h', a: [-0.65, -0.32], b: [-0.55, -0.32], off: -0.75, t: 'APRED', code: 1, col: '#c0392b' });
+      pr.push({ at: [0, -1.65], t: 'Prédalles A de largeur LPRED, posées de APRED sur les tables', fs: 11, col: '#c0392b' }); }
+    else { const hb = 1.6; pr.push({ pts: [[0, 0], [6, 0], [6, -hb], [0, -hb]], fill: CON }); pr.push({ pts: [[0.6, 0], [1.0, 0], [1.0, -hb + 0.25], [0.6, -hb + 0.25]], fill: '#d8d1c2' }); pr.push({ pts: [[0.6, -hb - 0.12], [1.0, -hb - 0.12], [1.0, -hb], [0.6, -hb]], fill: '#555' });
+      pr.push({ pts: [[0.8, -hb - 0.5], [0.8, 0.5]], open: 1, stroke: '#d000d0', dash: '10 3 2 3' });
+      pr.push({ k: 'h', a: [0, 0], b: [0.8, 0], off: 0.7, t: 'ABOUT', code: 1, col: '#c0392b' }, { k: 'h', a: [0, -hb], b: [0.6, -hb], off: -hb - 0.45, t: 'DENT', code: 1, col: '#c0392b' }, { k: 'h', a: [0.6, -hb + 0.25], b: [1.0, -hb + 0.25], off: -hb - 0.95, t: 'ENTAPP', code: 1, col: '#c0392b' });
+      pr.push({ at: [3.6, -0.8], t: 'Sur pile : JOINT entre abouts', fs: 11, col: '#c0392b' }); }
+    return tgFig(pr, isMob() ? 380 : 560, isMob() ? 260 : 300);
+  }
+  function tgLive(step) {   // votre ouvrage : géométrie calculée, cotes en bleu
+    const I = M.sec.info || {}, hb = I.hb || 2, pr = [], f2 = (v) => fr(v, 2), f3 = (v) => fr(v, 3);
+    if (step === 0) { (M.sec.polys || []).forEach((q) => pr.push({ pts: q.pts, fill: CON, w: 0.9 }));
+      const W = M.W, xs = (M.sec.bear || []).slice().sort((a, b) => a - b), yb = -(hb + I.eh), tG = S.usage === 'rail' ? 0 : S.profil.trottoirG, tD = S.usage === 'rail' ? 0 : S.profil.trottoirD;
+      pr.push({ k: 'h', a: [-W / 2, 0], b: [W / 2, 0], off: 1.05, t: f2(W) });
+      if (S.usage !== 'rail') { const a = -W / 2, b = W / 2; pr.push({ k: 'h', a: [a, 0], b: [a + tG, 0], off: 0.5, t: f2(tG) }, { k: 'h', a: [a + tG, 0], b: [b - tD, 0], off: 0.5, t: f2(b - tD - a - tG) }, { k: 'h', a: [b - tD, 0], b: [b, 0], off: 0.5, t: f2(tD) });
+        const ret = S.equip.retenue; [a + 0.25, b - 0.25].forEach((x) => pr.push(ret === 'GBA' ? { pts: [[x - 0.2, 0], [x + 0.2, 0], [x + 0.08, 0.8], [x - 0.08, 0.8]], fill: '#cfd6e0' } : { pts: [[x, 0], [x, ret === 'GC' ? 1.0 : 0.75]], open: 1, stroke: '#1f3a5f', w: 2.2 })); }
+      xs.forEach((x, i) => pr.push({ c: [x, yb - 0.35], t: String(i + 1) }));
+      const pts = [-W / 2].concat(xs).concat([W / 2]); for (let i = 0; i < pts.length - 1; i++) pr.push({ k: 'h', a: [pts[i], yb], b: [pts[i + 1], yb], off: yb - 0.9, t: f3(pts[i + 1] - pts[i]) });
+      pr.push({ k: 'v', a: [W / 2, 0], b: [W / 2, yb], off: W / 2 + 0.6, t: f2(hb + I.eh) }); }
+    else if (step === 1) { pr.push({ pts: tgBeam(0, 0, I, hb), fill: CON });
+      pr.push({ k: 'h', a: [-I.btab / 2, 0], b: [I.btab / 2, 0], off: 0.18, t: f2(I.btab) }, { k: 'v', a: [I.btab / 2, 0], b: [I.btab / 2, -I.etab], off: I.btab / 2 + 0.22, t: f2(I.etab) }, { k: 'v', a: [I.b0 / 2, -I.etab], b: [I.b0 / 2, -I.etab - I.gtab], off: I.btab / 2 + 0.45, t: f2(I.gtab) },
+        { k: 'h', a: [-I.b0 / 2, -hb / 2], b: [I.b0 / 2, -hb / 2], off: -hb / 2, t: f2(I.b0) }, { k: 'h', a: [-I.bt / 2, -hb], b: [I.bt / 2, -hb], off: -hb - 0.18, t: f2(I.bt) }, { k: 'v', a: [I.bt / 2, -hb], b: [I.bt / 2, -hb + I.ht], off: I.btab / 2 + 0.22, t: f2(I.ht) }, { k: 'v', a: [I.bt / 2, -hb + I.ht], b: [I.bt / 2, -hb + I.ht + I.gs], off: I.btab / 2 + 0.45, t: f2(I.gs) },
+        { k: 'v', a: [-I.btab / 2, 0], b: [-I.btab / 2, -hb], off: -I.btab / 2 - 0.3, t: f2(hb) });
+      pr.push({ at: [0, -hb - 0.5], t: 'Sur appui : âme ' + f2(I.bA) + ' m, transition sur ' + f2(I.TR) + ' m', fs: 11, col: '#1f5fd1' }); }
+    else if (step === 2) { const e = I.ent || 3, y = 0; [-e / 2, e / 2].forEach((x) => pr.push({ pts: tgBeam(x, -I.eh, I, Math.min(hb, 1.2)), fill: CON })); pr.push({ pts: [[-e / 2 - 0.8, y], [e / 2 + 0.8, y], [e / 2 + 0.8, -I.eh], [-e / 2 - 0.8, -I.eh]], fill: CON });
+      const a = -e / 2 + I.btab / 2 - I.prR, b = e / 2 - I.btab / 2 + I.prR; pr.push({ pts: [[a, -I.eh], [b, -I.eh], [b, -I.eh - I.pre], [a, -I.eh - I.pre]], fill: '#c9d3e3' });
+      pr.push({ k: 'v', a: [e / 2 + 0.8, 0], b: [e / 2 + 0.8, -I.eh], off: e / 2 + 1.1, t: f2(I.eh) }, { k: 'v', a: [0, -I.eh], b: [0, -I.eh - I.pre], off: 0.25, t: f2(I.pre) }, { k: 'h', a: [a, -I.eh - I.pre], b: [b, -I.eh - I.pre], off: -I.eh - 0.55, t: f2(b - a) }, { k: 'h', a: [-e / 2, 0], b: [e / 2, 0], off: 0.3, t: f3(e) });
+      pr.push({ at: [0, -Math.min(hb, 1.2) - 0.5], t: 'Prédalles courantes de ' + f2(I.prA) + ' m posées de ' + f2(I.prR) + ' m sur les tables', fs: 11, col: '#1f5fd1' }); }
+    else { const dab = S.tablier.dab > 0 ? S.tablier.dab : 0.6, h = Math.min(hb, 1.8), L = 5; pr.push({ pts: [[0, 0], [L, 0], [L, -h], [0, -h]], fill: CON }); pr.push({ pts: [[I.ea, 0], [I.ea + I.ee, 0], [I.ea + I.ee, -h + 0.25], [I.ea, -h + 0.25]], fill: '#d8d1c2' });
+      pr.push({ pts: [[dab, -h - 0.6], [dab, 0.6]], open: 1, stroke: '#d000d0', dash: '10 3 2 3' }); pr.push({ pts: [[dab - 0.2, -h - 0.1], [dab + 0.2, -h - 0.1], [dab + 0.2, -h], [dab - 0.2, -h]], fill: '#555' });
+      pr.push({ k: 'h', a: [0, 0], b: [dab, 0], off: 0.35, t: f2(dab) }, { k: 'h', a: [0, -h], b: [I.ea, -h], off: -h - 0.4, t: f2(I.ea) }, { k: 'h', a: [I.ea, -h + 0.25], b: [I.ea + I.ee, -h + 0.25], off: -h - 0.8, t: f2(I.ee) });
+      pr.push({ at: [L / 2 + 1, -h / 2], t: 'Joint sur pile : ' + f2(I.jt) + ' m', fs: 11, col: '#1f5fd1' }); }
+    return tgFig(pr, isMob() ? 380 : 560, isMob() ? 280 : 300);
+  }
+  function tgInfo() {
+    const I = M.sec.info || {}, Lm = Math.max(...M.S.travees), hb = (I.hb || 0) + (I.eh || 0), out = ['Largeur du tablier : <b>' + fr(M.W, 2) + ' m</b>', I.n + ' poutres, entraxe ' + fr(I.ent, 3) + ' m', 'Hauteur totale ' + fr(hb, 2) + ' m (L/' + fr(Lm / Math.max(0.1, hb), 1) + ')'];
+    const w = []; if (I.rive < I.btab / 2 - 1e-6) w.push('Encorbellement EEXT inférieur à la demi-table : la table de la poutre de rive dépasse le bord du hourdis.');
+    if (M.T.nom === 'VIPP' && hb < Lm / 18.5) w.push('Élancement faible pour une VIPP (guide SETRA : L/16 à L/18).');
+    if (I.ent - I.btab > 2.5) w.push('Vide entre tables de ' + fr(I.ent - I.btab, 2) + ' m : prédalles longues, vérifier leur flexion.');
+    return '<p class="tgi">' + out.join(' · ') + '</p>' + w.map((t) => '<p class="tgw">À vérifier — ' + esc(t) + '</p>').join('');
+  }
+  function tgRender(d) {
+    const step = tgStep, Fs = tgFields(step), rail = S.usage === 'rail';
+    d.querySelector('.tgsteps').innerHTML = TG_STEPS.map(([t, s], i) => `<button type="button" class="tgst${i === step ? ' on' : ''}" data-tgs="${i}"><i>${i}</i><span>${t}<small>${s}</small></span></button>`).join('');
+    d.querySelector('.tgsch').innerHTML = tgSchema(step); d.querySelector('.tglive').innerHTML = tgLive(step);
+    d.querySelector('.tgform').innerHTML = (step === 0 && !rail ? `<fieldset class="tgeq"><legend>Dispositif de retenue (deux rives)</legend>${[['BN4', 'Barrière BN4'], ['GBA', 'GBA béton'], ['GC', 'Garde-corps seul']].map(([k, l]) => `<button type="button" class="tgt${S.equip.retenue === k ? ' on' : ''}" data-tgeq="${k}">${l}</button>`).join('')}</fieldset>` : '')
+      + `<div class="tgfs">${Fs.map((f) => `<label class="tgf"><span class="tgh"><code>${f.code}</code> ${esc(f.lab)}${f.unit ? ' <em>' + f.unit + '</em>' : ''}</span><input inputmode="decimal" data-tgk="${f.path}"${f.int ? ' data-int="1"' : ''} value="${f.user != null && f.user !== '' ? esc(String(f.user).replace('.', ',')) : ''}" placeholder="${f.model != null ? esc(fr(f.model, f.int ? 0 : 3)) : ''}" class="${f.user != null && f.user !== '' ? 'usr' : ''}"></label>`).join('')}</div>`;
+    d.querySelector('.tginfo').innerHTML = tgInfo();
+    d.querySelector('.tgpos').textContent = 'étape ' + step + ' / ' + (TG_STEPS.length - 1);
+    d.querySelector('[data-tgn="-1"]').disabled = step === 0; d.querySelector('[data-tgn="1"]').textContent = step === TG_STEPS.length - 1 ? 'Terminer' : 'Suivant ›';
+  }
+  function tabGuide() {
+    if (M.T.famille !== 'poutres' || $('.tgback')) return;
+    const d = document.createElement('div'); d.className = 'dlg-back tgback';
+    d.innerHTML = `<div class="tgd" role="dialog" aria-modal="true" aria-label="Saisie guidée du tablier"><header><b>Saisie guidée du tablier — ${esc(M.T.nom)}</b><span class="mute"> valeurs saisies en rouge · valeurs du modèle en noir · cotes en bleu</span><button type="button" class="tgx" data-tgx aria-label="Fermer">✕</button></header>
+      <nav class="tgsteps" role="tablist"></nav><div class="tgpan"><section><h6>Schéma de principe</h6><div class="tgsch"></div></section><section><h6>Votre ouvrage</h6><div class="tglive"></div></section></div>
+      <div class="tginfo"></div><div class="tgform"></div><footer><span class="tgpos mute"></span><button type="button" data-tgr title="Efface les valeurs saisies de cette étape : le modèle reprend la main">Revenir au modèle</button><button type="button" data-tgn="-1">‹ Précédent</button><button type="button" class="pri" data-tgn="1">Suivant ›</button></footer></div>`;
+    document.body.appendChild(d); tgRender(d);
+    const close = () => { d.remove(); renderPC && renderPC(); };
+    const apply = (inp) => { const raw = inp.value.trim().replace(',', '.'), path = inp.dataset.tgk; let v = raw === '' ? 0 : parseFloat(raw); if (!isFinite(v)) return; if (inp.dataset.int) v = Math.round(v); setValue(path, v); S = C.normalize(S); recompute(true); save(); const k = path; tgRender(d); const n = d.querySelector(`[data-tgk="${k}"]`); if (n && document.activeElement === document.body) { /* garde la saisie fluide */ } };
+    d.addEventListener('change', (ev) => { const i = ev.target.closest('[data-tgk]'); if (i) apply(i); });
+    d.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { close(); return; } if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.tgk) { const all = [...d.querySelectorAll('[data-tgk]')], i = all.indexOf(ev.target), nxt = all[i + 1] && all[i + 1].dataset.tgk; apply(ev.target); const n2 = nxt && d.querySelector(`[data-tgk="${nxt}"]`); if (n2) n2.focus(); } ev.stopPropagation(); });
+    d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === d) close(); return; }
+      if (b.hasAttribute('data-tgx')) return close();
+      if (b.dataset.tgs != null) { tgStep = +b.dataset.tgs; tgRender(d); return; }
+      if (b.dataset.tgeq) { setValue('equip.retenue', b.dataset.tgeq); S = C.normalize(S); recompute(true); save(); tgRender(d); return; }
+      if (b.hasAttribute('data-tgr')) { tgFields(tgStep).forEach((f) => setValue(f.path, /^profil\./.test(f.path) ? f.model : 0)); S = C.normalize(S); recompute(true); save(); tgRender(d); return; }
+      if (b.dataset.tgn) { const n = tgStep + +b.dataset.tgn; if (n >= TG_STEPS.length) return close(); tgStep = Math.max(0, n); tgRender(d); } });
   }
   /* ═══════ Pièces écrites et outils de projet : planning, variantes, optimisation, mémoire, CCTP / BPDE, IQOA, visa, conventions, dictée ═══════ */
   const DOC_CSS = `body{font-family:Arial,Helvetica,sans-serif;color:#111;font-size:10.5pt;line-height:1.45;max-width:180mm;margin:12mm auto}h1{font-size:16pt;margin:0 0 2mm}h2{font-size:12.5pt;margin:8mm 0 3mm;border-bottom:1px solid #222;padding-bottom:1mm}h3{font-size:11pt;margin:5mm 0 2mm}.sub{color:#444;margin-bottom:6mm}ul{margin:1mm 0 2mm;padding-left:0;list-style:none}li{margin:1.2mm 0}li::before{content:"– "}table{border-collapse:collapse;width:100%;margin:2mm 0 4mm;font-size:9.5pt}th,td{border:1px solid #444;padding:1.2mm 2mm;vertical-align:top}th{background:#eceff3;text-align:left}td.n{text-align:right;white-space:nowrap}.cl{font-weight:bold}.box{border:1px solid #444;padding:3mm;margin:3mm 0}.sig td{height:18mm}@media print{body{margin:0 auto}.noprint{display:none}}`;
