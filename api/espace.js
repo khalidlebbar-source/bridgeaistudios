@@ -268,9 +268,12 @@ async function handleAction(a, req, res, sess) {
     let jeton = 'absent', detail = '';
     if (CFG.token) {
       try {
-        const r = await gh('GET', R());
-        jeton = r.permissions && r.permissions.push ? 'ok' : 'lecture_seule';
-        if (jeton !== 'ok') detail = 'Le jeton ATELIER_GITHUB_TOKEN peut lire le dépôt mais pas écrire : donnez-lui « Contents : Read and write » et « Actions : Read and write ».';
+        await gh('GET', R());
+        // « permissions.push » décrit le compte, pas le jeton : on teste l'écriture réelle avec un blob
+        // isolé (rattaché à aucun commit, sans effet sur le dépôt).
+        jeton = 'ok';
+        try { await gh('POST', `${R()}/git/blobs`, { content: 'test', encoding: 'utf-8' }); } catch (w) { if (w.status !== 403 && w.status !== 404) throw w; jeton = 'lecture_seule'; }
+        if (jeton !== 'ok') detail = 'Le jeton ATELIER_GITHUB_TOKEN peut lire le dépôt mais pas y écrire. Dans GitHub, modifiez le jeton : « Contents » doit être en « Read and write » (pas « Read-only »), ainsi que « Actions ».';
       } catch (e) {
         jeton = 'refuse';
         detail = e.status === 401 ? 'Le jeton ATELIER_GITHUB_TOKEN est invalide ou expiré.'
