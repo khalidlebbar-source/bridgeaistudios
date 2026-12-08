@@ -263,7 +263,23 @@ async function updateMission(id, fn, message, extra) {
 }
 
 async function handleAction(a, req, res, sess) {
-  if (a === 'moi') return json(res, 200, { login: sess.l, depot: CFG.repo, pret: !!CFG.token });
+  if (a === 'moi') {
+    // Diagnostic du jeton du dépôt : accès et droit d'écriture (sans jamais renvoyer le jeton).
+    let jeton = 'absent', detail = '';
+    if (CFG.token) {
+      try {
+        const r = await gh('GET', R());
+        jeton = r.permissions && r.permissions.push ? 'ok' : 'lecture_seule';
+        if (jeton !== 'ok') detail = 'Le jeton ATELIER_GITHUB_TOKEN peut lire le dépôt mais pas écrire : donnez-lui « Contents : Read and write » et « Actions : Read and write ».';
+      } catch (e) {
+        jeton = 'refuse';
+        detail = e.status === 401 ? 'Le jeton ATELIER_GITHUB_TOKEN est invalide ou expiré.'
+          : e.status === 404 ? `Le jeton ATELIER_GITHUB_TOKEN ne voit pas le dépôt ${CFG.repo} : choisissez ce dépôt dans « Repository access ».`
+          : `GitHub refuse le jeton (${e.status}).`;
+      }
+    }
+    return json(res, 200, { login: sess.l, depot: CFG.repo, pret: jeton === 'ok', jeton, detail });
+  }
   if (!CFG.token) throw Object.assign(new Error('Jeton du dépôt de l’atelier non configuré (ATELIER_GITHUB_TOKEN).'), { status: 503, public: true });
   const q = req.query || {};
   if (req.method === 'GET') {
@@ -421,7 +437,10 @@ module.exports = async function handler(req, res) {
   } catch (e) {
     if (!e.public) console.error('[espace]', a, e.message, e.detail || '');
     const status = e.status && e.status >= 400 && e.status < 600 ? e.status : 500;
-    return json(res, e.public ? status : (e.gh ? 502 : 500), { erreur: e.public ? e.message : (e.gh ? `Erreur du dépôt GitHub (${e.status}).` : 'Erreur interne') });
+    let ghmsg = '';
+    if (e.gh) { try { ghmsg = JSON.parse(e.detail || '{}').message || ''; } catch (x) { ghmsg = ''; } }
+    const hint = e.status === 403 && /personal access token/i.test(ghmsg) ? ' Le jeton ATELIER_GITHUB_TOKEN n’a pas toutes les permissions : « Contents » et « Actions » doivent être en « Read and write ».' : '';
+    return json(res, e.public ? status : (e.gh ? 502 : 500), { erreur: e.public ? e.message : (e.gh ? `Erreur du dépôt GitHub (${e.status}${ghmsg ? ' : ' + ghmsg.slice(0, 160) : ''}).${hint}` : 'Erreur interne') });
   }
 };
 module.exports._test = { makeSession, readSession, sameOrigin, slug, pieces, CFG };

@@ -411,8 +411,7 @@ async function showBiblio() {
 }
 $('#logout').onclick = async () => { await api('logout', null, {}).catch(() => {}); location.href = '/'; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && current && timer) { stopPoll(); refresh(); } });
-api('moi').then((u) => { $('#who').textContent = u.login; if (!u.pret) toast('Le jeton du dépôt de l’atelier n’est pas encore configuré.', true); }).catch(() => {});
-loadList();
+api('moi').then((u) => { $('#who').textContent = u.login; if (!u.pret) $('#list').replaceChildren(el('div', { class: 'muted' }, u.detail || 'Le jeton du dépôt de l’atelier n’est pas encore configuré (ATELIER_GITHUB_TOKEN).')); else loadList(); }).catch(() => loadList());
 })();
 </script>
 </body>
