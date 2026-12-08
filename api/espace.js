@@ -206,7 +206,7 @@ function pieces(list, id) {
     const b64 = String(f.data || '');
     if (!/^[A-Za-z0-9+/=]*$/.test(b64)) throw bad('Fichier mal encodé');
     total += Math.floor(b64.length * 3 / 4);
-    if (total > MAX_UPLOAD) throw bad('Pièces trop volumineuses (3 Mo au total par envoi)');
+    if (total > MAX_UPLOAD) throw bad('Pièces trop volumineuses pour un seul envoi : rechargez la page (envoi par morceaux).');
     out.push({ path: `missions/${id}/entrees/${cleanName(f.nom)}`, base64: b64, nom: cleanName(f.nom) });
   }
   return out;
@@ -233,7 +233,7 @@ async function missionDetail(id, known) {
     blob('mission.json').then((t) => JSON.parse(t || 'null')),
     jsha && jsha === known ? Promise.resolve(undefined) : blob('journal.jsonl').then(parseLines),
     blob('consignes.jsonl').then(parseLines),
-    sub('livrables'), sub('entrees'),
+    sub('livrables'), sub('entrees').then(groupParts),
   ]);
   return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
 }
@@ -246,11 +246,43 @@ async function createMission(b, parent, modifications) {
     voix: !!b.voix, ...(modifications ? { modifications } : {}),
   };
   const files = pieces(b.pieces, id);
-  m.pieces = files.map((f) => f.nom);
+  m.pieces = files.map((f) => f.nom).concat((Array.isArray(b.gros) ? b.gros : []).map(cleanName));
   await commitFiles(`Nouvelle mission ${id} (${m.projet})`, [{ path: `missions/${id}/mission.json`, text: JSON.stringify(m, null, 2) + '\n' }, ...files]);
+  if (b.differer) return { id, lancement: null, differee: true };   // gros fichiers envoyés par morceaux, puis « lancer »
+  return { id, lancement: await launch(m) };
+}
+
+async function launch(m) {
   let lancement = null;
   try { await dispatch(m); } catch (e) { lancement = e.status === 404 ? 'Mission enregistrée, mais le programme de la boucle (mission-espace.yml) n’est pas encore installé dans le dépôt de l’atelier.' : `Lancement impossible (GitHub ${e.status || ''}).`; }
-  return { id, lancement };
+  return lancement;
+}
+
+/* Gros fichiers : envoyés par morceaux de 2 Mo (limite Vercel 4,5 Mo par requête), chacun dans son propre fichier
+ * « nom.morceau-001-sur-005 ». La boucle (GitHub Actions) les rassemble avant de les donner à Claude et Codex. */
+const PART_RE = /^(.+)\.morceau-(\d{3})-sur-(\d{3})$/;
+async function uploadPart(b) {
+  const cible = b.cible === 'bibliotheque' ? 'bibliotheque' : 'entrees';
+  const dir = cible === 'bibliotheque' ? 'bibliotheque' : `missions/${checkId(b.id)}/entrees`;
+  const nom = cleanName(b.nom), partie = +b.partie, total = +b.total;
+  if (!(total >= 1 && total <= 60 && partie >= 1 && partie <= total)) throw bad('Morceau invalide (60 morceaux de 2 Mo au plus, soit 120 Mo)');
+  const b64 = String(b.data || '');
+  if (!/^[A-Za-z0-9+/=]*$/.test(b64) || b64.length > 3.4e6) throw bad('Morceau mal encodé ou trop gros');
+  const p3 = (n) => String(n).padStart(3, '0');
+  const path = total === 1 ? `${dir}/${nom}` : `${dir}/${nom}.morceau-${p3(partie)}-sur-${p3(total)}`;
+  await commitFiles(`Fichier ${nom} (${partie}/${total})`, [{ path, base64: b64 }]);
+  return { ok: true };
+}
+/* Regroupe les morceaux dans une liste de fichiers pour l'affichage. */
+function groupParts(list) {
+  const out = [], parts = new Map();
+  for (const f of list) {
+    const m = f.nom.match(PART_RE);
+    if (!m) { out.push(f); continue; }
+    const g = parts.get(m[1]) || { nom: m[1], taille: 0, morceaux: 0, total: +m[3] };
+    g.taille += f.taille || 0; g.morceaux++; parts.set(m[1], g);
+  }
+  return out.concat([...parts.values()].map((g) => ({ nom: g.nom, taille: g.taille, morceaux: g.total, complet: g.morceaux === g.total })));
 }
 
 async function updateMission(id, fn, message, extra) {
@@ -297,7 +329,7 @@ async function handleAction(a, req, res, sess) {
   if (req.method === 'GET') {
     if (a === 'biblio') {
       const list = (await listDir('bibliotheque')).filter((e) => e.type === 'file' && e.name !== 'regles.md' && e.name !== 'README.md');
-      return json(res, 200, { regles: (await readText('bibliotheque/regles.md')) || '', fichiers: list.map((e) => ({ nom: e.name, taille: e.size })) });
+      return json(res, 200, { regles: (await readText('bibliotheque/regles.md')) || '', fichiers: groupParts(list.map((e) => ({ nom: e.name, taille: e.size }))) });
     }
     if (a === 'missions') return json(res, 200, { missions: await listMissions() });
     if (a === 'mission') return json(res, 200, await missionDetail(checkId(q.id), String(q.j || '')));
@@ -322,6 +354,12 @@ async function handleAction(a, req, res, sess) {
   if (req.method !== 'POST') throw bad('Méthode non autorisée');
   const b = await readBody(req, 4.5e6);
   if (a === 'creer') return json(res, 200, await createMission(b));
+  if (a === 'morceau') return json(res, 200, await uploadPart(b));
+  if (a === 'lancer') {
+    const m = await readJson(`missions/${checkId(b.id)}/mission.json`);
+    if (!m || m.statut !== 'en_attente') throw bad('Mission déjà lancée ou inconnue');
+    return json(res, 200, { lancement: await launch(m) });
+  }
   if (a === 'biblio-regles') {
     const t = String(b.texte || '').slice(0, 30000);
     await commitFiles('Bibliothèque : règles communes', [{ path: 'bibliotheque/regles.md', text: t.trim() ? t.trim() + '\n' : '' }]);
@@ -339,8 +377,9 @@ async function handleAction(a, req, res, sess) {
     const pour = POUR.includes(b.pour) ? b.pour : 'les_deux';
     const files = pieces(b.pieces, id);
     const texte = String(b.texte || '').trim().slice(0, 8000);
-    if (!texte && !files.length) throw bad('Consigne vide');
-    const c = { ts: now(), pour, texte, voix: !!b.voix, fichiers: files.map((f) => f.nom) };
+    const gros = (Array.isArray(b.gros) ? b.gros : []).map(cleanName);
+    if (!texte && !files.length && !gros.length) throw bad('Consigne vide');
+    const c = { ts: now(), pour, texte, voix: !!b.voix, fichiers: files.map((f) => f.nom).concat(gros) };
     await commitFiles(`Consigne pour la mission ${id}`, async () => {
       const old = (await readText(`missions/${id}/consignes.jsonl`)) || '';
       return [{ path: `missions/${id}/consignes.jsonl`, text: old + JSON.stringify(c) + '\n' }, ...files];
@@ -365,7 +404,7 @@ async function handleAction(a, req, res, sess) {
     const suite = await createMission({
       projet: m.projet, type: m.type,
       demande: `Demande initiale :\n${m.demande}\n\nModifications demandées par le maître d'ouvrage après examen de la mission ${id} :\n${commentaire}`,
-      pieces: b.pieces,
+      pieces: b.pieces, gros: b.gros, differer: !!b.differer,
     }, id, commentaire);
     return json(res, 200, { ok: true, ...suite });
   }

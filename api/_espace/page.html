@@ -134,7 +134,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--i
       <button class="mic" id="n-mic" title="Dicter" aria-label="Dicter la demande"></button>
       <span class="muted" id="n-vstate">Touchez le micro et parlez (français).</span>
     </div>
-    <label class="f">Pièces jointes (lues par Claude et par Codex) — 3 Mo au total</label>
+    <label class="f">Pièces jointes (lues par Claude et par Codex) — DWG, PDF, Word… jusqu'à 120 Mo par fichier</label>
     <input type="file" id="n-files" multiple>
     <div class="files" id="n-chips"></div>
     <div class="row" style="margin-top:16px"><button class="btn pri" id="n-go">Lancer la mission</button></div>
@@ -158,6 +158,7 @@ const TYPE = { dessin: 'Plan DWG', document: 'Document', calcul: 'Note de calcul
 const POUR = { claude: 'Claude', codex: 'Codex', les_deux: 'Claude et Codex' };
 const RAISON = { arret_demande: 'arrêt demandé', cycles_max: 'nombre maximal de cycles atteint', duree_max: 'durée maximale atteinte', quota_claude: 'quota Claude atteint', quota_codex: 'quota Codex atteint', bloque_claude: 'Claude a besoin d’une décision', bloque_codex: 'Codex a besoin d’une décision', non_convergence: 'non-convergence', erreur_claude: 'erreur Claude', erreur_codex: 'erreur Codex', erreur_interne: 'erreur interne', erreur_workflow: 'erreur du workflow' };
 const fmt = (t) => { const d = typeof t === 'number' ? new Date(t * 1000) : new Date(t); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+const taille = (f) => { const o = f.taille || 0; return o >= 1e6 ? (o / 1048576).toFixed(1).replace('.', ',') + ' Mo' : Math.ceil(o / 1024) + ' Ko'; };
 const badge = (s) => el('span', { class: 'badge b-' + s }, STATUT[s] || s);
 
 function toast(t, err) {
@@ -199,6 +200,23 @@ function setupMic(btn, ta, stateEl) {
 }
 
 /* ───── pièces jointes ───── */
+const b64 = (blob) => new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).split(',')[1] || ''); fr.onerror = ko; fr.readAsDataURL(blob); });
+const CHUNK = 2 * 1024 * 1024;
+async function sendBig(gros, cible, id) {
+  for (const f of gros || []) {
+    const total = Math.max(1, Math.ceil(f.size / CHUNK));
+    for (let i = 0; i < total; i++) {
+      toast(`Envoi de ${f.name} : ${Math.round((i / total) * 100)} %`);
+      let essai = 0;
+      for (;;) {
+        try { await api('morceau', null, { cible, id, nom: f.name, partie: i + 1, total, data: await b64(f.slice(i * CHUNK, (i + 1) * CHUNK)) }); break; }
+        catch (e) { if (++essai >= 3) throw new Error(`Envoi de ${f.name} interrompu (morceau ${i + 1}/${total}) : ${e.message}`); await new Promise((r) => setTimeout(r, 1500 * essai)); }
+      }
+    }
+    toast(`${f.name} envoyé.`);
+  }
+}
+const grosNoms = (p) => (p.gros || []).map((f) => f.name);
 function setupFiles(input, chipsEl) {
   const list = [];
   const draw = () => chipsEl.replaceChildren(...list.map((f, i) => el('span', { class: 'chip' }, f.name + ' (' + Math.ceil(f.size / 1024) + ' Ko)', el('button', { onclick: () => { list.splice(i, 1); draw(); }, 'aria-label': 'Retirer' }, '×'))));
@@ -206,10 +224,15 @@ function setupFiles(input, chipsEl) {
   return {
     list,
     clear() { list.length = 0; draw(); },
+    // Petits fichiers (≤ 2,4 Mo au total) : envoyés avec la demande. Les autres : par morceaux de 2 Mo (sendBig).
     async encode() {
-      const total = list.reduce((s, f) => s + f.size, 0);
-      if (total > 3.2e6) throw new Error('Pièces trop volumineuses : 3 Mo au total par envoi.');
-      return Promise.all(list.map((f) => new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok({ nom: f.name, data: String(fr.result).split(',')[1] || '' }); fr.onerror = ko; fr.readAsDataURL(f); })));
+      const petits = [], gros = [];
+      let total = 0;
+      for (const f of [...list].sort((a, b) => a.size - b.size)) {
+        if (f.size > 120e6) throw new Error(f.name + ' : 120 Mo au plus par fichier.');
+        if (total + f.size <= 2.4e6) { total += f.size; petits.push({ nom: f.name, data: await b64(f) }); } else gros.push(f);
+      }
+      return Object.assign(petits, { gros });
     },
   };
 }
@@ -253,7 +276,9 @@ function showNew(projet) {
   $('#n-go').onclick = async () => {
     const btn = $('#n-go'); btn.disabled = true;
     try {
-      const r = await api('creer', null, { type: segValue($('#n-type')), projet: $('#n-projet').value, demande: $('#n-demande').value, voix: $('#n-demande').dataset.voix === '1', pieces: await files.encode() });
+      const pieces = await files.encode();
+      const r = await api('creer', null, { type: segValue($('#n-type')), projet: $('#n-projet').value, demande: $('#n-demande').value, voix: $('#n-demande').dataset.voix === '1', pieces, gros: grosNoms(pieces), differer: pieces.gros.length > 0 });
+      if (r.differee) { await sendBig(pieces.gros, 'entrees', r.id); r.lancement = (await api('lancer', null, { id: r.id })).lancement; }
       toast(r.lancement || 'Mission créée et lancée.', !!r.lancement);
       await loadList(); openMission(r.id);
     } catch (e) { toast(e.message, true); btn.disabled = false; }
@@ -321,7 +346,7 @@ function render(d) {
   const keepDraft = $('#c-text'); if (keepDraft) draft = { texte: keepDraft.value, pour: segValue($('#c-pour')) };
   const live = m.statut === 'en_cours' || m.statut === 'en_attente';
   const items = [...(known.journal || []).map((e) => ({ t: e.ts * 1000, n: evNode(e) })), ...(d.consignes || []).map((c) => ({ t: Date.parse(c.ts), n: consigneNode(c) }))].filter((x) => x.n).sort((a, b) => a.t - b.t);
-  const dl = (dir, f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, Math.ceil((f.taille || 0) / 1024) + ' Ko'), el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', id: m.id, chemin: dir + '/' + f.nom }) }, 'Télécharger'));
+  const dl = (dir, f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, taille(f)), f.morceaux ? el('span', { class: 'muted', style: 'margin-left:auto' }, f.complet ? 'reçu (' + f.morceaux + ' morceaux)' : 'envoi incomplet') : el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', id: m.id, chemin: dir + '/' + f.nom }) }, 'Télécharger'));
 
   const actions = el('div', { class: 'row' });
   if (live && !d.arret) actions.append(el('button', { class: 'btn ko', onclick: () => act('arret', { id: m.id }, 'Arrêter la mission ?') }, 'Arrêter'));
@@ -364,11 +389,13 @@ function render(d) {
       try {
         const pieces = await files.encode(), texte = $('#c-text').value, voix = $('#c-text').dataset.voix === '1';
         if (reprise) {
-          const r = await api('refuser', null, { id: m.id, commentaire: texte, pieces });
+          const r = await api('refuser', null, { id: m.id, commentaire: texte, pieces, gros: grosNoms(pieces), differer: pieces.gros.length > 0 });
+          if (r.differee) { await sendBig(pieces.gros, 'entrees', r.id); r.lancement = (await api('lancer', null, { id: r.id })).lancement; }
           toast(r.lancement || 'Nouvelle mission lancée avec vos modifications.', !!r.lancement);
           draft = { texte: '', pour: 'les_deux' }; await loadList(); return openMission(r.id);
         }
-        await api('consigne', null, { id: m.id, texte, pour: segValue($('#c-pour')), voix, pieces });
+        await sendBig(pieces.gros, 'entrees', m.id);
+        await api('consigne', null, { id: m.id, texte, pour: segValue($('#c-pour')), voix, pieces, gros: grosNoms(pieces) });
         draft = { texte: '', pour: segValue($('#c-pour')) }; $('#c-text').value = ''; files.clear();
         toast('Consigne envoyée.'); refresh();
       } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
@@ -390,7 +417,7 @@ async function showBiblio() {
   main.replaceChildren(el('div', { class: 'muted' }, 'Chargement…'));
   let d;
   try { d = await api('biblio'); } catch (e) { return main.replaceChildren(el('div', { class: 'empty' }, e.message)); }
-  const dl = (f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, Math.ceil((f.taille || 0) / 1024) + ' Ko'), el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', chemin: 'bibliotheque/' + f.nom }) }, 'Télécharger'));
+  const dl = (f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, taille(f)), f.morceaux ? el('span', { class: 'muted', style: 'margin-left:auto' }, f.complet ? 'reçu' : 'envoi incomplet') : el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', chemin: 'bibliotheque/' + f.nom }) }, 'Télécharger'));
   main.replaceChildren(
     el('button', { class: 'btn mobile-only', onclick: back, style: 'margin-bottom:10px' }, '← Projets'),
     el('h2', {}, 'Bibliothèque commune'),
@@ -407,7 +434,7 @@ async function showBiblio() {
   setupMic($('#b-mic'), $('#b-regles'), $('#b-vstate'));
   const files = setupFiles($('#b-files'), $('#b-chips'));
   $('#b-save').onclick = async () => { try { await api('biblio-regles', null, { texte: $('#b-regles').value }); toast('Règles enregistrées.'); } catch (e) { toast(e.message, true); } };
-  $('#b-up').onclick = async () => { try { const pieces = await files.encode(); if (!pieces.length) return toast('Choisissez des fichiers.', true); await api('biblio-fichiers', null, { pieces }); toast('Documents ajoutés.'); showBiblio(); } catch (e) { toast(e.message, true); } };
+  $('#b-up').onclick = async () => { try { const pieces = await files.encode(); if (!pieces.length && !pieces.gros.length) return toast('Choisissez des fichiers.', true); if (pieces.length) await api('biblio-fichiers', null, { pieces }); await sendBig(pieces.gros, 'bibliotheque'); toast('Documents ajoutés.'); showBiblio(); } catch (e) { toast(e.message, true); } };
 }
 $('#logout').onclick = async () => { await api('logout', null, {}).catch(() => {}); location.href = '/'; };
 document.addEventListener('visibilitychange', () => { if (!document.hidden && current && timer) { stopPoll(); refresh(); } });
