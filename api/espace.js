@@ -221,6 +221,64 @@ async function listMissions() {
   return ms.filter(Boolean).map((m) => ({ id: m.id, projet: m.projet, type: m.type, statut: m.statut, cycles: m.cycles || 0, cree_le: m.cree_le, maj_le: m.maj_le, parent: m.parent || null, resume: String(m.demande || '').slice(0, 140) }));
 }
 
+/* Consommation : uniquement des MESURES (API GitHub Actions, sorties JSON des CLI Claude et Codex).
+   Les quotas Claude Max et ChatGPT ne sont pas exposés par une API : le site renvoie vers les pages officielles. */
+let consoCache = null;
+async function consommation() {
+  if (consoCache && Date.now() - consoCache.t < 60000) return consoCache.v;
+  const d = new Date();
+  const mois = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+  const runs = [];
+  let erreurActions = null;
+  try {
+    for (let page = 1; page <= 3; page++) {
+      const r = await gh('GET', `${R()}/actions/runs?per_page=100&page=${page}&created=${encodeURIComponent('>=' + mois + '-01')}`);
+      runs.push(...(r.workflow_runs || []));
+      if (!r.workflow_runs || r.workflow_runs.length < 100) break;
+    }
+  } catch (e) {
+    erreurActions = e.status === 403 || e.status === 404 ? 'Le jeton ATELIER_GITHUB_TOKEN ne peut pas lire GitHub Actions : ajoutez la permission « Actions : Read-only ».' : `GitHub ${e.status || ''}`.trim();
+  }
+  // Règle de facturation GitHub : chaque tâche (job) est arrondie à la minute supérieure.
+  const jobs = await Promise.all(runs.map((r) => gh('GET', `${R()}/actions/runs/${r.id}/jobs?per_page=100`).then((j) => j.jobs || []).catch(() => [])));
+  let minutes = 0, enCours = 0;
+  const parRun = {};
+  runs.forEach((r, i) => {
+    let m = 0;
+    for (const j of jobs[i]) {
+      if (!j.started_at) continue;
+      const fin = j.completed_at ? Date.parse(j.completed_at) : Date.now();
+      const ms = fin - Date.parse(j.started_at);
+      if (ms > 0) m += Math.ceil(ms / 60000);
+      if (!j.completed_at) enCours++;
+    }
+    minutes += m;
+    parRun[r.id] = m;
+  });
+  const ref = await ensureBranch();
+  const tree = await gh('GET', `${R()}/git/trees/${ref}?recursive=1`);
+  const ids = tree.tree.map((e) => (e.path.match(/^missions\/([^/]+)\/mission\.json$/) || [])[1]).filter((x) => x && ID_RE.test(x)).sort().reverse().slice(0, 30);
+  const ms = (await Promise.all(ids.map((id) => readJson(`missions/${id}/mission.json`).catch(() => null)))).filter(Boolean);
+  const tot = { claude: {}, codex: {} };
+  const missions = ms.map((m) => {
+    const c = m.consommation || null;
+    const deb = Date.parse(m.demarree_le || ''), fin = Date.parse(m.terminee_le || '');
+    const duree = c && c.duree_s != null ? c.duree_s : (deb && fin && fin > deb ? Math.round((fin - deb) / 1000) : (deb && m.statut === 'en_cours' ? Math.round((Date.now() - deb) / 1000) : null));
+    if (c && String(m.cree_le || '').startsWith(mois)) for (const k of ['claude', 'codex']) for (const [x, v] of Object.entries(c[k] || {})) if (typeof v === 'number') tot[k][x] = (tot[k][x] || 0) + v;
+    return { id: m.id, projet: m.projet, statut: m.statut, cycles: m.cycles || 0, cree_le: m.cree_le, duree_s: duree, en_cours: m.statut === 'en_cours', consommation: c };
+  });
+  const v = {
+    mois,
+    actions: { erreur: erreurActions, minutes, limite: Number(env.ESPACE_ACTIONS_LIMITE || 2000), executions: runs.length, en_cours: enCours,
+      source: `Durées des tâches GitHub Actions du dépôt ${CFG.repo} ce mois-ci, chacune arrondie à la minute supérieure (règle de facturation GitHub).` },
+    jetons_mois: tot,
+    missions,
+    liens: { claude: 'https://claude.ai/settings/usage', codex: 'https://chatgpt.com/codex/settings/usage', github: 'https://github.com/settings/billing/usage' },
+  };
+  consoCache = { t: Date.now(), v };
+  return v;
+}
+
 async function missionDetail(id, known) {
   const dir = `missions/${id}`;
   const entries = await listDir(dir);
@@ -332,6 +390,7 @@ async function handleAction(a, req, res, sess) {
       return json(res, 200, { regles: (await readText('bibliotheque/regles.md')) || '', fichiers: groupParts(list.map((e) => ({ nom: e.name, taille: e.size }))) });
     }
     if (a === 'missions') return json(res, 200, { missions: await listMissions() });
+    if (a === 'conso') return json(res, 200, await consommation());
     if (a === 'mission') return json(res, 200, await missionDetail(checkId(q.id), String(q.j || '')));
     if (a === 'fichier') {
       const chemin = String(q.chemin || '');

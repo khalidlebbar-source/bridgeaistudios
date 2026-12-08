@@ -82,6 +82,9 @@ details{margin-top:6px}summary{cursor:pointer;color:var(--silver);font-size:13px
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--ink);padding:10px;border-radius:6px;max-height:340px;overflow:auto;margin-top:6px}
 .dl{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
 .dl:last-child{border:none}
+.jauge{height:10px;background:var(--ink3);border-radius:6px;overflow:hidden;margin:8px 0 4px}.jauge>i{display:block;height:100%;background:var(--teal);border-radius:6px;transition:width .6s}.jauge>i.haut{background:#e8964c}.jauge>i.plein{background:var(--red)}
+.chiffre{font-size:22px;font-weight:600}.chiffre small{font-size:13px;color:var(--silver);font-weight:400}
+.tbl{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.tbl td,.tbl th{padding:6px 4px;border-bottom:1px solid var(--border);text-align:left}.tbl th{color:var(--silver);font-weight:500}.tbl td.n{text-align:right;white-space:nowrap}
 .empty{color:var(--silver);text-align:center;padding:50px 10px}
 .msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink3);border:1px solid var(--border);padding:10px 16px;border-radius:10px;z-index:20;max-width:92vw}
 .msg.err{border-color:var(--red)}
@@ -109,6 +112,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--i
   <aside class="side">
     <button class="btn pri" style="width:100%" id="new">+ Nouvelle mission</button>
     <button class="btn" style="width:100%;margin-top:8px" id="biblio">Bibliothèque commune</button>
+    <button class="btn" style="width:100%;margin-top:8px" id="conso">Consommation</button>
     <h3>Projets</h3>
     <div id="list"><div class="muted">Chargement…</div></div>
   </aside>
@@ -409,6 +413,55 @@ async function act(a, body, question) {
 
 $('#new').onclick = () => showNew();
 $('#biblio').onclick = showBiblio;
+$('#conso').onclick = showConso;
+
+/* ───── consommation : seulement des mesures ; ce qui n'est pas mesurable renvoie vers la page officielle ───── */
+const nb = (x) => (x == null ? '—' : Math.round(x).toLocaleString('fr-FR'));
+const duree = (s) => (s == null ? '—' : s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + String(Math.round((s % 3600) / 60)).padStart(2, '0'));
+function jauge(val, lim) {
+  const p = Math.min(100, (val / lim) * 100);
+  return el('div', { class: 'jauge', role: 'progressbar', 'aria-valuenow': String(Math.round(p)), 'aria-valuemin': '0', 'aria-valuemax': '100' },
+    el('i', { class: p >= 90 ? 'plein' : p >= 70 ? 'haut' : '', style: 'width:' + p.toFixed(1) + '%' }));
+}
+const jetons = (u) => (u ? (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0) + (u.output_tokens || 0) : null);
+async function showConso() {
+  stopPoll(); current = null; $('#wrap').classList.add('detail');
+  const main = $('#main');
+  main.replaceChildren(el('div', { class: 'muted' }, 'Chargement…'));
+  let d;
+  try { d = await api('conso'); } catch (e) { return main.replaceChildren(el('div', { class: 'empty' }, e.message)); }
+  const A = d.actions, J = d.jetons_mois;
+  const nonMesurable = (nom, lien, texte) => el('div', { class: 'card' }, el('b', {}, nom),
+    el('div', { class: 'muted', style: 'margin:6px 0 10px' }, texte),
+    el('a', { class: 'btn', href: lien, target: '_blank', rel: 'noopener' }, 'Voir ma limite sur la page officielle ↗'));
+  const cj = J.claude || {}, xj = J.codex || {};
+  const mesure = d.missions.some((m) => m.consommation);
+  const pasEncore = 'Pas encore de mesure : les missions lancées à partir de maintenant seront comptées.';
+  main.replaceChildren(
+    el('button', { class: 'btn mobile-only', onclick: back, style: 'margin-bottom:10px' }, '← Projets'),
+    el('h2', {}, 'Consommation — ' + d.mois),
+    el('div', { class: 'card' }, el('b', {}, 'Minutes GitHub Actions (là où tournent Claude et Codex)'),
+      A.erreur ? el('div', { class: 'muted', style: 'margin-top:8px;color:var(--red)' }, A.erreur) : null,
+      A.erreur ? null : el('div', { class: 'chiffre', style: 'margin-top:8px' }, nb(A.minutes) + ' ', el('small', {}, 'sur ' + nb(A.limite) + ' min ce mois-ci')),
+      A.erreur ? null : jauge(A.minutes, A.limite),
+      A.erreur ? null : el('div', { class: 'muted' }, A.executions + ' exécution(s)' + (A.en_cours ? ', dont une en cours (compte jusqu’à maintenant)' : '') + '. ' + A.source + ' ',
+        el('a', { href: d.liens.github, target: '_blank', rel: 'noopener' }, 'Chiffre officiel GitHub ↗'))),
+    nonMesurable('Claude (abonnement Max)', d.liens.claude,
+      'Limite non mesurable ici : Anthropic ne publie pas d’API pour le quota de l’abonnement. ' + (mesure ? 'Jetons mesurés par l’atelier ce mois-ci : ' + nb(jetons(cj)) + ' (dont ' + nb(cj.cache_read_input_tokens) + ' relus en cache), ' + nb(cj.num_turns) + ' tours.' : pasEncore)),
+    nonMesurable('Codex (abonnement ChatGPT)', d.liens.codex,
+      'Limite non mesurable ici : OpenAI ne publie pas d’API pour le quota de l’abonnement. ' + (mesure ? 'Jetons mesurés par l’atelier ce mois-ci : ' + nb((xj.input_tokens || 0) + (xj.output_tokens || 0)) + ' (dont ' + nb(xj.cached_input_tokens) + ' en cache).' : pasEncore)),
+    el('div', { class: 'card' }, el('b', {}, 'Par mission'),
+      el('div', { class: 'muted', style: 'margin-top:4px' }, 'Durée réelle et jetons rapportés par Claude et Codex. « — » : mission lancée avant la mise en place de la mesure.'),
+      el('table', { class: 'tbl' },
+        el('tr', {}, el('th', {}, 'Mission'), el('th', {}, 'Statut'), el('th', { class: 'n' }, 'Cycles'), el('th', { class: 'n' }, 'Durée'), el('th', { class: 'n' }, 'Jetons Claude'), el('th', { class: 'n' }, 'Jetons Codex')),
+        ...d.missions.map((m) => el('tr', {},
+          el('td', {}, el('a', { href: '#', onclick: (e) => { e.preventDefault(); openMission(m.id); } }, m.projet), el('div', { class: 'muted' }, m.id)),
+          el('td', {}, STATUT[m.statut] || m.statut),
+          el('td', { class: 'n' }, String(m.cycles)),
+          el('td', { class: 'n' }, duree(m.duree_s) + (m.en_cours ? ' (en cours)' : '')),
+          el('td', { class: 'n' }, nb(m.consommation && jetons(m.consommation.claude))),
+          el('td', { class: 'n' }, nb(m.consommation && m.consommation.codex ? (m.consommation.codex.input_tokens || 0) + (m.consommation.codex.output_tokens || 0) : null)))))));
+}
 
 /* ───── bibliothèque commune (règles, charte, plans de référence) : lue par Claude et Codex dans tous les projets ───── */
 async function showBiblio() {
