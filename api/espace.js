@@ -273,7 +273,16 @@ async function handleAction(a, req, res, sess) {
         // isolé (rattaché à aucun commit, sans effet sur le dépôt).
         jeton = 'ok';
         try { await gh('POST', `${R()}/git/blobs`, { content: 'test', encoding: 'utf-8' }); } catch (w) { if (w.status !== 403 && w.status !== 404) throw w; jeton = 'lecture_seule'; }
-        if (jeton !== 'ok') detail = 'Le jeton ATELIER_GITHUB_TOKEN peut lire le dépôt mais pas y écrire. Dans GitHub, modifiez le jeton : « Contents » doit être en « Read and write » (pas « Read-only »), ainsi que « Actions ».';
+        if (jeton !== 'ok') {
+          // Quel jeton est dans Vercel ? Celui du site lit le code ; celui des secrets lit les secrets mais pas le code.
+          let code = false, secrets = false;
+          try { await gh('GET', `${R()}/contents/README.md`); code = true; } catch (x) { /* pas d'accès au code */ }
+          try { await gh('GET', `${R()}/actions/secrets/public-key`); secrets = true; } catch (x) { /* pas d'accès aux secrets */ }
+          if (!code) jeton = secrets ? 'mauvais_jeton_secrets' : 'mauvais_jeton';
+        }
+        if (jeton === 'mauvais_jeton_secrets') detail = 'Vercel contient le jeton des SECRETS (celui utilisé par GitHub Actions), pas celui du site. Dans Vercel, remplacez la valeur de ATELIER_GITHUB_TOKEN par le jeton « site bridgeaistudios espace », puis redéployez.';
+        else if (jeton === 'mauvais_jeton') detail = 'Le jeton enregistré dans Vercel (ATELIER_GITHUB_TOKEN) n’a pas accès au code du dépôt : ce n’est pas le jeton « site bridgeaistudios espace ». Remplacez sa valeur dans Vercel puis redéployez.';
+        else if (jeton !== 'ok') detail = 'Le jeton ATELIER_GITHUB_TOKEN peut lire le dépôt mais pas y écrire. Dans GitHub, modifiez le jeton : « Contents » doit être en « Read and write » (pas « Read-only »), ainsi que « Actions ».';
       } catch (e) {
         jeton = 'refuse';
         detail = e.status === 401 ? 'Le jeton ATELIER_GITHUB_TOKEN est invalide ou expiré.'
