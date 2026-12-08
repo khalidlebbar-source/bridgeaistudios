@@ -4,5 +4,7 @@ Disallow: /bibliotheque.html
 Disallow: /library/
 Disallow: /liens-qrcode.html
 Disallow: /tools/
+Disallow: /espace
+Disallow: /api/
 
 Sitemap: https://www.bridgeaistudios.com/sitemap.xml

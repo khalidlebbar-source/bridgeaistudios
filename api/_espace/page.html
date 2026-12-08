@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0c0e14">
+<title>Espace privé — BridgeAI Studios</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0c0e14;--ink2:#1a1e2e;--ink3:#252a3d;--gold:#c9a84c;--gold2:#e8c97a;--blue:#4d86f0;--teal:#1ab8a0;--red:#e5646a;--silver:#8892a4;--border:rgba(255,255,255,.08);--claude:#d97757;--codex:#4d86f0}
+html,body{height:100%}
+body{font-family:'Outfit',system-ui,sans-serif;background:var(--ink);color:#fff;font-size:15px;line-height:1.55}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--gold2)}
+.top{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--border);background:rgba(12,14,20,.95);position:sticky;top:0;z-index:5}
+.logo{font-family:'Cormorant Garamond',serif;font-size:20px;text-decoration:none;color:#fff}.logo span{color:var(--gold)}
+.tag{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);border:1px solid rgba(201,168,76,.35);padding:2px 8px;border-radius:20px}
+.sp{flex:1}.who{color:var(--silver);font-size:13px}
+.btn{border:1px solid rgba(255,255,255,.15);background:transparent;border-radius:8px;padding:8px 14px;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{border-color:var(--gold);color:var(--gold2)}
+.btn.pri{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}.btn.pri:hover{background:var(--gold2);color:var(--ink)}
+.btn.ok{border-color:var(--teal);color:var(--teal)}.btn.ko{border-color:var(--red);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:default}
+.wrap{display:grid;grid-template-columns:310px 1fr;height:calc(100% - 57px)}
+.side{border-right:1px solid var(--border);overflow:auto;padding:14px}
+.main{overflow:auto;padding:18px 22px 40px}
+.side h3{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--silver);margin:16px 0 8px;font-weight:500}
+.m-item{display:block;width:100%;text-align:left;background:var(--ink2);border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin-bottom:8px;cursor:pointer}
+.m-item:hover,.m-item.on{border-color:rgba(201,168,76,.5)}
+.proj{margin-bottom:10px}
+.proj>button{display:flex;width:100%;align-items:center;gap:8px;background:none;border:none;cursor:pointer;padding:6px 2px;font-weight:600;font-size:15px;text-align:left}
+.proj>button .n{margin-left:auto;font-weight:400;font-size:12px;color:var(--silver)}
+.proj>button .ch{transition:.15s;color:var(--silver)}.proj.closed>button .ch{transform:rotate(-90deg)}
+.proj.closed .pm{display:none}
+.proj .plus{font-size:12px;color:var(--gold2);background:none;border:none;cursor:pointer;padding:2px 2px 8px}
+.m-item .l1{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--silver)}
+.m-item .l2{font-size:14px;margin-top:4px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.badge{font-size:11px;padding:2px 8px;border-radius:20px;background:var(--ink3);color:var(--silver);white-space:nowrap}
+.b-en_attente{background:#2a3350;color:#a9bdf5}.b-en_cours{background:#16403a;color:#6fe0cc}.b-a_valider{background:#4a3d16;color:var(--gold2)}
+.b-acceptee{background:#173d22;color:#7fdc95}.b-refusee,.b-arretee{background:#4a1f24;color:#f3a2a6}
+.card{background:var(--ink2);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:14px}
+h2{font-family:'Cormorant Garamond',serif;font-weight:600;font-size:26px;margin-bottom:6px}
+.muted{color:var(--silver);font-size:13px}
+label.f{display:block;font-size:13px;color:var(--silver);margin:12px 0 6px}
+input[type=text],textarea,select{width:100%;background:var(--ink);border:1px solid rgba(255,255,255,.14);border-radius:8px;padding:10px 12px;outline:none}
+input[type=text]:focus,textarea:focus,select:focus{border-color:var(--gold)}
+textarea{min-height:120px;resize:vertical}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid rgba(255,255,255,.15);background:transparent;border-radius:20px;padding:6px 14px;cursor:pointer}
+.seg button.on{background:var(--gold);border-color:var(--gold);color:var(--ink);font-weight:600}
+.seg.pour button.on[data-v=claude]{background:var(--claude);border-color:var(--claude);color:#fff}
+.seg.pour button.on[data-v=codex]{background:var(--codex);border-color:var(--codex);color:#fff}
+.seg.pour button.on[data-v=les_deux]{background:linear-gradient(90deg,var(--claude),var(--codex));border-color:transparent;color:#fff}
+.voice{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.mic{width:52px;height:52px;border-radius:50%;border:1px solid var(--gold);background:transparent;color:var(--gold);cursor:pointer;display:grid;place-items:center;flex:0 0 auto}
+.mic svg{width:24px;height:24px}
+.mic.live{background:var(--red);border-color:var(--red);color:#fff;animation:pulse 1.2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(229,100,106,.6)}70%{box-shadow:0 0 0 14px rgba(229,100,106,0)}100%{box-shadow:0 0 0 0 rgba(229,100,106,0)}}
+.files{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;background:var(--ink3);border-radius:20px;padding:4px 10px;display:inline-flex;gap:6px;align-items:center}
+.chip button{background:none;border:none;color:var(--silver);cursor:pointer}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.feed{display:flex;flex-direction:column;gap:10px}
+.ev{border-left:3px solid var(--ink3);padding:8px 12px;background:rgba(255,255,255,.02);border-radius:0 8px 8px 0}
+.ev .who{flex-wrap:wrap;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;display:flex;gap:8px;align-items:center}
+.ev .t{white-space:pre-wrap;word-break:break-word;margin-top:4px}
+.ev.claude{border-color:var(--claude)}.ev.claude .who{color:var(--claude)}
+.ev.codex{border-color:var(--codex)}.ev.codex .who{color:var(--codex)}
+.ev.tests{border-color:var(--teal)}.ev.tests .who{color:var(--teal)}
+.ev.owner{border-color:var(--gold)}.ev.owner .who{color:var(--gold2)}
+.ev.sys{border-color:var(--ink3)}.ev.sys .who{color:var(--silver)}
+.ev.fail{border-color:var(--red)}
+.ev time{font-weight:400;color:var(--silver);text-transform:none;letter-spacing:0}
+.find{margin-top:6px;font-size:14px;padding:6px 10px;border-radius:6px;background:var(--ink)}
+.sev-blocking{color:#f3a2a6}.sev-major{color:#f0b37a}.sev-minor{color:var(--silver)}
+details{margin-top:6px}summary{cursor:pointer;color:var(--silver);font-size:13px}
+pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--ink);padding:10px;border-radius:6px;max-height:340px;overflow:auto;margin-top:6px}
+.dl{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.dl:last-child{border:none}
+.empty{color:var(--silver);text-align:center;padding:50px 10px}
+.msg{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink3);border:1px solid var(--border);padding:10px 16px;border-radius:10px;z-index:20;max-width:92vw}
+.msg.err{border-color:var(--red)}
+.live-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);display:inline-block;animation:pulse 1.5s infinite}
+.mobile-only{display:none}
+@media (max-width:860px){
+  .wrap{grid-template-columns:1fr;height:auto}
+  .side{border-right:none;border-bottom:1px solid var(--border)}
+  .wrap.detail .side{display:none}.wrap:not(.detail) .main{display:none}
+  .mobile-only{display:inline-block}
+  .main{padding:14px}
+  .who,.tag{display:none}
+  .logo{white-space:nowrap}
+  input,select,textarea{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="top">
+  <a class="logo" href="/">BridgeAI <span>Studios</span></a><span class="tag">Espace privé</span>
+  <span class="sp"></span><span class="who" id="who"></span>
+  <button class="btn" id="logout">Déconnexion</button>
+</div>
+<div class="wrap" id="wrap">
+  <aside class="side">
+    <button class="btn pri" style="width:100%" id="new">+ Nouvelle mission</button>
+    <button class="btn" style="width:100%;margin-top:8px" id="biblio">Bibliothèque commune</button>
+    <h3>Projets</h3>
+    <div id="list"><div class="muted">Chargement…</div></div>
+  </aside>
+  <main class="main" id="main"><div class="empty">Choisissez une mission ou créez-en une.</div></main>
+</div>
+<div id="toast"></div>
+<datalist id="projets"></datalist>
+
+<template id="tpl-new">
+  <button class="btn mobile-only" data-back>← Projets</button>
+  <h2>Nouvelle mission</h2>
+  <p class="muted">Claude réalise le travail, Codex le contrôle indépendamment ; la boucle continue jusqu'à validation par le contrôle. Vous recevez les fichiers et le rapport de contrôle.</p>
+  <div class="card">
+    <label class="f">Type de travail</label>
+    <div class="seg" id="n-type">
+      <button data-v="dessin" class="on">Plan DWG</button><button data-v="document">Document (Word, Excel…)</button><button data-v="calcul">Note de calcul</button><button data-v="autre">Autre</button>
+    </div>
+    <label class="f" for="n-projet">Projet</label>
+    <input type="text" id="n-projet" list="projets" placeholder="ex. pont-oued-x (un projet = un ouvrage ou un chantier)" autocomplete="off">
+    <label class="f" for="n-demande">Demande (écrite ou dictée)</label>
+    <textarea id="n-demande" placeholder="Décrivez le travail et donnez les données nécessaires…"></textarea>
+    <div class="voice">
+      <button class="mic" id="n-mic" title="Dicter" aria-label="Dicter la demande"></button>
+      <span class="muted" id="n-vstate">Touchez le micro et parlez (français).</span>
+    </div>
+    <label class="f">Pièces jointes (lues par Claude et par Codex) — 3 Mo au total</label>
+    <input type="file" id="n-files" multiple>
+    <div class="files" id="n-chips"></div>
+    <div class="row" style="margin-top:16px"><button class="btn pri" id="n-go">Lancer la mission</button></div>
+  </div>
+</template>
+
+<script>
+'use strict';
+(() => {
+const $ = (s, r = document) => r.querySelector(s);
+const el = (tag, attrs, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'class') e.className = v; else if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? '' : v);
+  }
+  for (const k of kids.flat()) if (k != null && k !== false) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+};
+const STATUT = { en_attente: 'En attente', en_cours: 'En cours', a_valider: 'À valider', acceptee: 'Acceptée', refusee: 'Refusée', arretee: 'Arrêtée' };
+const TYPE = { dessin: 'Plan DWG', document: 'Document', calcul: 'Note de calcul', autre: 'Autre' };
+const POUR = { claude: 'Claude', codex: 'Codex', les_deux: 'Claude et Codex' };
+const RAISON = { arret_demande: 'arrêt demandé', cycles_max: 'nombre maximal de cycles atteint', duree_max: 'durée maximale atteinte', quota_claude: 'quota Claude atteint', quota_codex: 'quota Codex atteint', bloque_claude: 'Claude a besoin d’une décision', bloque_codex: 'Codex a besoin d’une décision', non_convergence: 'non-convergence', erreur_claude: 'erreur Claude', erreur_codex: 'erreur Codex', erreur_interne: 'erreur interne', erreur_workflow: 'erreur du workflow' };
+const fmt = (t) => { const d = typeof t === 'number' ? new Date(t * 1000) : new Date(t); return isNaN(d) ? '' : d.toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); };
+const badge = (s) => el('span', { class: 'badge b-' + s }, STATUT[s] || s);
+
+function toast(t, err) {
+  const m = el('div', { class: 'msg' + (err ? ' err' : '') }, t);
+  $('#toast').replaceChildren(m); setTimeout(() => m.remove(), err ? 7000 : 3500);
+}
+async function api(a, params, body) {
+  const q = new URLSearchParams({ a, ...(params || {}) });
+  const r = await fetch('/api/espace?' + q, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Espace': '1' }, body: JSON.stringify(body), credentials: 'same-origin' } : { credentials: 'same-origin' });
+  if (r.status === 401) { location.reload(); throw new Error('Session expirée'); }
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.erreur || 'Erreur ' + r.status);
+  return j;
+}
+
+/* ───── dictée vocale (Web Speech API : Chrome Android/PC, Edge, Safari) ───── */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+const MIC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>';
+let rec = null;
+function setupMic(btn, ta, stateEl) {
+  btn.innerHTML = MIC;
+  if (!SR) { btn.disabled = true; stateEl.textContent = 'Dictée non disponible dans ce navigateur (utilisez Chrome, Edge ou Safari).'; return; }
+  btn.addEventListener('click', () => {
+    if (rec) { rec.stop(); return; }
+    const r = new SR(); r.lang = 'fr-FR'; r.interimResults = true; r.continuous = true;
+    const base = ta.value.trim() ? ta.value.trim() + ' ' : '';
+    let fin = '';
+    r.onresult = (ev) => {
+      let inter = '';
+      for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; if (ev.results[i].isFinal) fin += t; else inter += t; }
+      ta.value = base + (fin + inter).replace(/\s+/g, ' ').trimStart();
+      ta.dataset.voix = '1';
+    };
+    r.onerror = (ev) => { if (ev.error === 'not-allowed') toast('Autorisez le micro pour ce site, puis réessayez.', true); else if (ev.error !== 'no-speech' && ev.error !== 'aborted') toast('Dictée interrompue (' + ev.error + ').', true); };
+    r.onend = () => { rec = null; btn.classList.remove('live'); stateEl.textContent = 'Dictée terminée : relisez puis envoyez.'; };
+    try { r.start(); } catch (e) { toast('Impossible de démarrer la dictée.', true); return; }
+    rec = r; btn.classList.add('live'); stateEl.textContent = 'J’écoute… touchez à nouveau pour arrêter.';
+  });
+}
+
+/* ───── pièces jointes ───── */
+function setupFiles(input, chipsEl) {
+  const list = [];
+  const draw = () => chipsEl.replaceChildren(...list.map((f, i) => el('span', { class: 'chip' }, f.name + ' (' + Math.ceil(f.size / 1024) + ' Ko)', el('button', { onclick: () => { list.splice(i, 1); draw(); }, 'aria-label': 'Retirer' }, '×'))));
+  input.addEventListener('change', () => { list.push(...input.files); input.value = ''; draw(); });
+  return {
+    list,
+    clear() { list.length = 0; draw(); },
+    async encode() {
+      const total = list.reduce((s, f) => s + f.size, 0);
+      if (total > 3.2e6) throw new Error('Pièces trop volumineuses : 3 Mo au total par envoi.');
+      return Promise.all(list.map((f) => new Promise((ok, ko) => { const fr = new FileReader(); fr.onload = () => ok({ nom: f.name, data: String(fr.result).split(',')[1] || '' }); fr.onerror = ko; fr.readAsDataURL(f); })));
+    },
+  };
+}
+function segValue(seg, def) { const b = seg && $('button.on', seg); return b ? b.dataset.v : (def || 'les_deux'); }
+function setupSeg(seg) { seg.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); }); }
+
+/* ───── liste des missions ───── */
+const closed = new Set();
+let missions = [], current = null, timer = null, known = { sha: null, journal: [] };
+async function loadList() {
+  try {
+    missions = (await api('missions')).missions;
+    const L = $('#list');
+    if (!missions.length) { L.replaceChildren(el('div', { class: 'muted' }, 'Aucun projet pour l’instant : créez une première mission.')); return; }
+    const groups = new Map();
+    for (const m of missions) { if (!groups.has(m.projet)) groups.set(m.projet, []); groups.get(m.projet).push(m); }
+    L.replaceChildren(...[...groups].map(([projet, ms]) => {
+      const box = el('div', { class: 'proj' + (closed.has(projet) ? ' closed' : '') },
+        el('button', { onclick: () => { box.classList.toggle('closed'); closed.has(projet) ? closed.delete(projet) : closed.add(projet); } }, el('span', { class: 'ch' }, '▾'), projet, el('span', { class: 'n' }, ms.length + ' mission' + (ms.length > 1 ? 's' : ''))),
+        el('div', { class: 'pm' }, ...ms.map((m) => el('button', { class: 'm-item' + (current === m.id ? ' on' : ''), onclick: () => openMission(m.id) },
+          el('div', { class: 'l1' }, badge(m.statut), el('span', {}, TYPE[m.type] || ''), el('span', { style: 'margin-left:auto' }, fmt(m.cree_le))),
+          el('div', { class: 'l2' }, m.resume))),
+          el('button', { class: 'plus', onclick: () => showNew(projet) }, '+ mission dans ce projet')));
+      return box;
+    }));
+    $('#projets').replaceChildren(...[...new Set(missions.map((m) => m.projet))].map((p) => el('option', { value: p })));
+  } catch (e) { $('#list').replaceChildren(el('div', { class: 'muted' }, e.message)); }
+}
+
+/* ───── nouvelle mission ───── */
+function showNew(projet) {
+  stopPoll(); current = null;
+  const main = $('#main'); main.replaceChildren($('#tpl-new').content.cloneNode(true));
+  $('#wrap').classList.add('detail');
+  setupSeg($('#n-type'));
+  setupMic($('#n-mic'), $('#n-demande'), $('#n-vstate'));
+  const files = setupFiles($('#n-files'), $('#n-chips'));
+  $('[data-back]', main).onclick = back;
+  if (typeof projet === 'string') $('#n-projet').value = projet;
+  if (!$('#projets').children.length) loadList();
+  $('#n-go').onclick = async () => {
+    const btn = $('#n-go'); btn.disabled = true;
+    try {
+      const r = await api('creer', null, { type: segValue($('#n-type')), projet: $('#n-projet').value, demande: $('#n-demande').value, voix: $('#n-demande').dataset.voix === '1', pieces: await files.encode() });
+      toast(r.lancement || 'Mission créée et lancée.', !!r.lancement);
+      await loadList(); openMission(r.id);
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  };
+}
+function back() { stopPoll(); current = null; $('#wrap').classList.remove('detail'); loadList(); }
+
+/* ───── fil des échanges ───── */
+function evNode(e) {
+  const p = e.payload || {};
+  const head = (cls, who, extra) => el('div', { class: 'who' }, who, extra || null, el('time', {}, fmt(e.ts)));
+  switch (e.kind) {
+    case 'mission_started': return el('div', { class: 'ev sys' }, head('sys', 'Orchestrateur'), el('div', { class: 't' }, 'Mission démarrée.'));
+    case 'cycle_started': return el('div', { class: 'ev sys' }, head('sys', 'Cycle ' + p.cycle));
+    case 'dev_prompt': return el('div', { class: 'ev sys' }, head('sys', 'Consigne transmise à Claude'), el('details', {}, el('summary', {}, 'voir la consigne complète'), el('pre', {}, p.prompt || '')));
+    case 'dev_result': return el('div', { class: 'ev claude' }, head('claude', 'Claude — réalisation'), el('div', { class: 't' }, p.summary || ''));
+    case 'protected_paths_reverted': return el('div', { class: 'ev sys fail' }, head('sys', 'Orchestrateur'), el('div', { class: 't' }, 'Fichiers protégés modifiés par Claude, modifications annulées : ' + (p.paths || []).join(', ')));
+    case 'committed': return null;
+    case 'tests_result': return el('div', { class: 'ev tests' + (p.passed ? '' : ' fail') }, head('tests', 'Tests automatiques', el('span', {}, p.passed ? '✓ réussis' : '✗ échec')), el('details', {}, el('summary', {}, 'sortie des tests'), el('pre', {}, p.output || '')));
+    case 'review_prompt': return null;
+    case 'review_result': return el('div', { class: 'ev codex' }, head('codex', 'Codex — contrôle', el('span', {}, ({ approve: '✓ approuvé', request_changes: 'corrections demandées', blocked: 'décision nécessaire' })[p.verdict] || p.verdict)),
+      el('div', { class: 't' }, p.summary || ''),
+      ...(p.findings || []).map((f) => el('div', { class: 'find' }, el('b', { class: 'sev-' + f.severity }, ({ blocking: 'Bloquant', major: 'Majeur', minor: 'Mineur' })[f.severity] + ' · ' + f.id), f.file ? el('span', { class: 'muted' }, ' — ' + f.file) : null, el('div', {}, f.description), f.suggestion ? el('div', { class: 'muted' }, 'Suggestion : ' + f.suggestion) : null)));
+    case 'reviewer_changes_discarded': return el('div', { class: 'ev sys fail' }, head('sys', 'Orchestrateur'), el('div', { class: 't' }, 'Codex a tenté de modifier des fichiers : annulé.'));
+    case 'decision': return el('div', { class: 'ev sys' + (p.approved ? '' : ' fail') }, head('sys', 'Décision de l’orchestrateur'), el('div', { class: 't' }, p.approved ? 'Validé : tests réussis et contrôle approuvé.' : 'Non validé : nouveau cycle de correction.'));
+    case 'submitted_for_acceptance': return el('div', { class: 'ev owner' }, head('owner', 'À votre validation'), el('div', { class: 't' }, 'Travail validé par le contrôle en ' + p.cycles + ' cycle(s). Vérifiez les fichiers puis acceptez ou demandez des modifications.'));
+    case 'mission_stopped': return el('div', { class: 'ev sys fail' }, head('sys', 'Mission arrêtée'), el('div', { class: 't' }, (RAISON[p.reason] || p.reason) + (p.detail ? ' — ' + p.detail : '')));
+    case 'stop_requested': return el('div', { class: 'ev owner' }, head('owner', 'Vous'), el('div', { class: 't' }, 'Arrêt demandé.'));
+    default: return el('div', { class: 'ev sys' }, head('sys', e.actor + ' · ' + e.kind));
+  }
+}
+function consigneNode(c) {
+  return el('div', { class: 'ev owner' }, el('div', { class: 'who' }, 'Vous → ' + (POUR[c.pour] || c.pour), c.voix ? el('span', {}, '🎤') : null, el('time', {}, fmt(c.ts))),
+    c.texte ? el('div', { class: 't' }, c.texte) : null, (c.fichiers || []).length ? el('div', { class: 'muted' }, 'Fichiers : ' + c.fichiers.join(', ')) : null);
+}
+
+/* ───── détail d'une mission ───── */
+async function openMission(id) {
+  stopPoll();
+  if (current !== id) known = { sha: null, journal: [] };
+  current = id;
+  $('#wrap').classList.add('detail');
+  document.querySelectorAll('.m-item').forEach((b) => b.classList.remove('on'));
+  await refresh(true);
+}
+async function refresh(first) {
+  const id = current; if (!id) return;
+  let d;
+  try { d = await api('mission', { id, j: known.sha || '' }); } catch (e) { if (first) $('#main').replaceChildren(el('div', { class: 'empty' }, e.message)); else toast(e.message, true); return schedule(); }
+  if (current !== id) return;
+  if (d.journal !== undefined && d.journal !== null) known.journal = d.journal;
+  known.sha = d.journal_sha;
+  render(d);
+  schedule(d.mission.statut);
+}
+function schedule(statut) {
+  stopPoll();
+  if (statut === 'en_attente' || statut === 'en_cours' || statut === undefined) timer = setTimeout(() => { if (!document.hidden) refresh(); else schedule(statut); }, 5000);
+}
+function stopPoll() { clearTimeout(timer); timer = null; }
+
+let draft = { texte: '', pour: 'les_deux' };
+function render(d) {
+  const m = d.mission, main = $('#main');
+  const keepDraft = $('#c-text'); if (keepDraft) draft = { texte: keepDraft.value, pour: segValue($('#c-pour')) };
+  const live = m.statut === 'en_cours' || m.statut === 'en_attente';
+  const items = [...(known.journal || []).map((e) => ({ t: e.ts * 1000, n: evNode(e) })), ...(d.consignes || []).map((c) => ({ t: Date.parse(c.ts), n: consigneNode(c) }))].filter((x) => x.n).sort((a, b) => a.t - b.t);
+  const dl = (dir, f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, Math.ceil((f.taille || 0) / 1024) + ' Ko'), el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', id: m.id, chemin: dir + '/' + f.nom }) }, 'Télécharger'));
+
+  const actions = el('div', { class: 'row' });
+  if (live && !d.arret) actions.append(el('button', { class: 'btn ko', onclick: () => act('arret', { id: m.id }, 'Arrêter la mission ?') }, 'Arrêter'));
+  if (m.statut === 'a_valider') actions.append(el('button', { class: 'btn ok', onclick: () => act('accepter', { id: m.id, commentaire: '' }, 'Accepter le résultat ?') }, 'Accepter le résultat'));
+  if (m.statut === 'a_valider' || m.statut === 'arretee') actions.append(el('button', { class: 'btn', onclick: () => { $('#c-text').focus(); $('#c-mode').textContent = 'Décrivez les modifications demandées (une nouvelle mission repartira avec ces demandes).'; } }, 'Demander des modifications'));
+
+  // zone d'intervention : texte ou voix, pour Claude, Codex ou les deux, avec fichiers
+  const reprise = m.statut === 'a_valider' || m.statut === 'arretee';
+  const box = el('div', { class: 'card' },
+    el('b', {}, reprise ? 'Demander des modifications' : 'Intervenir dans la mission'),
+    el('div', { class: 'muted', id: 'c-mode' }, reprise ? 'Une nouvelle mission repartira avec vos demandes (voix ou texte).' : live ? 'Votre consigne est prise en compte au prochain tour de l’agent choisi.' : 'Mission terminée.'),
+    reprise ? null : el('div', { class: 'seg pour', id: 'c-pour', style: 'margin-top:10px' }, ...['les_deux', 'claude', 'codex'].map((v) => el('button', { 'data-v': v, class: draft.pour === v ? 'on' : '' }, POUR[v]))),
+    el('textarea', { id: 'c-text', style: 'margin-top:10px;min-height:90px', placeholder: reprise ? 'Modifications demandées…' : 'Votre consigne…' }),
+    el('div', { class: 'voice' }, el('button', { class: 'mic', id: 'c-mic', title: 'Dicter', 'aria-label': 'Dicter la consigne' }), el('span', { class: 'muted', id: 'c-vstate' }, 'Dictée vocale en français.')),
+    el('input', { type: 'file', id: 'c-files', multiple: true, style: 'margin-top:10px' }), el('div', { class: 'files', id: 'c-chips' }),
+    el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { class: 'btn pri', id: 'c-send' }, reprise ? 'Relancer avec ces modifications' : 'Envoyer')));
+
+  main.replaceChildren(...[
+    el('button', { class: 'btn mobile-only', onclick: back, style: 'margin-bottom:10px' }, '← Projets'),
+    el('div', { class: 'row' }, badge(m.statut), live ? el('span', { class: 'live-dot', title: 'Suivi en direct' }) : null, el('span', { class: 'muted' }, m.projet + ' · ' + (TYPE[m.type] || '') + ' · ' + (m.cycles || 0) + ' cycle(s) · ' + fmt(m.cree_le))),
+    el('h2', { style: 'margin-top:8px' }, 'Mission ' + m.id),
+    m.parent ? el('div', { class: 'muted' }, 'Reprise de la mission ', el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); openMission(m.parent); } }, m.parent)) : null,
+    m.raison_arret ? el('div', { class: 'muted' }, 'Motif d’arrêt : ' + (RAISON[m.raison_arret] || m.raison_arret) + (m.detail ? ' — ' + m.detail : '')) : null,
+    d.arret && live ? el('div', { class: 'muted' }, 'Arrêt demandé : la boucle s’arrête à la fin de l’étape en cours.') : null,
+    el('div', { class: 'card' }, el('b', {}, 'Demande'), el('div', { class: 't', style: 'white-space:pre-wrap;margin-top:6px' }, m.demande),
+      (d.entrees || []).length ? el('div', { style: 'margin-top:10px' }, el('div', { class: 'muted' }, 'Pièces fournies'), ...d.entrees.map((f) => dl('entrees', f))) : null),
+    (d.livrables || []).length ? el('div', { class: 'card' }, el('b', {}, 'Livrables et rapport de contrôle'), ...d.livrables.map((f) => dl('livrables', f))) : null,
+    d.decision ? el('div', { class: 'card' }, el('b', {}, 'Votre décision : ' + (STATUT[d.decision.decision] || d.decision.decision)), d.decision.commentaire ? el('div', { class: 't' }, d.decision.commentaire) : null) : null,
+    actions.children.length ? el('div', { class: 'card' }, actions) : null,
+    el('div', { class: 'card' }, el('b', {}, 'Échanges Claude ↔ Codex'), el('div', { class: 'feed', style: 'margin-top:10px' }, items.length ? items.map((x) => x.n) : el('div', { class: 'muted' }, m.statut === 'en_attente' ? 'En attente du démarrage de la boucle (GitHub Actions)…' : 'Aucun échange.'))),
+    (live || reprise) ? box : null,
+  ].filter(Boolean));
+  if (live || reprise) {
+    $('#c-text').value = draft.texte;
+    if (!reprise) setupSeg($('#c-pour'));
+    setupMic($('#c-mic'), $('#c-text'), $('#c-vstate'));
+    const files = setupFiles($('#c-files'), $('#c-chips'));
+    $('#c-send').onclick = async () => {
+      const b = $('#c-send'); b.disabled = true;
+      try {
+        const pieces = await files.encode(), texte = $('#c-text').value, voix = $('#c-text').dataset.voix === '1';
+        if (reprise) {
+          const r = await api('refuser', null, { id: m.id, commentaire: texte, pieces });
+          toast(r.lancement || 'Nouvelle mission lancée avec vos modifications.', !!r.lancement);
+          draft = { texte: '', pour: 'les_deux' }; await loadList(); return openMission(r.id);
+        }
+        await api('consigne', null, { id: m.id, texte, pour: segValue($('#c-pour')), voix, pieces });
+        draft = { texte: '', pour: segValue($('#c-pour')) }; $('#c-text').value = ''; files.clear();
+        toast('Consigne envoyée.'); refresh();
+      } catch (e) { toast(e.message, true); } finally { b.disabled = false; }
+    };
+  }
+}
+async function act(a, body, question) {
+  if (question && !confirm(question)) return;
+  try { await api(a, null, body); toast('Fait.'); await loadList(); refresh(); } catch (e) { toast(e.message, true); }
+}
+
+$('#new').onclick = () => showNew();
+$('#biblio').onclick = showBiblio;
+
+/* ───── bibliothèque commune (règles, charte, plans de référence) : lue par Claude et Codex dans tous les projets ───── */
+async function showBiblio() {
+  stopPoll(); current = null; $('#wrap').classList.add('detail');
+  const main = $('#main');
+  main.replaceChildren(el('div', { class: 'muted' }, 'Chargement…'));
+  let d;
+  try { d = await api('biblio'); } catch (e) { return main.replaceChildren(el('div', { class: 'empty' }, e.message)); }
+  const dl = (f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, Math.ceil((f.taille || 0) / 1024) + ' Ko'), el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', chemin: 'bibliotheque/' + f.nom }) }, 'Télécharger'));
+  main.replaceChildren(
+    el('button', { class: 'btn mobile-only', onclick: back, style: 'margin-bottom:10px' }, '← Projets'),
+    el('h2', {}, 'Bibliothèque commune'),
+    el('p', { class: 'muted' }, 'Règles, charte graphique et documents de référence communs à tous les projets. Ils sont transmis à Claude et à Codex au début de chaque mission (Claude ne peut pas les modifier).'),
+    el('div', { class: 'card' }, el('b', {}, 'Règles communes'),
+      el('textarea', { id: 'b-regles', style: 'margin-top:10px;min-height:180px', placeholder: 'ex. Jamais de jaune dans les plans. Règlement : BAEL 91 révisé 99. Enrobage minimal 5 cm pour les fondations…' }),
+      el('div', { class: 'voice' }, el('button', { class: 'mic', id: 'b-mic', 'aria-label': 'Dicter' }), el('span', { class: 'muted', id: 'b-vstate' }, 'Dictée vocale en français.')),
+      el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { class: 'btn pri', id: 'b-save' }, 'Enregistrer les règles'))),
+    el('div', { class: 'card' }, el('b', {}, 'Documents de référence'),
+      ...(d.fichiers.length ? d.fichiers.map(dl) : [el('div', { class: 'muted', style: 'margin-top:6px' }, 'Aucun document pour l’instant.')]),
+      el('input', { type: 'file', id: 'b-files', multiple: true, style: 'margin-top:12px' }), el('div', { class: 'files', id: 'b-chips' }),
+      el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { class: 'btn pri', id: 'b-up' }, 'Ajouter à la bibliothèque'))));
+  $('#b-regles').value = d.regles || '';
+  setupMic($('#b-mic'), $('#b-regles'), $('#b-vstate'));
+  const files = setupFiles($('#b-files'), $('#b-chips'));
+  $('#b-save').onclick = async () => { try { await api('biblio-regles', null, { texte: $('#b-regles').value }); toast('Règles enregistrées.'); } catch (e) { toast(e.message, true); } };
+  $('#b-up').onclick = async () => { try { const pieces = await files.encode(); if (!pieces.length) return toast('Choisissez des fichiers.', true); await api('biblio-fichiers', null, { pieces }); toast('Documents ajoutés.'); showBiblio(); } catch (e) { toast(e.message, true); } };
+}
+$('#logout').onclick = async () => { await api('logout', null, {}).catch(() => {}); location.href = '/'; };
+document.addEventListener('visibilitychange', () => { if (!document.hidden && current && timer) { stopPoll(); refresh(); } });
+api('moi').then((u) => { $('#who').textContent = u.login; if (!u.pret) toast('Le jeton du dépôt de l’atelier n’est pas encore configuré.', true); }).catch(() => {});
+loadList();
+})();
+</script>
+</body>
+</html>

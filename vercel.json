@@ -1,5 +1,14 @@
 {
   "functions": {
-    "api/composer-geo.js": { "maxDuration": 60 }
-  }
+    "api/composer-geo.js": { "maxDuration": 60 },
+    "api/espace.js": { "maxDuration": 30, "includeFiles": "api/_espace/**" }
+  },
+  "rewrites": [
+    { "source": "/espace", "destination": "/api/espace?a=page" },
+    { "source": "/espace/", "destination": "/api/espace?a=page" }
+  ],
+  "headers": [
+    { "source": "/api/espace", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive" }] },
+    { "source": "/api/_espace/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+  ]
 }
