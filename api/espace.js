@@ -9,7 +9,7 @@
  *   ESPACE_GITHUB_CLIENT_SECRET
  *   ESPACE_GITHUB_ID              (facultatif) identifiant numérique du seul compte autorisé
  *   ATELIER_GITHUB_TOKEN          jeton fine-grained limité au dépôt privé de l'atelier (Contents + Actions : RW)
- *   facultatives : ATELIER_REPO, ATELIER_DATA_BRANCH (donnees), ATELIER_WORKFLOW (mission.yml),
+ *   facultatives : ATELIER_REPO, ATELIER_DATA_BRANCH (donnees), ATELIER_WORKFLOW (mission-espace.yml),
  *                  ESPACE_BASE_URL (https://www.bridgeaistudios.com), ESPACE_SESSION_DAYS (7),
  *                  ESPACE_SESSION_VERSION (changer la valeur déconnecte toutes les sessions)
  *
@@ -31,7 +31,7 @@ const CFG = {
   token: env.ATELIER_GITHUB_TOKEN || '',
   repo: env.ATELIER_REPO || 'khalidlebbar-source/atelier-ia-gc',
   branch: env.ATELIER_DATA_BRANCH || 'donnees',
-  workflow: env.ATELIER_WORKFLOW || 'mission.yml',
+  workflow: env.ATELIER_WORKFLOW || 'mission-espace.yml',
   base: (env.ESPACE_BASE_URL || 'https://www.bridgeaistudios.com').replace(/\/$/, ''),
   days: +env.ESPACE_SESSION_DAYS || 7,
   version: env.ESPACE_SESSION_VERSION || '1',
@@ -238,18 +238,18 @@ async function missionDetail(id, known) {
   return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
 }
 
-async function createMission(b, parent) {
+async function createMission(b, parent, modifications) {
   const id = newId();
   const m = {
     id, projet: slug(b.projet), type: TYPES.includes(b.type) ? b.type : 'autre',
     demande: text(b.demande, 20000, 'Demande'), statut: 'en_attente', cycles: 0, cree_le: now(), parent: parent || null,
-    voix: !!b.voix,
+    voix: !!b.voix, ...(modifications ? { modifications } : {}),
   };
   const files = pieces(b.pieces, id);
   m.pieces = files.map((f) => f.nom);
   await commitFiles(`Nouvelle mission ${id} (${m.projet})`, [{ path: `missions/${id}/mission.json`, text: JSON.stringify(m, null, 2) + '\n' }, ...files]);
   let lancement = null;
-  try { await dispatch(m); } catch (e) { lancement = e.status === 404 ? 'Le programme de la boucle (workflow mission.yml) n’est pas encore installé dans le dépôt de l’atelier.' : `Lancement impossible (GitHub ${e.status || ''}).`; }
+  try { await dispatch(m); } catch (e) { lancement = e.status === 404 ? 'Mission enregistrée, mais le programme de la boucle (mission-espace.yml) n’est pas encore installé dans le dépôt de l’atelier.' : `Lancement impossible (GitHub ${e.status || ''}).`; }
   return { id, lancement };
 }
 
@@ -338,7 +338,7 @@ async function handleAction(a, req, res, sess) {
       projet: m.projet, type: m.type,
       demande: `Demande initiale :\n${m.demande}\n\nModifications demandées par le maître d'ouvrage après examen de la mission ${id} :\n${commentaire}`,
       pieces: b.pieces,
-    }, id);
+    }, id, commentaire);
     return json(res, 200, { ok: true, ...suite });
   }
   throw bad('Action inconnue');

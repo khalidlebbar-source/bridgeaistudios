@@ -326,7 +326,7 @@ function render(d) {
   const actions = el('div', { class: 'row' });
   if (live && !d.arret) actions.append(el('button', { class: 'btn ko', onclick: () => act('arret', { id: m.id }, 'Arrêter la mission ?') }, 'Arrêter'));
   if (m.statut === 'a_valider') actions.append(el('button', { class: 'btn ok', onclick: () => act('accepter', { id: m.id, commentaire: '' }, 'Accepter le résultat ?') }, 'Accepter le résultat'));
-  if (m.statut === 'a_valider' || m.statut === 'arretee') actions.append(el('button', { class: 'btn', onclick: () => { $('#c-text').focus(); $('#c-mode').textContent = 'Décrivez les modifications demandées (une nouvelle mission repartira avec ces demandes).'; } }, 'Demander des modifications'));
+  if (m.statut === 'a_valider' || m.statut === 'arretee') actions.append(el('button', { class: 'btn', onclick: () => { $('#c-text').focus(); $('#c-mode').textContent = 'Décrivez les modifications demandées (une nouvelle mission repartira avec ces demandes, et elles deviennent une règle du projet).'; } }, 'Demander des modifications'));
 
   // zone d'intervention : texte ou voix, pour Claude, Codex ou les deux, avec fichiers
   const reprise = m.statut === 'a_valider' || m.statut === 'arretee';
