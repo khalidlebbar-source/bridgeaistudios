@@ -321,7 +321,17 @@ async function missionDetail(id, known) {
     }
     iterations = [...cycles].sort((x, y) => y[0] - x[0]).map(([cycle, fichiers]) => ({ cycle, fichiers }));
   }
-  return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, iterations, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
+  // Mission relancée après un refus : les documents de la mission précédente restent accessibles ici.
+  let precedente = null;
+  if (mission && mission.parent && /^[0-9]{8}-[0-9]{6}-[0-9a-f]{4}$/.test(mission.parent)) {
+    const pe = await listDir(`missions/${mission.parent}`).catch(() => []);
+    const pl = pe.find((e) => e.name === 'livrables' && e.type === 'dir');
+    if (pl) {
+      const t = await gh('GET', `${R()}/git/trees/${pl.sha}`);
+      precedente = { id: mission.parent, livrables: t.tree.filter((e) => e.type === 'blob').map((e) => ({ nom: e.path, taille: e.size })) };
+    }
+  }
+  return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, iterations, precedente, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
 }
 
 async function createMission(b, parent, modifications) {

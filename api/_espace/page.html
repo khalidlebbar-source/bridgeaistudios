@@ -356,7 +356,7 @@ function render(d) {
   const keepDraft = $('#c-text'); if (keepDraft) draft = { texte: keepDraft.value, pour: segValue($('#c-pour')) };
   const live = m.statut === 'en_cours' || m.statut === 'en_attente';
   const items = [...(known.journal || []).map((e) => ({ t: e.ts * 1000, n: evNode(e) })), ...(d.consignes || []).map((c) => ({ t: Date.parse(c.ts), n: consigneNode(c) }))].filter((x) => x.n).sort((a, b) => a.t - b.t);
-  const dl = (dir, f) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, taille(f)), f.morceaux ? el('span', { class: 'muted', style: 'margin-left:auto' }, f.complet ? 'reçu (' + f.morceaux + ' morceaux)' : 'envoi incomplet') : el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', id: m.id, chemin: dir + '/' + f.nom }) }, 'Télécharger'));
+  const dl = (dir, f, mid = m.id) => el('div', { class: 'dl' }, el('span', {}, f.nom), el('span', { class: 'muted' }, taille(f)), f.morceaux ? el('span', { class: 'muted', style: 'margin-left:auto' }, f.complet ? 'reçu (' + f.morceaux + ' morceaux)' : 'envoi incomplet') : el('a', { class: 'btn', style: 'margin-left:auto', href: '/api/espace?' + new URLSearchParams({ a: 'fichier', id: mid, chemin: dir + '/' + f.nom }) }, 'Télécharger'));
 
   const actions = el('div', { class: 'row' });
   if (live && !d.arret) actions.append(el('button', { class: 'btn ko', onclick: () => act('arret', { id: m.id }, 'Arrêter la mission ?') }, 'Arrêter'));
@@ -380,11 +380,13 @@ function render(d) {
 
   // Onglet « Documents » : version finale + version de chaque cycle, sans parcourir les échanges.
   const iters = d.iterations || [];
-  const nbDocs = (d.livrables || []).length + iters.reduce((n, c) => n + c.fichiers.length, 0);
+  const prec = d.precedente && d.precedente.livrables.length ? d.precedente : null;
+  const nbDocs = (d.livrables || []).length + iters.reduce((n, c) => n + c.fichiers.length, 0) + (prec ? prec.livrables.length : 0);
   const documents = [
     (d.livrables || []).length ? el('div', { class: 'card' }, el('b', {}, 'Version finale et rapport de contrôle'), ...d.livrables.map((f) => dl('livrables', f))) : null,
     ...iters.map((c, i) => el('div', { class: 'card' }, el('b', {}, 'Cycle ' + c.cycle + (i === 0 && !(d.livrables || []).length ? ' (dernière version)' : '')),
       ...c.fichiers.map((f) => dl('iterations/cycle-' + c.cycle, f)))),
+    prec ? el('div', { class: 'card' }, el('b', {}, 'Version de la mission précédente (' + prec.id + ')'), ...prec.livrables.map((f) => dl('livrables', f, prec.id))) : null,
     nbDocs ? null : el('div', { class: 'card muted' }, live ? 'Les documents apparaîtront ici à la fin de chaque cycle de Claude.' : 'Aucun document produit.'),
   ];
   const tabs = el('div', { class: 'seg', style: 'margin:12px 0' },
