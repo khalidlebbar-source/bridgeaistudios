@@ -115,6 +115,7 @@ pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:var(--i
     <button class="btn" style="width:100%;margin-top:8px" id="conso">Consommation</button>
     <h3>Projets</h3>
     <div id="list"><div class="muted">Chargement…</div></div>
+    <label class="muted" style="display:block;margin-top:10px;font-size:13px"><input type="checkbox" id="voir-classees"> Afficher les missions classées</label>
   </aside>
   <main class="main" id="main"><div class="empty">Choisissez une mission ou créez-en une.</div></main>
 </div>
@@ -248,7 +249,10 @@ const closed = new Set();
 let missions = [], current = null, timer = null, known = { sha: null, journal: [] };
 async function loadList() {
   try {
-    missions = (await api('missions')).missions;
+    const toutes = (await api('missions')).missions;
+    const nbClassees = toutes.filter((m) => m.archivee).length;
+    missions = $('#voir-classees').checked ? toutes : toutes.filter((m) => !m.archivee || m.id === current);
+    $('#voir-classees').parentNode.lastChild.textContent = ' Afficher les missions classées' + (nbClassees ? ` (${nbClassees})` : '');
     const L = $('#list');
     if (!missions.length) { L.replaceChildren(el('div', { class: 'muted' }, 'Aucun projet pour l’instant : créez une première mission.')); return; }
     const groups = new Map();
@@ -257,7 +261,7 @@ async function loadList() {
       const box = el('div', { class: 'proj' + (closed.has(projet) ? ' closed' : '') },
         el('button', { onclick: () => { box.classList.toggle('closed'); closed.has(projet) ? closed.delete(projet) : closed.add(projet); } }, el('span', { class: 'ch' }, '▾'), projet, el('span', { class: 'n' }, ms.length + ' mission' + (ms.length > 1 ? 's' : ''))),
         el('div', { class: 'pm' }, ...ms.map((m) => el('button', { class: 'm-item' + (current === m.id ? ' on' : ''), onclick: () => openMission(m.id) },
-          el('div', { class: 'l1' }, badge(m.statut), el('span', {}, TYPE[m.type] || ''), el('span', { style: 'margin-left:auto' }, fmt(m.cree_le))),
+          el('div', { class: 'l1' }, badge(m.statut), m.archivee ? el('span', { class: 'muted' }, 'classée') : null, el('span', {}, TYPE[m.type] || ''), el('span', { style: 'margin-left:auto' }, fmt(m.cree_le))),
           el('div', { class: 'l2' }, m.resume))),
           el('button', { class: 'plus', onclick: () => showNew(projet) }, '+ mission dans ce projet')));
       return box;
@@ -355,6 +359,10 @@ function render(d) {
   const actions = el('div', { class: 'row' });
   if (live && !d.arret) actions.append(el('button', { class: 'btn ko', onclick: () => act('arret', { id: m.id }, 'Arrêter la mission ?') }, 'Arrêter'));
   if (m.statut === 'a_valider') actions.append(el('button', { class: 'btn ok', onclick: () => act('accepter', { id: m.id, commentaire: '' }, 'Accepter le résultat ?') }, 'Accepter le résultat'));
+  if (!live) {
+    actions.append(el('button', { class: 'btn', onclick: () => act('classer', { id: m.id, archivee: !m.archivee }) }, m.archivee ? 'Sortir du classement' : 'Classer'));
+    actions.append(el('button', { class: 'btn ko', onclick: () => supprimer(m) }, 'Supprimer'));
+  }
   if (m.statut === 'a_valider' || m.statut === 'arretee') actions.append(el('button', { class: 'btn', onclick: () => { $('#c-text').focus(); $('#c-mode').textContent = 'Décrivez les modifications demandées (une nouvelle mission repartira avec ces demandes, et elles deviennent une règle du projet).'; } }, 'Demander des modifications'));
 
   // zone d'intervention : texte ou voix, pour Claude, Codex ou les deux, avec fichiers
@@ -411,6 +419,15 @@ async function act(a, body, question) {
   try { await api(a, null, body); toast('Fait.'); await loadList(); refresh(); } catch (e) { toast(e.message, true); }
 }
 
+async function supprimer(m) {
+  const r = prompt('Supprimer définitivement cette mission de l’espace (demande, échanges, livrables) ?\n'
+    + 'Les plans déjà publiés dans le projet ne sont pas touchés.\n\nTapez SUPPRIMER pour confirmer :');
+  if (r === null) return;
+  if (r.trim().toUpperCase() !== 'SUPPRIMER') { toast('Suppression annulée : il fallait taper SUPPRIMER.', true); return; }
+  try { await api('supprimer', null, { id: m.id, confirmation: 'SUPPRIMER' }); toast('Mission supprimée.'); back(); }
+  catch (e) { toast(e.message, true); }
+}
+$('#voir-classees').onchange = () => loadList();
 $('#new').onclick = () => showNew();
 $('#biblio').onclick = showBiblio;
 $('#conso').onclick = showConso;

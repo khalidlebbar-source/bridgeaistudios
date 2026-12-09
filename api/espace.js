@@ -151,7 +151,8 @@ async function commitFiles(message, build) {
       if (f.base64 !== undefined) {
         const blob = await gh('POST', `${R()}/git/blobs`, { content: f.base64, encoding: 'base64' });
         tree.push({ path: f.path, mode: '100644', type: 'blob', sha: blob.sha });
-      } else tree.push({ path: f.path, mode: '100644', type: 'blob', content: f.text });
+      } else if (f.supprimer) tree.push({ path: f.path, mode: '100644', type: 'blob', sha: null });
+      else tree.push({ path: f.path, mode: '100644', type: 'blob', content: f.text });
     }
     const t = await gh('POST', `${R()}/git/trees`, { base_tree: commit.tree.sha, tree });
     const c = await gh('POST', `${R()}/git/commits`, { message, tree: t.sha, parents: [head] });
@@ -218,7 +219,21 @@ async function listMissions() {
   const tree = await gh('GET', `${R()}/git/trees/${ref}?recursive=1`);
   const ids = tree.tree.map((e) => (e.path.match(/^missions\/([^/]+)\/mission\.json$/) || [])[1]).filter((x) => x && ID_RE.test(x)).sort().reverse().slice(0, 40);
   const ms = await Promise.all(ids.map((id) => readJson(`missions/${id}/mission.json`).catch(() => null)));
-  return ms.filter(Boolean).map((m) => ({ id: m.id, projet: m.projet, type: m.type, statut: m.statut, cycles: m.cycles || 0, cree_le: m.cree_le, maj_le: m.maj_le, parent: m.parent || null, resume: String(m.demande || '').slice(0, 140) }));
+  return ms.filter(Boolean).map((m) => ({ id: m.id, projet: m.projet, type: m.type, statut: m.statut, cycles: m.cycles || 0, cree_le: m.cree_le, maj_le: m.maj_le, parent: m.parent || null, archivee: !!m.archivee, resume: String(m.demande || '').slice(0, 140) }));
+}
+
+/* Classer / supprimer : seulement une mission terminée (jamais en attente ni en cours). */
+const TERMINEE = (st) => !['en_attente', 'en_cours'].includes(st);
+async function supprimerMission(id) {
+  await commitFiles(`Mission ${id} supprimée`, async () => {
+    const m = await readJson(`missions/${id}/mission.json`);
+    if (!m) throw bad('Mission inconnue');
+    if (!TERMINEE(m.statut)) throw bad('Arrêtez d’abord la mission : une mission en cours ne peut pas être supprimée.');
+    const ref = await ensureBranch();
+    const tree = await gh('GET', `${R()}/git/trees/${ref}?recursive=1`);
+    return tree.tree.filter((e) => e.type === 'blob' && e.path.startsWith(`missions/${id}/`))
+      .map((e) => ({ path: e.path, supprimer: true }));
+  });
 }
 
 /* Consommation : uniquement des MESURES (API GitHub Actions, sorties JSON des CLI Claude et Codex).
@@ -443,6 +458,19 @@ async function handleAction(a, req, res, sess) {
       const old = (await readText(`missions/${id}/consignes.jsonl`)) || '';
       return [{ path: `missions/${id}/consignes.jsonl`, text: old + JSON.stringify(c) + '\n' }, ...files];
     });
+    return json(res, 200, { ok: true });
+  }
+  if (a === 'classer') {
+    const archivee = b.archivee !== false;
+    await updateMission(id, (x) => {
+      if (!TERMINEE(x.statut)) throw bad('Seule une mission terminée peut être classée.');
+      x.archivee = archivee;
+    }, `Mission ${id} ${archivee ? 'classée' : 'sortie du classement'}`);
+    return json(res, 200, { ok: true });
+  }
+  if (a === 'supprimer') {
+    if (String(b.confirmation || '') !== 'SUPPRIMER') throw bad('Confirmation manquante');
+    await supprimerMission(id);
     return json(res, 200, { ok: true });
   }
   if (a === 'arret') {
