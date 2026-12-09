@@ -308,7 +308,20 @@ async function missionDetail(id, known) {
     blob('consignes.jsonl').then(parseLines),
     sub('livrables'), sub('entrees').then(groupParts),
   ]);
-  return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
+  // Version des livrables produite à chaque cycle : iterations/cycle-N/<fichier> (écrit par la boucle).
+  let iterations = [];
+  if (by.iterations && by.iterations.type === 'dir') {
+    const t = await gh('GET', `${R()}/git/trees/${by.iterations.sha}?recursive=1`);
+    const cycles = new Map();
+    for (const e of t.tree) {
+      const mm = e.type === 'blob' && e.path.match(/^cycle-(\d+)\/([^/]+)$/);
+      if (!mm) continue;
+      if (!cycles.has(+mm[1])) cycles.set(+mm[1], []);
+      cycles.get(+mm[1]).push({ nom: mm[2], taille: e.size });
+    }
+    iterations = [...cycles].sort((x, y) => y[0] - x[0]).map(([cycle, fichiers]) => ({ cycle, fichiers }));
+  }
+  return { mission, journal, journal_sha: jsha, consignes, livrables, entrees, iterations, arret: !!by['arret.json'], decision: by['decision.json'] ? JSON.parse(await blob('decision.json')) : null };
 }
 
 async function createMission(b, parent, modifications) {
@@ -413,11 +426,11 @@ async function handleAction(a, req, res, sess) {
       if (/^bibliotheque\/[^/]+$/.test(chemin) && !chemin.includes('..')) p = chemin;
       else {
         const id = checkId(q.id);
-        if (!/^(livrables|entrees)\/[^/]+$/.test(chemin) || chemin.includes('..')) throw bad('Fichier invalide');
+        if (!/^((livrables|entrees)|iterations\/cycle-\d+)\/[^/]+$/.test(chemin) || chemin.includes('..')) throw bad('Fichier invalide');
         p = `missions/${id}/${chemin}`;
       }
       const meta = await gh('GET', `${R()}/contents/${enc(p)}?ref=${CFG.branch}`);
-      const name = chemin.split('/')[1];
+      const name = chemin.split('/').pop();
       if (meta.size > 4e6 && meta.download_url) return redirect(res, meta.download_url);   // lien GitHub temporaire
       const buf = await gh('GET', `${R()}/contents/${enc(p)}?ref=${CFG.branch}`, null, { raw: true });
       head(res, 200, 'application/octet-stream', { 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(name)}`, 'Content-Length': buf.length });

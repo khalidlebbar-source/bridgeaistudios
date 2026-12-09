@@ -246,6 +246,7 @@ function setupSeg(seg) { seg.addEventListener('click', (e) => { const b = e.targ
 
 /* ───── liste des missions ───── */
 const closed = new Set();
+let onglet = 'suivi';
 let missions = [], current = null, timer = null, known = { sha: null, journal: [] };
 async function loadList() {
   try {
@@ -325,6 +326,7 @@ function consigneNode(c) {
 
 /* ───── détail d'une mission ───── */
 async function openMission(id) {
+  if (id !== current) onglet = 'suivi';
   stopPoll();
   if (current !== id) known = { sha: null, journal: [] };
   current = id;
@@ -376,6 +378,19 @@ function render(d) {
     el('input', { type: 'file', id: 'c-files', multiple: true, style: 'margin-top:10px' }), el('div', { class: 'files', id: 'c-chips' }),
     el('div', { class: 'row', style: 'margin-top:10px' }, el('button', { class: 'btn pri', id: 'c-send' }, reprise ? 'Relancer avec ces modifications' : 'Envoyer')));
 
+  // Onglet « Documents » : version finale + version de chaque cycle, sans parcourir les échanges.
+  const iters = d.iterations || [];
+  const nbDocs = (d.livrables || []).length + iters.reduce((n, c) => n + c.fichiers.length, 0);
+  const documents = [
+    (d.livrables || []).length ? el('div', { class: 'card' }, el('b', {}, 'Version finale et rapport de contrôle'), ...d.livrables.map((f) => dl('livrables', f))) : null,
+    ...iters.map((c, i) => el('div', { class: 'card' }, el('b', {}, 'Cycle ' + c.cycle + (i === 0 && !(d.livrables || []).length ? ' (dernière version)' : '')),
+      ...c.fichiers.map((f) => dl('iterations/cycle-' + c.cycle, f)))),
+    nbDocs ? null : el('div', { class: 'card muted' }, live ? 'Les documents apparaîtront ici à la fin de chaque cycle de Claude.' : 'Aucun document produit.'),
+  ];
+  const tabs = el('div', { class: 'seg', style: 'margin:12px 0' },
+    el('button', { class: onglet === 'suivi' ? 'on' : '', onclick: () => { onglet = 'suivi'; render(d); } }, 'Suivi'),
+    el('button', { class: onglet === 'documents' ? 'on' : '', onclick: () => { onglet = 'documents'; render(d); } }, 'Documents' + (nbDocs ? ' (' + nbDocs + ')' : '')));
+
   main.replaceChildren(...[
     el('button', { class: 'btn mobile-only', onclick: back, style: 'margin-bottom:10px' }, '← Projets'),
     el('div', { class: 'row' }, badge(m.statut), live ? el('span', { class: 'live-dot', title: 'Suivi en direct' }) : null, el('span', { class: 'muted' }, m.projet + ' · ' + (TYPE[m.type] || '') + ' · ' + (m.cycles || 0) + ' cycle(s) · ' + fmt(m.cree_le))),
@@ -383,15 +398,17 @@ function render(d) {
     m.parent ? el('div', { class: 'muted' }, 'Reprise de la mission ', el('a', { href: '#', onclick: (ev) => { ev.preventDefault(); openMission(m.parent); } }, m.parent)) : null,
     m.raison_arret ? el('div', { class: 'muted' }, 'Motif d’arrêt : ' + (RAISON[m.raison_arret] || m.raison_arret) + (m.detail ? ' — ' + m.detail : '')) : null,
     d.arret && live ? el('div', { class: 'muted' }, 'Arrêt demandé : la boucle s’arrête à la fin de l’étape en cours.') : null,
-    el('div', { class: 'card' }, el('b', {}, 'Demande'), el('div', { class: 't', style: 'white-space:pre-wrap;margin-top:6px' }, m.demande),
+    tabs,
+    onglet === 'documents' ? null : el('div', { class: 'card' }, el('b', {}, 'Demande'), el('div', { class: 't', style: 'white-space:pre-wrap;margin-top:6px' }, m.demande),
       (d.entrees || []).length ? el('div', { style: 'margin-top:10px' }, el('div', { class: 'muted' }, 'Pièces fournies'), ...d.entrees.map((f) => dl('entrees', f))) : null),
-    (d.livrables || []).length ? el('div', { class: 'card' }, el('b', {}, 'Livrables et rapport de contrôle'), ...d.livrables.map((f) => dl('livrables', f))) : null,
+    ...(onglet === 'documents' ? documents : [
     d.decision ? el('div', { class: 'card' }, el('b', {}, 'Votre décision : ' + (STATUT[d.decision.decision] || d.decision.decision)), d.decision.commentaire ? el('div', { class: 't' }, d.decision.commentaire) : null) : null,
     actions.children.length ? el('div', { class: 'card' }, actions) : null,
     el('div', { class: 'card' }, el('b', {}, 'Échanges Claude ↔ Codex'), el('div', { class: 'feed', style: 'margin-top:10px' }, items.length ? items.map((x) => x.n) : el('div', { class: 'muted' }, m.statut === 'en_attente' ? 'En attente du démarrage de la boucle (GitHub Actions)…' : 'Aucun échange.'))),
     (live || reprise) ? box : null,
+    ]),
   ].filter(Boolean));
-  if (live || reprise) {
+  if ((live || reprise) && onglet === 'suivi') {
     $('#c-text').value = draft.texte;
     if (!reprise) setupSeg($('#c-pour'));
     setupMic($('#c-mic'), $('#c-text'), $('#c-vstate'));
