@@ -103,11 +103,16 @@
   $('#cartF').addEventListener('input', (e) => { const el = e.target; if (el.dataset.m) { META[el.dataset.m] = el.value; LS.set('pieux.meta', META); run(); } });
   const PIEUXNOTA = () => '';
   let PLAN = null;
+  /* Mise en page (module commun du Composer) : déplacer les vues, leur échelle, les aligner, les tourner */
+  const MST = { mise: { pieux: LS.get('pieux.mise', {}) }, get format() { return OPT.format || undefined; }, set format(v) { OPT.format = v || ''; } };
+  let MEP = null;
   function drawSheet() {
     if (VIEW === 'json') return;
-    if (!PLAN) { $('#dSheet').innerHTML = ''; return; }
+    if (!PLAN) { $('#dSheet').innerHTML = ''; if (MEP) MEP.bar(); return; }
     const reg = VIEW === 'sheet' ? null : PLAN.regions[VIEW];
-    $('#dSheet').innerHTML = window.PIEUXPLAN.svg(PLAN, reg, 'preserveAspectRatio="xMidYMid meet"');
+    $('#dSheet').innerHTML = window.PIEUXPLAN.svg(PLAN, reg, 'preserveAspectRatio="xMidYMid meet"', VIEW === 'sheet');
+    if (window.COMP && window.COMP.mepAttach && !MEP) MEP = window.COMP.mepAttach({ cont: $('#pSheet'), root: () => $('#dSheet > svg'), isSheet: () => VIEW === 'sheet', key: () => 'pieux', getS: () => MST, redraw: () => { LS.set('pieux.mise', MST.mise.pieux || {}); LS.set('pieux.opt', OPT); $('#oFmt').value = OPT.format || ''; run(); } });
+    if (MEP) MEP.bar();
   }
 
   let RES = null;
@@ -117,7 +122,7 @@
     $('#sub').textContent = 'D ' + fr(r.D) + ' m · L ' + fr(r.L) + ' m';
     $('#msgs').innerHTML = r.errs.map((m) => `<div class="e">✕ ${m}</div>`).join('') + r.warns.map((m) => `<div class="w">⚠ ${m}</div>`).join('') + r.oks.map((m) => `<div class="o">✓ ${m}</div>`).join('');
     if (r.errs.length) { PLAN = null; drawSheet(); $('#kpis').innerHTML = ''; $('#tJson').textContent = JSON.stringify(r.json, null, 2); return; }
-    PLAN = window.PIEUXPLAN.planche(r, META, OPT, LOGOS);
+    PLAN = window.PIEUXPLAN.planche(r, META, OPT, LOGOS, (MST.mise && MST.mise.pieux) || {});
     drawSheet();
     $('#kpis').innerHTML = [['Aciers', fr(r.kgTot, 0), 'kg'], ['Béton', fr(r.Vb, 2), 'm³'], ['Ratio', fr(r.ratio, 0), 'kg/m³'], ['Cage', fr(r.Lt, 2), 'm · ' + r.nt + ' tronçon' + (r.nt > 1 ? 's' : '')], ['Planche', PLAN.f, '1/' + PLAN.s + ' – 1/' + PLAN.s2]].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}<i>${c}</i></b></div>`).join('');
     $('#tJson').textContent = JSON.stringify(r.json, null, 2);

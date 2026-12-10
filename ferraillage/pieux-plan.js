@@ -486,34 +486,39 @@
     return { s: 250, s2: 50, f: 'A0', k, k2: 20, FW: 1189, FH: 841, FX0: 20, FY0: 10, FX1: 1179, FY1: 831, xr: 969, mx0: 24, my0: 14, mx1: 963, my1: 827, colW: 150, rowH: 150, perCol: 5, nc1: 1, nc2: 1, nf: 1.4, nw: 252, nh: 400, e, ew: (e.xl + e.xr) * k + barW(r) + 10, eh: 0, TX: { N, T, H }, forced: true };
   }
 
-  function planche(r, meta, opt, logos) {
+  /* Planche. mise : { [vue] : { dx, dy (mm), e (échelle 1/e imposée), r (angle °) } } — réglages de la « Mise en page » (composer/mep.js) */
+  function planche(r, meta, opt, logos, mise) {
     if (r.errs.length) return null;
+    mise = mise || {};
     const Lt = layout(r, opt); TX = Lt.TX;
-    const pen = Pen(), { FW, FH, k, k2, s, s2 } = Lt, x0 = Lt.mx0, y0 = Lt.my0, regions = {};
+    const pen = Pen(), { FW, FH } = Lt, x0 = Lt.mx0, y0 = Lt.my0, regions = {}, views = [];
+    let cur = null;
+    const V0 = (vid, e) => { cur = { vid, e, i0: pen.P.length }; };
+    const V1 = () => { cur.i1 = pen.P.length; views.push(cur); cur = null; };
+    const eOf = (vid, d) => { const m = mise[vid]; return m && m.e ? +m.e : d; };
     pen.line([[Lt.FX0, Lt.FY0], [Lt.FX1, Lt.FY0], [Lt.FX1, Lt.FY1], [Lt.FX0, Lt.FY1], [Lt.FX0, Lt.FY0]], 'KLE-Cadre', 0.7);
-    // élévation et barre verticale (même échelle)
-    const e = Lt.e, oxE = x0 + e.xl * k, oyE = y0 + 16 + e.ytop * k;
-    titre(pen, oxE, y0 + TX.T, 'COUPE-ELEVATION', s);
-    elevation(pen, r, k, oxE, oyE);
-    const oxB = x0 + (e.xl + e.xr) * k + 24;
-    titre(pen, oxB + (r.tronB ? 23 : 0), y0 + TX.T, 'BARRE VERTICALE', s);
-    barreSeule(pen, r, k, oxB, oyE);
-    regions.elev = [x0 - 2, y0 - 2, Lt.ew + 4, Lt.eh + 4];
+    // élévation
+    const sE = eOf('elev', Lt.s), kE = 1000 / sE, eE = elevExt(r, kE), oxE = x0 + eE.xl * kE, oyE = y0 + 16 + eE.ytop * kE;
+    V0('elev', sE); titre(pen, oxE, y0 + TX.T, 'COUPE-ELEVATION', sE); elevation(pen, r, kE, oxE, oyE); V1();
+    // barre verticale
+    const sB = eOf('barre', Lt.s), kB = 1000 / sB, eB = elevExt(r, kB), oxB = x0 + (Lt.e.xl + Lt.e.xr) * Lt.k + 24, oyB = y0 + 16 + eB.ytop * kB;
+    V0('barre', sB); titre(pen, oxB + (r.tronB ? 23 : 0), y0 + TX.T, 'BARRE VERTICALE', sB); barreSeule(pen, r, kB, oxB, oyB); V1();
     // coupes rangées à la verticale, détails dans la colonne voisine
     const it = itemsOf(r), gx = x0 + Lt.ew + GAP + (Lt.mode === 'dessous' ? Math.max(0, (Lt.nw - (Lt.nc1 + Lt.nc2) * Lt.colW) / 2) : 0);
-    const put = (t, kind, z, col, row) => {
-      const bx = gx + col * Lt.colW, by = y0 + row * Lt.rowH, cx = bx + Lt.colW / 2;
+    const put = (vid, t, kind, z, col, row) => {
+      const s2 = eOf(vid, Lt.s2), k2 = 1000 / s2, bx = gx + col * Lt.colW, by = y0 + row * Lt.rowH, cx = bx + Lt.colW / 2;
+      V0(vid, s2);
       titre(pen, cx, by + TX.T, t, s2);
       if (kind !== 'c') pen.text([cx, by + TX.T + TX.N * 3.6], TX.N * 0.85, '-DETAIL-', 'KLE-Texte', { a: 'middle' });
       const cy = by + 18 + (Lt.rowH - 18) / 2 - 4;
       if (kind === 'c') coupe(pen, r, k2, cx, cy, z); else if (kind === 't') tubesDetail(pen, r, k2, cx, cy); else levageDetail(pen, r, k2, cx, cy);
+      V1();
     };
-    it.cps.forEach(([t, kd, z], i) => put(t, kd, z, Math.floor(i / Lt.perCol), i % Lt.perCol));
-    it.dts.forEach(([t, kd], i) => put(t, kd, null, Lt.nc1 + Math.floor(i / Lt.perCol), i % Lt.perCol));
-    regions.coupes = [gx - 2, y0 - 2, (Lt.nc1 + Lt.nc2) * Lt.colW + 4, Math.min(Lt.perCol, Math.max(it.cps.length, it.dts.length)) * Lt.rowH + 4];
-    // nomenclature, calée à droite de la zone de dessin
-    const nx = Lt.mode === 'dessous' ? gx : Lt.mx1 - Lt.nw, ny = Lt.mode === 'dessous' ? y0 + Lt.rowsUsed * Lt.rowH + GAP : y0, ns = nomenclature(pen, r, nx, ny, Lt.nf);
-    regions.nomen = [nx - 3, ny - 3, ns.w + 6, ns.h + 6];
+    it.cps.forEach(([t, kd, z], i) => put('coupe' + (i + 1), t, kd, z, Math.floor(i / Lt.perCol), i % Lt.perCol));
+    it.dts.forEach(([t, kd], i) => put(kd === 't' ? 'tubes' : 'levage', t, kd, null, Lt.nc1 + Math.floor(i / Lt.perCol), i % Lt.perCol));
+    // nomenclature
+    const nx = Lt.mode === 'dessous' ? gx : Lt.mx1 - Lt.nw, ny = Lt.mode === 'dessous' ? y0 + Lt.rowsUsed * Lt.rowH + GAP : y0;
+    V0('nomen', 0); nomenclature(pen, r, nx, ny, Lt.nf); V1();
     // NOTA (cadre propre, en haut de la colonne de droite) et cartouche A4 vide (titre au centre, en bas)
     const m = Object.assign({}, meta), cx = Lt.xr, nh = NOTA_H(), cyC = Lt.FY1 - CART[1];
     pen.line([[cx, Lt.FY0], [cx + CART[0], Lt.FY0], [cx + CART[0], Lt.FY0 + nh], [cx, Lt.FY0 + nh], [cx, Lt.FY0]], 'KLE-Cartouche', 0.5);
@@ -522,8 +527,29 @@
     pen.line([[cx, cyC], [cx + CART[0], cyC], [cx + CART[0], cyC + CART[1]], [cx, cyC + CART[1]], [cx, cyC]], 'KLE-Cartouche', 0.7);
     const tl = String(m.titre || 'PIEUX — FERRAILLAGE').split('\n');
     tl.forEach((l, i) => pen.text([cx + CART[0] / 2, cyC + CART[1] / 2 + (i - (tl.length - 1) / 2) * TX.H * 1.8 + TX.H / 2], TX.H, l, 'KLE-Cartouche', { a: 'middle', bold: true }));
-    regions.sheet = [0, 0, FW, FH];
-    return { FW, FH, s, s2, f: Lt.f, prims: pen.P, regions, meta: m };
+    // déplacements et rotations de la mise en page, puis emprise de chaque vue
+    views.forEach((v) => {
+      const q = mise[v.vid] || {}, P = pen.P.slice(v.i0, v.i1);
+      let bb = bboxP(P);
+      if (q.r) { const c = [bb[0] + bb[2] / 2, bb[1] + bb[3] / 2]; P.forEach((p) => xform(p, c, +q.r, 0, 0)); }
+      if (q.dx || q.dy) P.forEach((p) => xform(p, null, 0, +q.dx || 0, +q.dy || 0));
+      bb = bboxP(P); v.box = [bb[0] - 2, bb[1] - 2, bb[2] + 4, bb[3] + 4];
+    });
+    const box = (ids) => { const B = views.filter((v) => ids.includes(v.vid)).map((v) => v.box); if (!B.length) return null; const xa = Math.min(...B.map((b) => b[0])), ya = Math.min(...B.map((b) => b[1])), xb = Math.max(...B.map((b) => b[0] + b[2])), yb = Math.max(...B.map((b) => b[1] + b[3])); return [xa, ya, xb - xa, yb - ya]; };
+    regions.elev = box(['elev', 'barre']); regions.coupes = box(views.filter((v) => /^(coupe|tubes|levage)/.test(v.vid)).map((v) => v.vid)); regions.nomen = box(['nomen']); regions.sheet = [0, 0, FW, FH];
+    return { FW, FH, s: Lt.s, s2: Lt.s2, f: Lt.f, prims: pen.P, regions, views, meta: m };
+  }
+  function bboxP(P) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; const a = (q) => { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); };
+    P.forEach((p) => { if (p.pts) p.pts.forEach(a); else if (p.c) { a([p.c[0] - p.r, p.c[1] - p.r]); a([p.c[0] + p.r, p.c[1] + p.r]); } else if (p.p) { const w = p.s.length * p.h * 0.85; a([p.p[0] - (p.a === 'middle' ? w / 2 : p.a === 'end' ? w : 0), p.p[1] - p.h * 1.3]); a([p.p[0] + (p.a === 'middle' ? w / 2 : p.a === 'end' ? 0 : w), p.p[1] + p.h * 0.3]); } });
+    return isFinite(x0) ? [x0, y0, x1 - x0, y1 - y0] : [0, 0, 1, 1];
+  }
+  /* rotation de r° (sens trigonométrique à l'écran) autour de c, puis translation (dx, dy) */
+  function xform(p, c, rdeg, dx, dy) {
+    const a = rdeg * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+    const T = (q) => { let x = q[0], y = q[1]; if (rdeg) { const u = x - c[0], v = y - c[1]; x = c[0] + u * ca + v * sa; y = c[1] - u * sa + v * ca; } return [x + dx, y + dy]; };
+    if (p.pts) p.pts = p.pts.map(T); if (p.c) p.c = T(p.c); if (p.p) p.p = T(p.p);
+    if (rdeg && p.t === 'tx') p.rot = (p.rot || 0) + rdeg;
   }
   function notaDefaut(r) {
     return ['- Cotes en mètres, diamètres en millimètres.', '- Enrobage des aciers : ' + fr(r.c * 100, 1) + ' cm. Aciers HA FeE500.', '- Recouvrement des barres verticales : ' + r.E.regles.recouvrement_long_phi + 'φ (' + fr(r.lr) + ' m).',
@@ -533,20 +559,33 @@
   /* ───────── Rendu SVG ───────── */
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function colOf(q) { return q.col || LCOL[q.ly] || '#14171f'; }
-  function svg(pl, region, attrs) {
+  function primSVG(q) {
+    if (q.t === 'pl') return `<polyline points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="none" stroke="${colOf(q)}" stroke-width="${q.w}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''} stroke-linejoin="round"/>`;
+    if (q.t === 'c') return `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.ly === 'ADFER-REPERAGE' ? '#fff' : 'none'}" stroke="${colOf(q)}" stroke-width="${q.w}"/>`;
+    if (q.t === 'd') return `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.col || '#6b707a'}"/>`;
+    if (q.t === 'tri') return `<polygon points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="${q.col || '#14171f'}"/>`;
+    if (q.t === 'img') return `<image href="${q.href}" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" preserveAspectRatio="xMidYMid meet"/>`;
+    if (q.t === 'tx') {
+      const fs = q.h / CAP, tr = q.rot ? ` transform="rotate(${(-q.rot).toFixed(1)} ${q.p[0].toFixed(2)} ${q.p[1].toFixed(2)})"` : '';
+      return `<text x="${q.p[0].toFixed(2)}" y="${q.p[1].toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="${q.a || 'start'}" fill="${colOf(q)}" font-family="Arial,Helvetica,sans-serif"${q.bold ? ' font-weight="700"' : ''}${q.ul ? ' text-decoration="underline"' : ''}${tr}>${esc(q.s)}</text>`;
+    }
+    return '';
+  }
+  /* zones : chaque vue dans un <svg class="zone" data-vid data-ech> (déplaçable par la mise en page) */
+  function svg(pl, region, attrs, zones) {
     const [vx, vy, vw, vh] = region || [0, 0, pl.FW, pl.FH];
     let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" ${attrs || ''}>` + (region ? `<defs><clipPath id="rg"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#rg)">` : '<g>') + `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fff"/>`;
-    pl.prims.forEach((q) => {
-      if (q.t === 'pl') o += `<polyline points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="none" stroke="${colOf(q)}" stroke-width="${q.w}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''} stroke-linejoin="round"/>`;
-      else if (q.t === 'c') o += `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.ly === 'ADFER-REPERAGE' ? '#fff' : 'none'}" stroke="${colOf(q)}" stroke-width="${q.w}"/>`;
-      else if (q.t === 'd') o += `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.col || '#6b707a'}"/>`;
-      else if (q.t === 'tri') o += `<polygon points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="${q.col || '#14171f'}"/>`;
-      else if (q.t === 'img') o += `<image href="${q.href}" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" preserveAspectRatio="xMidYMid meet"/>`;
-      else if (q.t === 'tx') {
-        const fs = q.h / CAP, tr = q.rot ? ` transform="rotate(${(-q.rot).toFixed(1)} ${q.p[0].toFixed(2)} ${q.p[1].toFixed(2)})"` : '';
-        o += `<text x="${q.p[0].toFixed(2)}" y="${q.p[1].toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="${q.a || 'start'}" fill="${colOf(q)}" font-family="Arial,Helvetica,sans-serif"${q.bold ? ' font-weight="700"' : ''}${q.ul ? ' text-decoration="underline"' : ''}${tr}>${esc(q.s)}</text>`;
-      }
-    });
+    const owner = new Array(pl.prims.length).fill(null);
+    if (zones && pl.views) pl.views.forEach((v) => { for (let i = v.i0; i < v.i1; i++) owner[i] = v; });
+    let i = 0;
+    while (i < pl.prims.length) {
+      const v = owner[i];
+      if (!v) { o += primSVG(pl.prims[i]); i++; continue; }
+      const b = v.box;
+      o += `<svg class="zone" data-vid="${v.vid}" data-ech="${v.e || 0}" x="${b[0].toFixed(2)}" y="${b[1].toFixed(2)}" width="${b[2].toFixed(2)}" height="${b[3].toFixed(2)}" viewBox="${b.map((x) => x.toFixed(2)).join(' ')}" overflow="visible"><rect x="${b[0].toFixed(2)}" y="${b[1].toFixed(2)}" width="${b[2].toFixed(2)}" height="${b[3].toFixed(2)}" fill="transparent" stroke="none"/>`;
+      for (; i < v.i1; i++) o += primSVG(pl.prims[i]);
+      o += '</svg>';
+    }
     return o + '</g></svg>';
   }
 
