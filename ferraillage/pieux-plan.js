@@ -213,15 +213,14 @@
     return V;
   }
 
-  /* Crochet de fermeture d'une cerce (recouvrement) : la barre suit l'anneau, se replie à 180° vers l'intérieur, puis part vers le centre */
-  function crochet(V, rr, a, sg, bar, k2) {
-    const t = [-Math.sin(a), Math.cos(a)], n = [-Math.cos(a), -Math.sin(a)], d = [t[0] * sg, t[1] * sg], rh = Math.max(0.045, rr * 0.09), Lg = rr * 0.42, pts = [];
-    for (let i = 0; i <= 8; i++) { const b = a - sg * 0.5 + sg * 0.5 * i / 8; pts.push([rr * Math.cos(b), rr * Math.sin(b)]); }
-    const A = pts[pts.length - 1], Cc = [A[0] + n[0] * rh, A[1] + n[1] * rh];
-    for (let i = 1; i <= 10; i++) { const f = Math.PI * i / 10; pts.push([Cc[0] + rh * (-n[0] * Math.cos(f) + d[0] * Math.sin(f)), Cc[1] + rh * (-n[1] * Math.cos(f) + d[1] * Math.sin(f))]); }
-    let lg = [-d[0] * 0.35 + n[0] * 0.94, -d[1] * 0.35 + n[1] * 0.94]; const l = Math.hypot(lg[0], lg[1]); lg = [lg[0] / l, lg[1] / l];
-    const E = pts[pts.length - 1]; pts.push([E[0] + lg[0] * Lg, E[1] + lg[1] * Lg]);
-    V.bar(pts, bar);
+  /* Fermeture d'une cerce (comme les coupes KLE) : épingles symétriques par rapport à l'axe horizontal ; l'arc de l'épingle
+     (rayon ≈ 0,22 R) est tangent intérieurement à l'anneau, puis la branche redescend vers l'axe en laissant un jeu. */
+  function crochet(V, rr, side, top, bar) {
+    const a = (side > 0 ? 40 : 140) * Math.PI / 180, rb = 0.22 * rr, C = [(rr - rb) * Math.cos(a), (rr - rb) * Math.sin(a)], pts = [];
+    const a0 = a, a1 = side > 0 ? Math.PI * 190 / 180 : -Math.PI * 10 / 180, n = 18;
+    for (let i = 0; i <= n; i++) { const t = side > 0 ? a0 + (a1 - a0) * i / n : a0 + (a1 - a0) * i / n; pts.push([C[0] + rb * Math.cos(t), C[1] + rb * Math.sin(t)]); }
+    const E = pts[pts.length - 1]; pts.push([E[0] + side * 0.12 * rb, 0.07 * rr]);
+    V.bar(top ? pts : pts.map((q) => [q[0], -q[1]]), bar);
   }
 
   /* ───────── Coupes transversales (1/10) ───────── */
@@ -231,8 +230,8 @@
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     const lyz = 'ADFER-ACIERS__' + (z ? z.ty : 'HA') + fz;
     V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: layCol(lyz) }).circ([0, 0], Math.max(rcz - fz / 2000, 0), lyz, 0.13, { col: layCol(lyz) });
-    if (z) { crochet(V, rcz, Math.PI * 0.68, -1, (z.ty || 'HA') + fz, k2); crochet(V, rcz, Math.PI * 1.32, 1, (z.ty || 'HA') + fz, k2); }
-    if (r.tronB) { V.text([0, 0.06 * R], TX.N, (r.np * r.k) + ' barres filantes', 'KLE-Texte', { a: 'middle' }); V.text([0, -0.10 * R], TX.N, r.pos.filter((p) => p.grp === 'A').length * r.k + ' (A) alternés avec ' + r.pos.filter((p) => p.grp === 'B').length * r.k + ' (B)', 'KLE-Texte', { a: 'middle' }); }
+    if (z) { crochet(V, rcz, 1, true, (z.ty || 'HA') + fz); crochet(V, rcz, 1, false, (z.ty || 'HA') + fz); }
+    if (r.tronB) { V.text([0, 0.3 * TX.N / k2 * 1.6], TX.N, (r.np * r.k) + ' barres filantes', 'KLE-Texte', { a: 'middle' }); V.text([0, -1.1 * TX.N / k2 * 1.6], TX.N, r.pos.filter((p) => p.grp === 'A').length * r.k + ' (A) alternés avec ' + r.pos.filter((p) => p.grp === 'B').length * r.k + ' (B)', 'KLE-Texte', { a: 'middle' }); }
     const fv = r.fv / 1000;
     r.pos.forEach((p) => {
       const tx = -Math.sin(p.th), ty = Math.cos(p.th), cx0 = r.rv * Math.cos(p.th), cy0 = r.rv * Math.sin(p.th);
