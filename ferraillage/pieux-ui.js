@@ -89,9 +89,9 @@
     const r = RES = P.calc(E);
     $('#sub').textContent = 'D ' + fr(r.D) + ' m · L ' + fr(r.L) + ' m';
     $('#msgs').innerHTML = r.errs.map((m) => `<div class="e">✕ ${m}</div>`).join('') + r.warns.map((m) => `<div class="w">⚠ ${m}</div>`).join('') + r.oks.map((m) => `<div class="o">✓ ${m}</div>`).join('');
-    if (r.errs.length) { $('#dElev').innerHTML = $('#dCoupe').innerHTML = ''; $('#kpis').innerHTML = ''; $('#tNom').innerHTML = ''; $('#tJson').textContent = JSON.stringify(r.json, null, 2); return; }
+    if (r.errs.length) { $('#dElev').innerHTML = $('#dCoupe').innerHTML = $('#dElevC').innerHTML = ''; $('#kpis').innerHTML = ''; $('#tNom').innerHTML = ''; $('#tJson').textContent = JSON.stringify(r.json, null, 2); return; }
     $('#dElev').innerHTML = P.svg(r.scenes[0], { id: 'e' });
-    $('#dCoupe').innerHTML = P.svg(r.scenes[1], { id: 'c' });
+    $('#dCoupe').innerHTML = P.svg(r.scenes[1], { id: 'c' }); $('#dElevC').innerHTML = P.svg(r.scenes[1], { id: 'c2' });
     $('#kpis').innerHTML = [['Aciers', fr(r.kgTot, 0), 'kg'], ['Béton', fr(r.Vb, 2), 'm³'], ['Ratio', fr(r.ratio, 0), 'kg/m³'], ['Cage', fr(r.Lt, 2), 'm · ' + r.nt + ' tronçon' + (r.nt > 1 ? 's' : '')], ['Galets', r.nGal, 'u']].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}<i>${c}</i></b></div>`).join('');
     const rc = Object.values(r.recap).sort((a, b) => a.phi - b.phi);
     $('#tNom').innerHTML = `<table class="nom"><thead><tr><th class="t" colspan="8">NOMENCLATURE DES ACIERS — PIEU Ø${fr(r.D)} L=${fr(r.L)}</th></tr><tr><th>Rep</th><th>Désignation</th><th>Façonnage</th><th>HA</th><th>Nombre</th><th>Long. unit. (m)</th><th>Long. totale (m)</th><th>Poids (kg)</th></tr></thead><tbody>`

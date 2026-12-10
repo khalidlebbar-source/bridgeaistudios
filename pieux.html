@@ -72,7 +72,9 @@ summary i{font-style:normal;font-weight:400;letter-spacing:0;text-transform:none
 .pane[hidden]{display:none}
 .draw{display:flex;align-items:center;justify-content:center;padding:10px;height:100%}
 .draw svg{display:block;max-width:100%;max-height:100%;width:100%;height:auto}
-#pCoupe svg{width:auto;height:100%}
+#pCoupe svg,.duo svg{width:auto;height:100%}
+.duo{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);height:100%}
+.duo .draw{min-height:0}
 .msgs{flex:none;font-size:12px;line-height:1.5;padding:8px 14px;border-top:1px solid var(--border);background:#f8f6f0;border-radius:0 0 14px 14px;display:flex;flex-direction:column;gap:2px;max-height:120px;overflow:auto}
 .msgs .e{color:#b3261e}.msgs .w{color:#a14a00}.msgs .o{color:#0f8f7b}
 .kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
@@ -175,7 +177,7 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
   </section>
   <div class="right">
     <section class="card v">
-      <div class="pane" id="pElev"><div class="draw" id="dElev"></div></div>
+      <div class="pane" id="pElev"><div class="duo"><div class="draw" id="dElev"></div><div class="draw" id="dElevC"></div></div></div>
       <div class="pane" id="pCoupe" hidden><div class="draw" id="dCoupe"></div></div>
       <div class="pane" id="pNom" hidden><div class="tw" id="tNom"></div></div>
       <div class="pane" id="pJson" hidden><pre class="json" id="tJson"></pre></div>
@@ -192,7 +194,7 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
   </div>
 </footer>
 
-<script src="ferraillage/pieux.js?v=2"></script>
-<script src="ferraillage/pieux-ui.js?v=2"></script>
+<script src="ferraillage/pieux.js?v=3"></script>
+<script src="ferraillage/pieux-ui.js?v=3"></script>
 </body>
 </html>

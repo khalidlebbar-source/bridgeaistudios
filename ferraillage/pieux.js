@@ -199,62 +199,63 @@
 
   /* ───────── Élévation (pieu couché, tête à gauche) ───────── */
   function elevation(r) {
-    const th = Math.max(0.16, Math.min(0.30, (r.ep + r.L) / 70));
-    const S = Scene('ÉLÉVATION DU PIEU', th), R = r.R, ep = r.ep, xP = r.xPointe, hs = R + Math.max(0.8, R);
-    // semelle (partielle) et pieu
-    S.line([[0, -hs], [0, hs]]).line([[0, hs], [ep, hs]]).line([[0, -hs], [ep, -hs]]);
-    S.line([[ep, hs], [ep, R]]).line([[ep, -hs], [ep, -R]]);
-    [hs, -hs].forEach((y) => S.line([[ep, y], [ep + 0.05, y]], 'COUPE', 'thin'));
-    S.text([ep / 2, hs + th * 0.5], 'SEMELLE', { a: 'middle', it: true });
-    S.line([[ep, R], [xP, R], [xP, -R], [ep, -R]]);
-    S.line([[-0.5, 0], [xP + 0.6, 0]], 'AXES', 'axis');
-    S.text([ep + 0.08, -hs - th * 1.2], 'Arase', { it: true }).text([xP - 0.05, -R - th * 1.4], 'Pointe', { a: 'end', it: true });
-    S.line([[ep, -R], [ep, -hs - th * 0.3]], 'COTATION', 'thin');
-    // verticales (projection des positions)
+    /* Pieu vertical, tête en haut : x horizontal (0 = axe), y = −s (s : profondeur depuis le dessus de semelle) */
+    const th = Math.max(0.20, Math.min(0.50, (r.ep + r.L) / 45));
+    const S = Scene('ÉLÉVATION DU PIEU', th), R = r.R, ep = r.ep, sP = r.xPointe, hs = R + Math.max(0.8, R), Y = (s) => -s;
+    const RG = r.E.regles;
+    // semelle (partielle, coupée par des traits) et pieu
+    S.line([[-hs, Y(ep)], [-hs, 0], [hs, 0], [hs, Y(ep)]]).line([[-hs, Y(ep)], [-R, Y(ep)]]).line([[R, Y(ep)], [hs, Y(ep)]]);
+    S.text([-hs - th * 0.3, Y(ep / 2) - th * 0.35], 'Semelle', { it: true, a: 'end' });
+    S.line([[-R, Y(ep)], [-R, Y(sP)], [R, Y(sP)], [R, Y(ep)]]);
+    S.line([[0, 0.6], [0, Y(sP) - 0.6]], 'AXES', 'axis');
+    S.line([[R, Y(ep)], [hs + th * 0.5, Y(ep)]], 'COTATION', 'thin').text([hs + th * 0.7, Y(ep) - th * 0.35], 'Arase', { it: true });
+    S.text([R + th * 0.6, Y(sP) - th * 0.35], 'Pointe', { it: true });
+    // verticales : projection des positions, tronçons avec recouvrements
     const seen = new Map();
-    r.pos.forEach((p) => { const y = Math.round(r.rv * Math.sin(p.th) * 1000) / 1000; if (!seen.has(y) || p.grp === 'A') seen.set(y, p); });
-    const bars = [...seen.entries()].sort((a, b) => b[0] - a[0]);
-    const fvL = 'HA' + r.fv;
-    bars.forEach(([y, p]) => {
+    r.pos.forEach((p) => { const x = Math.round(r.rv * Math.cos(p.th) * 1000) / 1000; if (!seen.has(x) || p.grp === 'A') seen.set(x, p); });
+    const bars = [...seen.entries()].sort((a, b) => a[0] - b[0]);
+    bars.forEach(([x, p]) => {
       const tr = p.grp === 'B' ? r.tronB : r.tronA;
-      tr.forEach((t, j) => { const dy = (j % 2 ? -1 : 1) * Math.min(0.025, r.fv / 1000); S.line([[r.xTop + t.a, y + (j % 2 ? dy : 0)], [r.xTop + t.a + t.l, y + (j % 2 ? dy : 0)]], fvL, 'bar'); });
+      tr.forEach((t, j) => { const dx = j % 2 ? Math.min(0.025, r.fv / 1000) * Math.sign(x || 1) * -1 : 0; S.line([[x + dx, Y(r.xTop + t.a)], [x + dx, Y(r.xTop + t.a + t.l)]], 'HA' + r.fv, 'bar'); });
     });
-    // cerces
-    r.zones.forEach((z) => { const ly = 'HA' + z.phi, step = z.xs.length > 140 ? 2 : 1; z.xs.forEach((x, i) => { if (i % step === 0) S.line([[x, -r.rc], [x, r.rc]], ly, 'bar'); }); });
-    // cerces de montage
-    r.xm.forEach((x) => S.line([[x, -r.rm], [x, r.rm]], 'HA' + r.E.cerces_montage.phi, 'barm'));
-    // crochets
-    r.xh.forEach((x) => { const a = 0.18; S.line([[x - a, R - 0.04], [x - a, R + 0.25], [x + a, R + 0.25], [x + a, R - 0.04]], 'HA' + r.E.crochets_levage.phi, 'bar'); });
-    // tubes
-    r.tubes.forEach((t) => { const y = t.c[1]; S.line([[-r.E.regles.tube_depassement_m, y], [xP - r.E.regles.tube_pied_m, y]], 'TUBES', 'tube'); });
-    if (r.tubes.length) S.text([-r.E.regles.tube_depassement_m - 0.05, r.tubes[0].c[1] + th * 0.2], 'Tubes', { a: 'end', it: true });
-    // cotes : zones de cerces (dessous)
-    const y1 = -hs - th * 3.2, y2 = y1 - th * 3.6, y3 = y2 - th * 2.6;
-    let chain = [];
-    r.zones.forEach((z) => chain.push(z));
-    chain.forEach((z) => {
+    // cerces, cerces de montage
+    r.zones.forEach((z) => { const step = z.xs.length > 140 ? 2 : 1; z.xs.forEach((s, i) => { if (i % step === 0) S.line([[-r.rc, Y(s)], [r.rc, Y(s)]], 'HA' + z.phi, 'bar'); }); });
+    r.xm.forEach((s) => S.line([[-r.rm, Y(s)], [r.rm, Y(s)]], 'HA' + r.E.cerces_montage.phi, 'barm'));
+    // crochets de levage (en saillie sur la génératrice droite)
+    r.xh.forEach((s) => { const a = 0.18; S.line([[R - 0.04, Y(s - a)], [R + 0.25, Y(s - a)], [R + 0.25, Y(s + a)], [R - 0.04, Y(s + a)]], 'HA' + r.E.crochets_levage.phi, 'bar'); });
+    // tubes d'auscultation
+    r.tubes.forEach((t) => S.line([[t.c[0], RG.tube_depassement_m], [t.c[0], Y(sP - RG.tube_pied_m)]], 'TUBES', 'tube'));
+    if (r.tubes.length) S.text([r.tubes[0].c[0], RG.tube_depassement_m + th * 0.5], 'Tubes', { a: 'middle', it: true });
+    // cotes à gauche : zones de cerces puis longueur L
+    const x1 = -hs - th * 1.2, x2 = x1 - th * 3.2;
+    r.zones.forEach((z) => {
       const a = z.id === 'semelle' ? 0 : z.a, b = z.id === 'semelle' ? ep : z.b, rp = r.repZ[z.id];
-      S.dimH(a, b, y1, z.id === 'semelle' ? fr(ep) : z.id === 'courante' ? fr(b - a) : fr(b - a), -R);
-      S.text([(a + b) / 2, y1 - th * 1.25], z.id === 'semelle' ? z.xs.length + ' cerces' : (z.xs.length + ' HA' + z.phi + ' e=' + fr(z.esp)), { a: 'middle', h: th * 0.85, ly: 'COTATION' });
-      if (rp) S.text([(a + b) / 2, y1 - th * 2.25], 'rep ' + rp.rep, { a: 'middle', h: th * 0.75, ly: 'REPERAGE', it: true });
+      S.dimV(Y(a), Y(b), x1, fr(b - a));
+      const lab = z.id === 'semelle' ? z.xs.length + ' cerces' : z.xs.length + ' HA' + z.phi + ' e=' + fr(z.esp);
+      S.text([x1 + th * 0.6, (Y(a) + Y(b)) / 2 - th * 0.3], lab + (rp ? '  (' + rp.rep + ')' : ''), { h: th * 0.8, ly: 'COTATION', a: 'middle', rot: 90 });
     });
-    S.dimH(ep, xP, y2, 'L = ' + fr(r.L));
-    // tronçons (dessus)
-    const ya = hs + th * 2.2;
-    r.tronA.forEach((t, j) => { const yy = ya + (j % 2) * th * 1.6; S.dimH(r.xTop + t.a, r.xTop + t.a + t.l, yy, fr(t.l) + (r.nt > 1 ? '  (rep ' + t.v.b.rep + ')' : '')); });
-    if (r.tronB) { const yb = ya + th * 4.2; S.text([r.xTop, yb + th * 1.1], 'Barres alternées (B)', { it: true, h: th * 0.85 }); r.tronB.forEach((t, j) => { const yy = yb + (j % 2) * th * 1.6; S.dimH(r.xTop + t.a, r.xTop + t.a + t.l, yy, fr(t.l) + '  (rep ' + t.v.b.rep + ')'); }); }
-    if (r.nt > 1) r.tronA.slice(1).forEach((t) => { const x = r.xTop + t.a; S.dimH(x, x + r.lr, -R + th * 0.9, '', null); S.text([x + r.lr / 2, -R + th * 1.3], 'l0', { a: 'middle', h: th * 0.7, ly: 'COTATION', it: true }); });
-    // repères
-    const v0 = r.repV[0], yv = bars[0][0];
-    S.bubble([r.xArase + r.L * 0.45, yv], [r.xArase + r.L * 0.45 + 0.3, hs + th * 0.9], v0.rep, (r.np * r.k) + ' ' + 'HA' + r.fv + (r.k > 1 ? ' (fagots de ' + r.k + ')' : ''));
+    r.zones.forEach((z) => { if (z.id !== 'semelle') { S.line([[-R, Y(z.a)], [x1 - th * 0.3, Y(z.a)]], 'COTATION', 'thin'); } });
+    S.dimV(Y(ep), Y(sP), x2, 'L = ' + fr(r.L));
+    // cotes à droite : tronçons
+    const xa = hs + th * 3.2;
+    r.tronA.forEach((t, j) => { const xx = xa + (j % 2) * th * 1.8; S.dimV(Y(r.xTop + t.a), Y(r.xTop + t.a + t.l), xx, fr(t.l) + (r.nt > 1 ? ' (' + t.v.b.rep + ')' : '')); });
+    if (r.tronB) {
+      const xb = xa + th * 4.6;
+      S.text([xb, th * 0.6], 'Alternées', { it: true, h: th * 0.8, a: 'middle' });
+      r.tronB.forEach((t, j) => { const xx = xb + (j % 2) * th * 1.8; S.dimV(Y(r.xTop + t.a), Y(r.xTop + t.a + t.l), xx, fr(t.l) + ' (' + t.v.b.rep + ')'); });
+    }
+    if (r.nt > 1) r.tronA.slice(1).forEach((t) => { const s0 = r.xTop + t.a; S.text([R + th * 0.4, (Y(s0) + Y(s0 + r.lr)) / 2], 'l0=' + fr(r.lr), { h: th * 0.7, ly: 'COTATION', it: true }); });
+    // repères (bulles à gauche et à droite du pieu)
+    const sv = ep + r.L * 0.42, xv = bars[bars.length - 1][0];
+    S.bubble([xv, Y(sv)], [hs + th * 1.2, Y(sv) + 0.6], r.repV[0].rep, (r.np * r.k) + ' HA' + r.fv + (r.k > 1 ? ' (fagots de ' + r.k + ')' : ''));
     const zc = r.zones.find((z) => z.id === 'courante') || r.zones[0];
-    if (zc) { const x = zc.xs[Math.floor(zc.xs.length * 0.5)]; S.bubble([x, -r.rc * 0.5], [x + 0.6, -hs + th * 0.4], r.repZ[zc.id].rep, ''); }
-    if (r.xm.length > 1) { const x = r.xm[Math.min(1, r.xm.length - 1)]; S.bubble([x, r.rm * 0.4], [x + 0.5, hs - th * 1.4], r.repM.rep, r.repM.nb + ' Cerces HA' + r.repM.phi); }
-    if (r.repH && r.xh.length) { const x = r.xh[r.xh.length - 1]; S.bubble([x, R + 0.25], [x + 0.9, hs + th * 0.9], r.repH.rep, r.repH.nb + ' crochets HA' + r.repH.phi); }
-    // coupe A-A
-    const xa = r.xArase + Math.min(r.L * 0.3, 4);
-    [[R + 0.25, R + 0.6], [-R - 0.25, -R - 0.6]].forEach(([a, b]) => S.line([[xa, a], [xa, b]], 'COUPE'));
-    S.text([xa + 0.1, R + 0.45], 'A', { bold: true }).text([xa + 0.1, -R - 0.55], 'A', { bold: true });
+    if (zc) { const s0 = zc.xs[Math.floor(zc.xs.length * 0.6)]; S.bubble([-r.rc * 0.4, Y(s0)], [-hs + th * 0.2, Y(s0) - 0.8], r.repZ[zc.id].rep, ''); }
+    if (r.xm.length > 1) { const s0 = r.xm[Math.min(1, r.xm.length - 1)]; S.bubble([r.rm * 0.4, Y(s0)], [hs + th * 1.2, Y(s0) - 0.5], r.repM.rep, r.repM.nb + ' cerces HA' + r.repM.phi); }
+    if (r.repH && r.xh.length) { const s0 = r.xh[r.xh.length - 1]; S.bubble([R + 0.25, Y(s0)], [hs + th * 1.2, Y(s0) - 0.7], r.repH.rep, r.repH.nb + ' crochets HA' + r.repH.phi); }
+    // traits de coupe A-A
+    const sa = ep + Math.min(r.L * 0.3, 4);
+    [[-R - 0.25, -R - 0.6], [R + 0.25, R + 0.6]].forEach(([a, b]) => S.line([[a, Y(sa)], [b, Y(sa)]], 'COUPE'));
+    S.text([-R - 0.45, Y(sa) + 0.08], 'A', { bold: true, a: 'middle' }).text([R + 0.45, Y(sa) + 0.08], 'A', { bold: true, a: 'middle' });
     return S;
   }
 
@@ -372,16 +373,16 @@
       else if (e.t === 'circ') { p(0, 'CIRCLE'); p(8, ly); p(10, X(e.c[0])); p(20, Y(e.c[1])); p(40, (e.r * sc).toFixed(5)); }
       else { const h = e.h * sc; p(0, 'TEXT'); p(8, ly); p(10, X(e.p[0])); p(20, Y(e.p[1])); p(40, h.toFixed(4)); p(1, uni(e.s)); if (e.rot) p(50, e.rot); const al = e.a === 'middle' ? 1 : e.a === 'end' ? 2 : 0; if (al) { p(72, al); p(11, X(e.p[0])); p(21, Y(e.p[1])); } }
     });
-    const [ex0, ey0, , ey1] = bbox(r.scenes[0]);
+    const [ex0, ey0, ex1, ey1] = bbox(r.scenes[0]);
     ent(r.scenes[0], 0, 0, 1);
-    const [cx0, cy0, cx1, cy1] = bbox(r.scenes[1]), sc = 2.5;   // coupe à l'échelle double… ×2,5 de l'élévation
-    const oyC = ey0 - 1.5 - cy1 * sc;
-    ent(r.scenes[1], -cx0 * sc, oyC, sc);
+    const [cx0, cy0, cx1, cy1] = bbox(r.scenes[1]), sc = 2.5;   // coupe A-A agrandie ×2,5, à droite de l'élévation
+    const oxC = ex1 + 2 - cx0 * sc, oyC = ey1 - 1 - cy1 * sc;
+    ent(r.scenes[1], oxC, oyC, sc);
     // titres
     const T = (x, y, s, h) => { p(0, 'TEXT'); p(8, '1-TEXTE'); p(10, x.toFixed(3)); p(20, y.toFixed(3)); p(40, h); p(1, uni(s)); };
-    T(ex0, ey1 + 0.8, 'ELEVATION DU PIEU', 0.35); T(0, oyC + cy1 * sc + 0.5, 'COUPE A-A', 0.35);
+    T(ex0, ey1 + 0.8, 'ELEVATION DU PIEU', 0.35); T(oxC + cx0 * sc, oyC + cy1 * sc + 0.5, 'COUPE A-A', 0.35);
     // nomenclature
-    let y = oyC + (cy0 - 1) * sc, x0 = (cx1 - cx0) * sc + 3;
+    let y = 0, x0 = oxC + cx1 * sc + 3;
     const h = 0.18, col = [0, 0.8, 5.6, 6.6, 7.6, 8.9, 10.4, 11.9];
     T(x0, oyC + cy1 * sc + 0.5, 'NOMENCLATURE DES ACIERS', 0.3);
     y = oyC + cy1 * sc - 0.1;
