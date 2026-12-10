@@ -188,6 +188,27 @@
     return V;
   }
 
+  /* ───────── Barre verticale seule (même échelle que l'élévation) ───────── */
+  const barW = (r) => (r.tronB ? 2 : 1) * 46;
+  function barreSeule(pen, r, k, ox, oy) {
+    const V = Vue(pen, k, ox, oy), Y = (s) => -s, m = 1 / k, dv = r.fv / 1000, cr = 0.04, lc = 0.15;
+    const cols = r.tronB ? [r.tronA, r.tronB] : [r.tronA];
+    cols.forEach((tr, ci) => {
+      const x0 = ci * 46 * m;
+      tr.forEach((t, j) => {
+        const s0 = r.xTop + t.a, s1 = s0 + t.l, x = x0 + (j % 2 ? dv * 1.6 : 0), pts = [];
+        if (j === 0) pts.push([x + cr, Y(s0)], [x, Y(s0 + lc)]); else pts.push([x, Y(s0)]);
+        if (j === tr.length - 1) pts.push([x, Y(s1 - lc)], [x - cr, Y(s1)]); else pts.push([x, Y(s1)]);
+        V.bar(pts, r.fv);
+        V.dim([x, Y(s0)], [x, Y(s1)], -(8 + (j % 2) * 7), fr(t.l));
+        V.rep([x, Y(s0 + t.l * 0.5)], x0 - 14 * m, Y(s0 + t.l * 0.5), t.v.b.rep, '');
+        if (j > 0) V.text([x0 + 3 * m, Y(s0 + r.lr / 2) - 1 * m], TX.N * 0.8, 'l0=' + fr(r.lr), 'KLE-Cotation', { col: '#14171f' });
+      });
+      if (r.tronB) V.text([x0, 1.2 * TX.T * m + 0.1], TX.N, ci ? 'Barres B' : 'Barres A', 'KLE-Texte', { a: 'middle' });
+    });
+    return V;
+  }
+
   /* ───────── Coupes transversales (1/10) ───────── */
   function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
   function coupe(pen, r, k2, cx, cy, z, opts) {
@@ -406,7 +427,7 @@
     scales.forEach((s) => fmts.forEach((f) => {
       const [N, T, H] = ISO3098[f]; TX = { N, T, H };
       const k = 1000 / s, s2 = s === 50 ? 20 : 10, k2 = 1000 / s2, e = elevExt(r, k);
-      const ew = (e.xl + e.xr) * k, eh = (e.ytop - e.ybot) * k + 16;
+      const ew = (e.xl + e.xr) * k + barW(r) + 10, eh = (e.ytop - e.ybot) * k + 16;
       const [cw, ch] = coupeSize(r, k2), [lw, lh] = levageSize(r, k2), ns = nomenSize(r), nf = Math.max(1, TX.N / 2.5);
       const nw = ns[0] * nf, nh = ns[1] * nf, colW = Math.max(cw, lw) + 8, rowH = Math.max(ch, lh) + 18;
       const [FW, FH] = FORMATS[f], x0 = MARG.l + 6, y0 = MARG.t + 6, xR = FW - MARG.r - 6, yB = FH - MARG.b - 6;
@@ -438,6 +459,9 @@
     const e = Lt.e, oxE = x0 + e.xl * k, oyE = y0 + 16 + e.ytop * k;
     titre(pen, oxE, y0 + TX.T, 'COUPE-ELEVATION', s);
     elevation(pen, r, k, oxE, oyE);
+    const oxB = x0 + (e.xl + e.xr) * k + 24;
+    titre(pen, oxB + (r.tronB ? 23 : 0), y0 + TX.T, 'BARRE VERTICALE', s);
+    barreSeule(pen, r, k, oxB, oyE);
     regions.elev = [x0 - 2, y0 - 2, Lt.ew + 4, Lt.eh + 4];
     // coupes rangées à la verticale (1re colonne), détails dans la colonne voisine
     const it = itemsOf(r);
