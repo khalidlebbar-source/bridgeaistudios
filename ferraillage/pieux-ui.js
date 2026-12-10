@@ -76,12 +76,37 @@
   $('#form').addEventListener('click', (e) => { const b = e.target.closest('.seg button'); if (b) onChange(b.parentElement, b.dataset.v); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* stockage indisponible */ } };
 
-  /* Onglets */
+  /* Onglets : planche entière ou une partie (élévation, coupes, nomenclature) */
+  let VIEW = 'sheet';
   $('#tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
-    $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
-    $$('.pane').forEach((p) => { p.hidden = p.id !== b.dataset.p; });
+    VIEW = b.dataset.v; $$('#tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    $('#pJson').hidden = VIEW !== 'json'; $('#pSheet').hidden = VIEW === 'json'; drawSheet();
   });
+  /* Options de planche et cartouche (champs communs aux plans du site) */
+  const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } } };
+  const today = () => { const d = new Date(); return String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + d.getFullYear(); };
+  const OPT = LS.get('pieux.opt', { format: '', scale: '' });
+  const META = Object.assign({ titre: 'PIEUX — FERRAILLAGE', nota: '' }, LS.get('pieux.meta', {}));
+  const LOGOS = LS.get('coff.logos', {});
+  $('#oFmt').value = OPT.format || ''; $('#oEch').value = OPT.scale || '';
+  $('#oFmt').addEventListener('change', (e) => { OPT.format = e.target.value; LS.set('pieux.opt', OPT); run(); });
+  $('#oEch').addEventListener('change', (e) => { OPT.scale = e.target.value; LS.set('pieux.opt', OPT); run(); });
+  $('#bCart').addEventListener('click', () => {
+    $('#cartF').innerHTML = `<label class="w3">Titre (au centre du cartouche)<textarea data-m="titre" rows="2">${META.titre || 'PIEUX — FERRAILLAGE'}</textarea></label>`
+      + `<label class="w3">NOTA (5 lignes au plus ; vide = nota par défaut)<textarea data-m="nota" rows="5">${META.nota || ''}</textarea></label>`;
+    $('#dlgCart').showModal();
+  });
+  $('#cartX').addEventListener('click', () => $('#dlgCart').close());
+  $('#cartF').addEventListener('input', (e) => { const el = e.target; if (el.dataset.m) { META[el.dataset.m] = el.value; LS.set('pieux.meta', META); run(); } });
+  const PIEUXNOTA = () => '';
+  let PLAN = null;
+  function drawSheet() {
+    if (VIEW === 'json') return;
+    if (!PLAN) { $('#dSheet').innerHTML = ''; return; }
+    const reg = VIEW === 'sheet' ? null : PLAN.regions[VIEW];
+    $('#dSheet').innerHTML = window.PIEUXPLAN.svg(PLAN, reg, 'preserveAspectRatio="xMidYMid meet"');
+  }
 
   let RES = null;
   const fr = P.fr;
@@ -89,20 +114,10 @@
     const r = RES = P.calc(E);
     $('#sub').textContent = 'D ' + fr(r.D) + ' m · L ' + fr(r.L) + ' m';
     $('#msgs').innerHTML = r.errs.map((m) => `<div class="e">✕ ${m}</div>`).join('') + r.warns.map((m) => `<div class="w">⚠ ${m}</div>`).join('') + r.oks.map((m) => `<div class="o">✓ ${m}</div>`).join('');
-    if (r.errs.length) { $('#dElev').innerHTML = $('#dCoupe').innerHTML = $('#dElevC').innerHTML = $('#dBar').innerHTML = ''; $('#kpis').innerHTML = ''; $('#tNom').innerHTML = ''; $('#tJson').textContent = JSON.stringify(r.json, null, 2); return; }
-    $('#dElev').innerHTML = P.svg(r.scenes[0], { id: 'e' });
-    $('#dCoupe').innerHTML = P.svg(r.scenes[1], { id: 'c' }); $('#dElevC').innerHTML = P.svg(r.scenes[1], { id: 'c2' }); $('#dBar').innerHTML = P.svg(r.scenes[2], { id: 'b' });
-    $('#kpis').innerHTML = [['Aciers', fr(r.kgTot, 0), 'kg'], ['Béton', fr(r.Vb, 2), 'm³'], ['Ratio', fr(r.ratio, 0), 'kg/m³'], ['Cage', fr(r.Lt, 2), 'm · ' + r.nt + ' tronçon' + (r.nt > 1 ? 's' : '')], ['Galets', r.nGal, 'u']].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}<i>${c}</i></b></div>`).join('');
-    const rc = Object.values(r.recap).sort((a, b) => a.phi - b.phi);
-    $('#tNom').innerHTML = `<table class="nom"><thead><tr><th class="t" colspan="8">NOMENCLATURE DES ACIERS — PIEU Ø${fr(r.D)} L=${fr(r.L)}</th></tr><tr><th>Rep</th><th>Désignation</th><th>Façonnage</th><th>HA</th><th>Nombre</th><th>Long. unit. (m)</th><th>Long. totale (m)</th><th>Poids (kg)</th></tr></thead><tbody>`
-      + r.reps.map((b) => `<tr><td class="r"><b>${b.rep}</b></td><td class="d">${b.des}</td><td>${P.forme(b)}</td><td>${b.phi}</td><td>${b.nb}</td><td>${fr(b.lu)}</td><td>${fr(b.nb * b.lu)}</td><td>${fr(b.kg, 1)}</td></tr>`).join('')
-      + `</tbody><tfoot><tr><td colspan="7" style="text-align:right">Poids total</td><td>${fr(r.kgTot, 1)}</td></tr></tfoot></table>`
-      + `<table class="nom"><thead><tr><th class="t" colspan="${rc.length + 2}">RÉCAPITULATIF</th></tr><tr><th></th>${rc.map((x) => `<th>HA${x.phi}</th>`).join('')}<th>Total</th></tr></thead><tbody>`
-      + `<tr><td>Longueur (m)</td>${rc.map((x) => `<td>${fr(x.ml, 1)}</td>`).join('')}<td></td></tr><tr><td>Poids (kg)</td>${rc.map((x) => `<td>${fr(x.kg, 1)}</td>`).join('')}<td>${fr(r.kgTot, 1)}</td></tr>`
-      + `<tr><td>Béton (m³)</td><td colspan="${rc.length}">${fr(r.Vb)}</td><td>${fr(r.ratio, 0)} kg/m³</td></tr></tbody></table>`
-      + `<table class="nom"><thead><tr><th class="t" colspan="4">TUBES D'AUSCULTATION</th></tr><tr><th>Diamètre (mm)</th><th>Nombre</th><th>Long. unit. (m)</th><th>Long. totale (m)</th></tr></thead><tbody>`
-      + Object.values(r.tubesRecap).map((t) => `<tr><td>${t.d}</td><td>${t.n}</td><td>${fr(r.lTube)}</td><td>${fr(t.ml, 1)}</td></tr>`).join('')
-      + `</tbody></table><p style="font-size:11.5px;color:#5f6778">Galets d'écartement : ${r.nGal} (4 par niveau, un niveau tous les 3 m).</p>`;
+    if (r.errs.length) { PLAN = null; drawSheet(); $('#kpis').innerHTML = ''; $('#tJson').textContent = JSON.stringify(r.json, null, 2); return; }
+    PLAN = window.PIEUXPLAN.planche(r, META, OPT, LOGOS);
+    drawSheet();
+    $('#kpis').innerHTML = [['Aciers', fr(r.kgTot, 0), 'kg'], ['Béton', fr(r.Vb, 2), 'm³'], ['Ratio', fr(r.ratio, 0), 'kg/m³'], ['Cage', fr(r.Lt, 2), 'm · ' + r.nt + ' tronçon' + (r.nt > 1 ? 's' : '')], ['Planche', PLAN.f, '1/' + PLAN.s + ' – 1/' + PLAN.s2]].map(([a, b, c]) => `<div class="kpi"><small>${a}</small><b>${b}<i>${c}</i></b></div>`).join('');
     $('#tJson').textContent = JSON.stringify(r.json, null, 2);
   }
 
@@ -110,8 +125,13 @@
   const dl = (name, text, type) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
   const nom = () => 'PIEU_D' + fr(E.D).replace(',', '') + '_L' + fr(E.L).replace(',', '');
   $('#bJson').addEventListener('click', () => dl(nom() + '.json', JSON.stringify(RES.json, null, 2), 'application/json'));
-  $('#bDxf').addEventListener('click', () => { if (RES && !RES.errs.length) dl(nom() + '.dxf', P.dxf(RES), 'application/dxf'); });
-  $('#bPrint').addEventListener('click', () => window.print());
+  $('#bDxf').addEventListener('click', () => { if (PLAN) dl(nom() + '.dxf', window.PIEUXPLAN.dxf(PLAN), 'application/dxf'); });
+  $('#bPrint').addEventListener('click', () => {
+    if (!PLAN) return;
+    const w = window.open('', '_blank'); if (!w) return;
+    w.document.write(`<!DOCTYPE html><html><head><title>${nom()}</title><style>@page{size:${PLAN.FW}mm ${PLAN.FH}mm;margin:0}html,body{margin:0}svg{display:block;width:${PLAN.FW}mm;height:${PLAN.FH}mm}</style></head><body>${window.PIEUXPLAN.svg(PLAN, null, `width="${PLAN.FW}mm" height="${PLAN.FH}mm"`)}<script>onload=()=>setTimeout(()=>print(),300)<\/script></body></html>`);
+    w.document.close();
+  });
   $('#bImport').addEventListener('click', () => $('#fImport').click());
   $('#fImport').addEventListener('change', (e) => {
     const f = e.target.files[0]; if (!f) return;

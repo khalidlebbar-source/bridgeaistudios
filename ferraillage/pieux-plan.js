@@ -1,0 +1,520 @@
+/* BridgeAI Studios — Planche de ferraillage d'un pieu, au format des plans KLE (ADFER).
+ * Reprend la présentation des plans KLE de pieux (Lahdar, Pieux C2 19 m, Tensift) :
+ *   - COUPE-ÉLÉVATION (1/25) : semelle partielle, barres en double trait, cerces en points (pleins / vides
+ *     selon la zone), cerces de montage et ligne de répartition, écarteurs, cotes rouges « CERCES n »,
+ *     repères en bulle avec flèche et « n HAd », marques de coupe ;
+ *   - COUPES à 1/10 (dans la semelle, zone haute, partie courante), détails TUBES D'AUSCULTATION SONIQUE
+ *     et ARMATURES DE LEVAGE ;
+ *   - NOMENCLATURE GÉNÉRALE DES ACIERS et RÉCAPITULATIF DES ACIERS (tableaux ADFER) ;
+ *   - cartouche A4 et NOTA des plans du Composer, hauteurs d'écriture NF EN ISO 3098-0 selon le format,
+ *     format choisi automatiquement (modifiable), impression à la taille du format.
+ * Tout est produit en primitives « papier » (mm, y vers le bas), rendues en SVG et en DXF R12 (mètres).
+ */
+(function (root) {
+  'use strict';
+  const PZ = (typeof module === 'object' && module.exports) ? require('./pieux.js') : root.PIEUX;
+  const fr = PZ.fr;
+  const f3 = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
+
+  const FORMATS = { A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
+  const FORDER = ['A3', 'A2', 'A1', 'A0'];
+  const ISO3098 = { A0: [3.5, 5, 7], A1: [2.5, 3.5, 5], A2: [2.5, 3.5, 5], A3: [2.5, 3.5, 5] };
+  const CAP = 0.716, MARG = { l: 20, r: 10, t: 10, b: 10 }, CART = [210, 297];
+
+  /* Calques (nom, couleur AutoCAD) — noms des plans KLE ; jamais de jaune */
+  const ACI_HA = { 6: 1, 8: 30, 10: 3, 12: 4, 14: 22, 16: 6, 20: 7, 25: 8, 32: 9, 40: 5 };
+  const LAYERS = [['KLE-Ligne Vue', 7], ['KLE-Cotation', 1], ['KLE-Texte', 7], ['KLE-Ligne-axe', 6], ['ADFER-REPERAGE', 7], ['ADFER-FAUX_REPERES', 1],
+    ['ADFER-COT_ACIERS', 8], ['ADFER-NOMENC', 7], ['A-Cot', 1], ['A-Rep-Section', 6], ['KLE-Cartouche', 7], ['KLE-Cadre', 7]]
+    .concat([6, 8, 10, 12, 14, 16, 20, 25, 32, 40].map((d) => ['ADFER-ACIERS__HA' + d, ACI_HA[d]]));
+  const LCOL = { 'KLE-Cotation': '#d22b2b', 'ADFER-FAUX_REPERES': '#d22b2b', 'A-Cot': '#d22b2b', 'A-Rep-Section': '#a656a6', 'KLE-Ligne-axe': '#a656a6' };
+  const barCol = '#6b707a', montCol = '#8b1a1a';
+
+  /* ───────── Primitives papier ───────── */
+  function Pen() {
+    const P = [];
+    const o = {
+      P,
+      line(pts, ly, w, opt) { P.push(Object.assign({ t: 'pl', pts, ly, w: w || 0.18 }, opt || {})); return o; },
+      circ(c, r, ly, w, opt) { P.push(Object.assign({ t: 'c', c, r, ly, w: w || 0.18 }, opt || {})); return o; },
+      disc(c, r, ly, col) { P.push({ t: 'd', c, r, ly, col }); return o; },
+      tri(pts, ly, col) { P.push({ t: 'tri', pts, ly, col }); return o; },
+      text(p, h, s, ly, opt) { P.push(Object.assign({ t: 'tx', p, h, s: String(s), ly }, opt || {})); return o; },
+      img(x, y, w, h, href) { P.push({ t: 'img', x, y, w, h, href }); return o; },
+    };
+    return o;
+  }
+
+  /* Hauteurs d'écriture (hauteur des majuscules, mm) */
+  let TX = { N: 2.5, T: 3.5, H: 5 };
+
+  /* ───────── Outils de dessin dans une vue (m → mm) ───────── */
+  function Vue(pen, k, ox, oy) {
+    const X = (p) => [ox + p[0] * k, oy - p[1] * k];
+    const V = {
+      k, X,
+      line(pts, ly, w, opt) { pen.line(pts.map(X), ly, w, opt); return V; },
+      circ(c, r, ly, w, opt) { pen.circ(X(c), r * k, ly, w, opt); return V; },
+      disc(c, r, ly, col) { pen.disc(X(c), r, ly, col); return V; },   // r en mm
+      text(p, h, s, ly, opt) { pen.text(X(p), h, s, ly, opt); return V; },
+      /* barre en double trait (épaisseur réelle, 0,6 mm au minimum) */
+      bar(pts, d, ly, col) {
+        const hw = Math.max(d / 2000 * k, 0.3);
+        const Q = pts.map(X), L = [], R = [];
+        for (let i = 0; i < Q.length; i++) {
+          const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+          const nx = -dy / l, ny = dx / l; L.push([Q[i][0] + nx * hw, Q[i][1] + ny * hw]); R.push([Q[i][0] - nx * hw, Q[i][1] - ny * hw]);
+        }
+        pen.line(L.concat(R.reverse(), [L[0]]), ly || 'ADFER-ACIERS__HA' + d, 0.13, { col: col || barCol });
+        return V;
+      },
+      dot(p, d, full, ly) { const r = Math.max(d / 2000 * k, 0.65), q = X(p); if (full) pen.disc(q, r, ly || 'ADFER-ACIERS__HA' + d, barCol); else pen.circ(q, r, ly || 'ADFER-ACIERS__HA' + d, 0.13, { col: barCol }); return V; },
+      /* cote KLE : ligne rouge, petites flèches, texte noir parallèle à la ligne */
+      dim(a, b, off, txt, side) {
+        const A = X(a), B = X(b), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, u = [dx / l, dy / l], n = [-u[1], u[0]];
+        const o = off, A2 = [A[0] + n[0] * o, A[1] + n[1] * o], B2 = [B[0] + n[0] * o, B[1] + n[1] * o], s = Math.sign(o) || 1;
+        pen.line([A2, B2], 'KLE-Cotation', 0.18);
+        pen.line([[A[0] + n[0] * s * 1, A[1] + n[1] * s * 1], [A2[0] + n[0] * s * 1.5, A2[1] + n[1] * s * 1.5]], 'KLE-Cotation', 0.13);
+        pen.line([[B[0] + n[0] * s * 1, B[1] + n[1] * s * 1], [B2[0] + n[0] * s * 1.5, B2[1] + n[1] * s * 1.5]], 'KLE-Cotation', 0.13);
+        const ah = Math.min(1.6, l / 4), aw = ah * 0.3;
+        [[A2, 1], [B2, -1]].forEach(([P, sg]) => pen.tri([P, [P[0] + u[0] * ah * sg + n[0] * aw, P[1] + u[1] * ah * sg + n[1] * aw], [P[0] + u[0] * ah * sg - n[0] * aw, P[1] + u[1] * ah * sg - n[1] * aw]], 'KLE-Cotation', '#d22b2b'));
+        let ang = Math.atan2(-dy, dx) * 180 / Math.PI; let tn = [n[0], n[1]];
+        if (ang > 90.01 || ang < -89.99) { ang += 180; }
+        // texte du côté extérieur de la ligne de cote (au-dessus pour une cote horizontale, à gauche pour une verticale)
+        const up = (Math.abs(dy) < 1e-6) ? [0, -1] : (dx === 0 ? [-1, 0] : [tn[0], tn[1]]);
+        const T = [(A2[0] + B2[0]) / 2 + up[0] * 0.9, (A2[1] + B2[1]) / 2 + up[1] * 0.9];
+        pen.text(T, TX.N * 0.9, txt, 'KLE-Cotation', { a: 'middle', rot: ang, col: '#14171f', base: 'bottom' });
+        return V;
+      },
+      /* repère : bulle (numéro), ligne de rappel horizontale terminée par une flèche, texte « n HAd » au-dessus */
+      rep(anchor, xb, yb, num, txt, faux) {
+        const P = X(anchor), C = [ox + xb * k, oy - yb * k], rb = TX.T * 1.05, dir = Math.sign(P[0] - C[0]) || 1;
+        const E = [C[0] + dir * rb, C[1]];
+        pen.circ(C, rb, 'ADFER-REPERAGE', 0.25);
+        pen.text([C[0], C[1] + TX.T * 0.5], TX.T * 0.95, num, faux ? 'ADFER-FAUX_REPERES' : 'ADFER-REPERAGE', { a: 'middle', col: faux ? '#d22b2b' : '#14171f' });
+        const T = [P[0] - dir * 0.15, C[1]];
+        pen.line([E, [T[0], C[1]]].concat(Math.abs(P[1] - C[1]) > 0.3 ? [P] : []), 'ADFER-REPERAGE', 0.18);
+        const ah = 2.2, aw = 0.55, Q = Math.abs(P[1] - C[1]) > 0.3 ? P : [P[0], C[1]], v = Math.abs(P[1] - C[1]) > 0.3 ? [P[0] - T[0], P[1] - C[1]] : [dir, 0], lv = Math.hypot(v[0], v[1]) || 1, uu = [v[0] / lv, v[1] / lv];
+        pen.tri([Q, [Q[0] - uu[0] * ah - uu[1] * aw, Q[1] - uu[1] * ah + uu[0] * aw], [Q[0] - uu[0] * ah + uu[1] * aw, Q[1] - uu[1] * ah - uu[0] * aw]], 'ADFER-REPERAGE', '#14171f');
+        if (txt) pen.text([E[0] + dir * 1.2, C[1] - 0.8], TX.N, txt, 'ADFER-REPERAGE', { a: dir > 0 ? 'start' : 'end' });
+        return V;
+      },
+      /* marque de coupe : lettre, triangle plein et double trait */
+      cut(p, letter) {
+        const Q = X(p), w = TX.T * 1.6, h = TX.T * 0.7;
+        pen.text([Q[0], Q[1] - h - 0.8], TX.T, letter, 'A-Rep-Section', { a: 'middle', col: '#14171f' });
+        pen.tri([[Q[0] - w * 0.3, Q[1] - h], [Q[0] + w * 0.3, Q[1] - h], [Q[0], Q[1]]], 'A-Rep-Section', '#a656a6');
+        pen.line([[Q[0] - w / 2, Q[1] + 0.3], [Q[0] + w / 2, Q[1] + 0.3]], 'A-Rep-Section', 0.35, { col: '#a656a6' });
+        pen.line([[Q[0] - w / 2, Q[1] + 1.1], [Q[0] + w / 2, Q[1] + 1.1]], 'A-Rep-Section', 0.35, { col: '#a656a6' });
+        return V;
+      },
+    };
+    return V;
+  }
+  /* titre de vue « COUPE-ELEVATION » + « ECH : 1/25 » */
+  function titre(pen, cx, y, t, ech) {
+    pen.text([cx, y], TX.T, t, 'KLE-Texte', { a: 'middle' });
+    pen.text([cx, y + TX.N * 1.9], TX.N * 0.85, 'ECH : 1/' + ech, 'KLE-Texte', { a: 'middle' });
+  }
+
+  /* ───────── COUPE-ÉLÉVATION ───────── */
+  /* Emprise (m) : x de −xl à xr autour de l'axe, y de ytop à ybot */
+  function elevExt(r, k) {
+    const W = r.R + Math.max(0.75, r.D * 0.75), m = 1 / k;
+    const R = r.R, cl = Math.max(R + Math.max(0.30, (W - R) * 0.55) + 30 * m, W + 4 * m);
+    return { xl: cl + TX.T * 1.05 * m + 18 * m, xr: W + 36 * m, ytop: 0.25 + 4 * m, ybot: -(r.ep + r.L) - 10 * m };
+  }
+  function elevation(pen, r, k, ox, oy) {
+    const V = Vue(pen, k, ox, oy), R = r.R, ep = r.ep, sP = r.ep + r.L, Y = (s) => -s, m = 1 / k;
+    const W = R + Math.max(0.75, r.D * 0.75), rb = TX.T * 1.05 * m;
+    // semelle (partielle) : dessus, arase, bords interrompus
+    V.line([[-W, 0], [W, 0]], 'KLE-Ligne Vue', 0.35).line([[-W, Y(ep)], [-R, Y(ep)]], 'KLE-Ligne Vue', 0.35).line([[R, Y(ep)], [W, Y(ep)]], 'KLE-Ligne Vue', 0.35);
+    [-W, W].forEach((x) => V.line([[x, 0.15], [x, Y(ep) - 0.15]], 'KLE-Ligne Vue', 0.18, { dash: '6 3' }));
+    // fût du pieu, angles inférieurs arrondis
+    const rc = Math.min(0.15, R * 0.25), arc = (cx, cy, a0, a1) => { const o = []; for (let i = 0; i <= 8; i++) { const t = a0 + (a1 - a0) * i / 8; o.push([cx + rc * Math.cos(t), cy + rc * Math.sin(t)]); } return o; };
+    V.line([[-R, Y(ep)], [-R, Y(sP) + rc]].concat(arc(-R + rc, Y(sP) + rc, Math.PI, 1.5 * Math.PI), arc(R - rc, Y(sP) + rc, 1.5 * Math.PI, 2 * Math.PI), [[R, Y(ep)]]), 'KLE-Ligne Vue', 0.35);
+    // barres verticales : une par face (A à droite, B à gauche en cas d'alternance), tronçons et recouvrements
+    const xv = r.rv, dv = r.fv / 1000, cr = 0.04, lc = 0.15;
+    const drawSide = (tr, sg) => tr.forEach((t, j) => {
+      const s0 = r.xTop + t.a, s1 = s0 + t.l, x = sg * (xv - (j % 2 ? dv * 1.15 : 0)), pts = [];
+      if (j === 0) pts.push([x + sg * cr, Y(s0)], [x, Y(s0 + lc)]); else pts.push([x, Y(s0)]);
+      if (j === tr.length - 1) pts.push([x, Y(s1 - lc)], [x - sg * cr, Y(s1)]); else pts.push([x, Y(s1)]);
+      V.bar(pts, r.fv);
+    });
+    drawSide(r.tronA, 1); drawSide(r.tronB || r.tronA, -1);
+    // cerces vues en coupe : points pleins (semelle, zone haute, zone basse) ou vides (partie courante)
+    const xc = R - r.c - Math.max(...r.zones.map((z) => z.phi)) / 2000;
+    r.zones.forEach((z) => z.xs.forEach((s) => [-1, 1].forEach((sg) => V.dot([sg * xc, Y(s)], z.phi, z.id !== 'courante'))));
+    // cerces de montage (double trait) et ligne de répartition
+    r.xm.forEach((s) => V.bar([[-r.rm, Y(s)], [r.rm, Y(s)]], +r.E.cerces_montage.phi, null, montCol));
+    if (r.xm.length > 1) {
+      const a = V.X([0, Y(r.xm[0])]), b = V.X([0, Y(r.xm[r.xm.length - 1])]);
+      pen.line([a, b], 'ADFER-COT_ACIERS', 0.13, { col: '#6b707a' });
+      [[a, 1], [b, -1]].forEach(([P, sg]) => pen.tri([P, [P[0] - 0.5, P[1] + sg * 1.8], [P[0] + 0.5, P[1] + sg * 1.8]], 'ADFER-COT_ACIERS', '#6b707a'));
+    }
+    // écarteurs (de part et d'autre, à chaque niveau)
+    const de = r.repE ? r.repE.phi : 20, ex = xv + dv / 2 + de / 2000;
+    (r.xe || []).forEach((s) => [-1, 1].forEach((sg) => {
+      const y = Y(s), b = 0.06;
+      V.bar([[sg * ex, y + 0.20], [sg * ex, y + 0.12], [sg * (ex + b), y + 0.06], [sg * (ex + b), y - 0.06], [sg * ex, y - 0.12], [sg * ex, y - 0.20]], de);
+    }));
+    // cotes à gauche : zones de cerces (près du pieu) puis semelle + longueur (à l'extérieur)
+    const xz = -R - Math.max(0.30, (W - R) * 0.55), colL0 = Math.min(xz - 30 * m, -W - 4 * m), xt = colL0 - TX.T * 1.05 * m - 10 * m;
+    r.zones.forEach((z) => {
+      const a = z.id === 'semelle' ? z.xs[0] : z.a, b = z.id === 'semelle' ? z.xs[z.xs.length - 1] : z.b, rp = r.repZ[z.id];
+      V.dim([-xc, Y(a)], [-xc, Y(b)], (-xc - xz) * k, 'CERCES ' + rp.rep);
+    });
+    V.dim([-W, 0], [-W, Y(ep)], (-W - xt) * k, fr(ep));
+    V.dim([-R, Y(ep)], [-R, Y(sP)], (-R - xt) * k, fr(r.L));
+    // cotes à droite : attentes dans la semelle ; en bas : diamètre
+    V.dim([xv, Y(ep)], [xv, Y(r.xTop)], (W + 8 * m - xv) * k, fr(ep - r.xTop));
+    V.dim([-R, Y(sP)], [R, Y(sP)], 7, 'Ø ' + fr(r.D));
+    // marques de coupe
+    const sect = [];
+    if (r.zones.some((z) => z.id === 'semelle')) sect.push(['A', ep * 0.45]);
+    const zh = r.zones.find((z) => z.id === 'haute'), zc = r.zones.find((z) => z.id === 'courante');
+    if (zh) sect.push([String.fromCharCode(65 + sect.length), (zh.a + zh.b) / 2]);
+    if (zc) sect.push([String.fromCharCode(65 + sect.length), zc.a + (zc.b - zc.a) * 0.35]);
+    sect.forEach(([l, s]) => [-1, 1].forEach((sg) => V.cut([sg * (R + Math.min(0.22, (W - R) * 0.3) + 3 * m), Y(s) - 0.02], l)));
+    r.sections = sect;
+    // repères
+    const colL = colL0, colR = W + 12 * m, used = { L: [], R: [] };
+    const place = (side, y) => { const L = used[side]; let yy = y; for (let i = 0; i < 40 && L.some((v) => Math.abs(v - yy) < rb * 2.6); i++) yy -= rb * 1.3; L.push(yy); return yy; };
+    const lab = (b) => b.nb + ' ' + 'HA' + b.phi;
+    r.tronA.forEach((t) => { const y = Y(r.xTop + t.a + t.l * 0.45); V.rep([xv, y], colR, place('R', y), t.v.b.rep, lab(t.v.b)); });
+    (r.tronB || r.tronA).forEach((t) => { const y = Y(r.xTop + t.a + t.l * 0.45); V.rep([-xv, y], colL, place('L', y), t.v.b.rep, lab(t.v.b)); });
+    r.zones.forEach((z) => { const b = r.repZ[z.id], s = z.xs[Math.floor(z.xs.length / 2)], y = Y(s); V.rep([-xc, y], colL, place('L', y), b.rep, lab(b)); });
+    if (r.xm.length) { const y = Y(r.xm[Math.min(1, r.xm.length - 1)] + 0.6); V.rep([0, y], colR, place('R', y), r.repM.rep, lab(r.repM)); V.circ([0, y], 0.6 * m, 'ADFER-REPERAGE', 0.18); }
+    if (r.repE && r.xe.length) { const y = Y(r.xe[0]); V.rep([-(ex + 0.06), y], colL, place('L', y), r.repE.rep, r.repE.parElt + ' HA' + r.repE.phi); }
+    return V;
+  }
+
+  /* ───────── Coupes transversales (1/10) ───────── */
+  function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
+  function coupe(pen, r, k2, cx, cy, z, opts) {
+    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = R - r.c - fz / 2000;
+    V.circ([0, 0], R, 'KLE-Ligne Vue', 0.35);
+    V.circ([0, 0], rcz + fz / 2000, 'ADFER-ACIERS__HA' + fz, 0.13, { col: barCol }).circ([0, 0], Math.max(rcz - fz / 2000, 0), 'ADFER-ACIERS__HA' + fz, 0.13, { col: barCol });
+    const fv = r.fv / 1000;
+    r.pos.forEach((p) => {
+      const tx = -Math.sin(p.th), ty = Math.cos(p.th), cx0 = r.rv * Math.cos(p.th), cy0 = r.rv * Math.sin(p.th);
+      let pts = [[cx0, cy0]];
+      if (r.k === 2) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2]];
+      if (r.k === 3) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2], [cx0 - Math.cos(p.th) * fv * 0.87, cy0 - Math.sin(p.th) * fv * 0.87]];
+      pts.forEach((q) => V.disc(q, Math.max(r.fv / 2000 * k2, 0.6), 'ADFER-ACIERS__HA' + r.fv, '#a9adb5'));
+      // faux repère de la barre (petit numéro rouge vers l'intérieur)
+      const rr = r.rv - 3.2 * m, lbl = r.tronB ? (p.grp === 'B' ? 'B' : 'A') : String(r.repV[0].rep);
+      V.text([rr * Math.cos(p.th), rr * Math.sin(p.th) - TX.N * 0.3 * m], TX.N * 0.7, lbl, 'ADFER-FAUX_REPERES', { a: 'middle', col: '#d22b2b' });
+    });
+    // diamètre : trait rouge en biais
+    const a = -0.32, L0 = R + 9 * m, P1 = [-L0 * Math.cos(a), -L0 * Math.sin(a)], P2 = [L0 * Math.cos(a), L0 * Math.sin(a)];
+    V.line([P1, P2], 'KLE-Cotation', 0.18);
+    V.text([P1[0] + 1.5 * m, P1[1] + 1.5 * m], TX.N, 'Ø' + fr(r.D), 'KLE-Cotation', { a: 'start', rot: a * 180 / Math.PI, col: '#14171f' });
+    // repères : cerces à gauche, verticales à droite
+    if (z) V.rep([-rcz, 0], -R - 26 * m, 0, r.repZ[z.id].rep, r.repZ[z.id].nb + ' HA' + z.phi);
+    const bA = r.tronB ? r.tronA[0].v.b : r.repV[0];
+    V.rep([r.rv, -0.001], R + 26 * m, 0, opts && opts.repR ? opts.repR.rep : bA.rep, opts && opts.repR ? opts.repR.txt : (r.np * r.k) + ' HA' + r.fv);
+    return V;
+  }
+  function tubesDetail(pen, r, k2, cx, cy) {
+    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12 }).phi, rcz = R - r.c - fz / 2000;
+    V.circ([0, 0], R, 'KLE-Ligne Vue', 0.35);
+    V.circ([0, 0], rcz + fz / 2000, 'ADFER-ACIERS__HA' + fz, 0.13, { col: barCol }).circ([0, 0], rcz - fz / 2000, 'ADFER-ACIERS__HA' + fz, 0.13, { col: barCol });
+    r.pos.forEach((p) => V.disc([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000 * k2, 0.6), 'ADFER-ACIERS__HA' + r.fv, '#a9adb5'));
+    const fm = +r.E.cerces_montage.phi / 1000;
+    V.circ([0, 0], r.rm + fm / 2, 'ADFER-ACIERS__HA' + r.E.cerces_montage.phi, 0.18, { col: montCol }).circ([0, 0], r.rm - fm / 2, 'ADFER-ACIERS__HA' + r.E.cerces_montage.phi, 0.18, { col: montCol });
+    // tubes, rayons et angles
+    const n = r.tubes.length;
+    V.circ([0, 0], 0.12 * R, 'A-Cot', 0.13, { col: '#d22b2b' });
+    r.tubes.forEach((t, i) => {
+      V.line([[0, 0], t.c], 'KLE-Ligne Vue', 0.1, { col: '#a9adb5' });
+      V.circ(t.c, t.d / 2000, 'KLE-Ligne Vue', 0.3).circ(t.c, t.d / 2000 * 0.82, 'KLE-Ligne Vue', 0.13);
+      if (n > 1) { const am = t.th + Math.PI / n, ra = 0.26 * R; V.text([ra * Math.cos(am), ra * Math.sin(am) - TX.N * 0.35 * m], TX.N, Math.round(360 / n) + '°', 'KLE-Texte', { a: 'middle' }); }
+    });
+    // légendes rouges (A-Cot) : une par diamètre de tube, et cerce de montage
+    const byD = {}; r.tubes.forEach((t) => { (byD[t.d] = byD[t.d] || []).push(t); });
+    Object.keys(byD).forEach((d, j) => {
+      const ts = byD[d], yl = R + (7 + j * 7) * m, xl = R * 0.15, txt = (ts.length > 1 ? ts.length + ' TUBES' : 'TUBE') + " D'AUSCULTATION Ø" + d;
+      ts.forEach((t) => V.line([t.c, [xl, yl]], 'A-Cot', 0.13, { col: '#d22b2b' }));
+      V.line([[xl, yl], [xl + txt.length * TX.N * 0.62 * m, yl]], 'A-Cot', 0.13, { col: '#d22b2b' });
+      V.text([xl + 0.8 * m, yl + 0.8 * m], TX.N * 0.85, txt, 'A-Cot', { col: '#d22b2b' });
+    });
+    const pm = [r.rm * Math.cos(-0.6), r.rm * Math.sin(-0.6)], yl = -R - 6 * m, txt = 'CERCE DE MONTAGE';
+    V.line([pm, [R * 0.75, yl], [R * 0.75 + txt.length * TX.N * 0.62 * m, yl]], 'A-Cot', 0.13, { col: '#d22b2b' });
+    V.text([R * 0.75 + 0.8 * m, yl + 0.8 * m], TX.N * 0.85, txt, 'A-Cot', { col: '#d22b2b' });
+    V.rep([-r.rm, 0], -R - 26 * m, 0, r.repM.rep, r.repM.nb + ' HA' + r.repM.phi);
+    return V;
+  }
+  function levageSize(r, k2) { return [r.D * k2 + 60, 1.25 * k2 + 26]; }
+  function levageDetail(pen, r, k2, cx, cy) {
+    const V = Vue(pen, k2, cx, cy), w = r.rv, h = 1.20, m = 1 / k2, fz = (r.zones.find((z) => z.id === 'haute') || r.zones[0] || { phi: 12 }).phi;
+    // portion de cage : verticales vues et cerces
+    const nv = Math.max(4, Math.min(8, Math.round(r.np / 2)));
+    for (let i = 0; i < nv; i++) { const x = -w + 2 * w * i / (nv - 1); V.bar([[x, h / 2], [x, -h / 2]], r.fv); }
+    const ys = []; for (let y = h / 2 - 0.05; y > -h / 2; y -= 0.10) ys.push(y);
+    ys.forEach((y) => V.bar([[-w - 0.03, y], [w + 0.03, y]], fz));
+    V.line([[-w - 0.06, h / 2 + 0.02], [-w - 0.06, -h / 2 - 0.02]], 'KLE-Ligne Vue', 0.25).line([[w + 0.06, h / 2 + 0.02], [w + 0.06, -h / 2 - 0.02]], 'KLE-Ligne Vue', 0.25);
+    // crochet en U renversé (rep crochets)
+    if (r.repH) {
+      const b = 0.25, leg = Math.min(h * 0.85, Math.max(0.3, (r.repH.lu - b) / 2)), d = r.repH.phi, y0 = h / 2 - 0.12;
+      V.bar([[-b / 2, y0 - leg], [-b / 2, y0], [b / 2, y0], [b / 2, y0 - leg]], d, null, montCol);
+      V.rep([b / 2, y0 - leg * 0.55], w + 24 * m, y0 - leg * 0.55, r.repH.rep, r.repH.nb + ' HA' + d);
+    }
+    return V;
+  }
+
+  /* ───────── Nomenclature générale des aciers + récapitulatif (tableaux ADFER) ───────── */
+  const KGM = { 6: 0.222, 8: 0.395, 10: 0.617, 12: 0.888, 14: 1.208, 16: 1.578, 20: 2.466, 25: 3.854, 32: 6.313, 40: 9.864 };
+  function nomenclature(pen, r, x0, y0, f) {
+    const L = 'ADFER-NOMENC', ln = (a, b, w) => pen.line([[x0 + a[0] * f, y0 + a[1] * f], [x0 + b[0] * f, y0 + b[1] * f]], L, (w || 0.18));
+    const tx = (x, y, h, s, a, opt) => pen.text([x0 + x * f, y0 + y * f], h * f, s, L, Object.assign({ a: a || 'middle' }, opt || {}));
+    const cw = [12, 9, 9, 14, 14, 13, 14, 16, 42, 10, 22, 5], cx = [0]; cw.forEach((w) => cx.push(cx[cx.length - 1] + w));
+    const W = cx[cx.length - 1], rh = 13, h1 = 9, h2 = 12;
+    let y = 0;
+    // titre
+    ln([0, y], [W, y], 0.5); tx(W / 2, y + 6.4, 3.6, 'Nomenclature générale des aciers .'); y += h1; ln([0, y], [W, y], 0.35);
+    // en-têtes
+    const hy = y; y += h2;
+    [[0, 'N°', 3.2], [1, 'TYPE', 1.6], [2, 'Ø', 3.2], [6, 'Esp', 2.4], [7, 'Long.', 2.2], [8, 'Façonnage', 3.0], [9, 'Mandrin', 1.3], [10, 'Long.', 2.2], [11, 'Indice', 1.2]].forEach(([i, s, h]) => {
+      const xm = (cx[i] + cx[i + 1]) / 2;
+      if (s === 'Long.') { tx(xm, hy + 5, h, 'Long.'); tx(xm, hy + 9, h, i === 7 ? 'Unitaire' : 'TOTALE'); }
+      else if (s === 'Mandrin') { tx(xm, hy + 3, h, 'Mandrin'); tx(xm, hy + 5, h, '(cm)'); }
+      else if (s === 'Indice') tx(xm + 0.4, hy + h2 / 2, h, s, 'middle', { rot: 90 });
+      else tx(xm, hy + h2 / 2 + h * 0.36, h, s);
+    });
+    tx((cx[3] + cx[6]) / 2, hy + 4.3, 2.4, 'Nombre'); ln([cx[3], hy + 6], [cx[6], hy + 6]);
+    [['Par Elément', 3], ["d'éléments", 4], ['Total', 5]].forEach(([s, i]) => tx((cx[i] + cx[i + 1]) / 2, hy + 10.2, 1.45, s));
+    ln([0, y], [W, y], 0.35);
+    cx.forEach((x, i) => { if (i > 0 && i < cx.length - 1) ln([x, hy + (i === 4 || i === 5 ? 6 : 0)], [x, hy + h2]); });
+    // lignes
+    r.reps.forEach((b) => {
+      const yy = y, mid = yy + rh / 2 + 1.3;
+      tx((cx[0] + cx[1]) / 2, mid, 3.0, b.rep); tx((cx[1] + cx[2]) / 2, mid, 2.6, 'HA'); tx((cx[2] + cx[3]) / 2, mid, 2.6, b.phi);
+      tx((cx[3] + cx[4]) / 2, mid, 2.6, b.parElt); tx((cx[4] + cx[5]) / 2, mid, 2.6, b.nElt); tx((cx[5] + cx[6]) / 2, mid, 2.6, b.nb);
+      tx((cx[6] + cx[7]) / 2, mid, 2.4, b.esp ? f3(b.esp) : ''); tx((cx[7] + cx[8]) / 2, mid, 2.4, f3(b.lu));
+      const man = b.forme === 'droite' ? '' : b.forme === 'cerce' ? (b.phi >= 16 ? b.phi : 10).toFixed(1) : (Math.max(5, Math.round(7 * b.phi / 10 / 5) * 5)).toFixed(1);
+      tx((cx[9] + cx[10]) / 2, mid, 1.8, man); tx((cx[10] + cx[11]) / 2, mid, 2.8, f3(b.nb * b.lu));
+      faconnage(pen, b, x0 + cx[8] * f, y0 + yy * f, cw[8] * f, rh * f, f);
+      y += rh; ln([0, y], [W, y], 0.18);
+    });
+    // verticaux du corps
+    cx.forEach((x, i) => { if (i > 0 && i < cx.length - 1) ln([x, hy + h2], [x, y]); });
+    // pied
+    const dm = dMoy(r); tx(14, y + 5.6, 2.0, '*  : LONGUEUR MOYENNE', 'start'); tx(cx[7] + 6, y + 5.6, 3.0, 'Diamètre moyen : ' + dm.toFixed(1));
+    y += 8.5; ln([0, y], [W, y], 0.35);
+    // récapitulatif
+    tx(W / 2, y + 6.6, 3.6, 'RECAPITULATIF DES ACIERS'); y += 9.5; ln([0, y], [W, y], 0.5);
+    y += 1.8;
+    const D = [6, 8, 10, 12, 14, 16, 20, 25, 32, 40], c0 = 18, cwd = (W - c0 - 20) / (D.length + 1), rr = 7.5, ry = y;
+    const col = (i) => c0 + i * cwd;
+    const rows = [['DIAMETRE', D.map((d) => 'HA' + d).concat(['HA-']), 'D.MOY(mm)'], ['MASSE\n(kg/ml)', D.map((d) => KGM[d].toFixed(3)).concat(['-']), dm.toFixed(2)],
+      ['LONG. (m)', D.map((d) => (r.recap[d] ? r.recap[d].ml.toFixed(1) : '-')).concat(['-']), 'TOTAL(kg)'], ['MASSE (Kg)', D.map((d) => (r.recap[d] ? r.recap[d].kg.toFixed(1) : '-')).concat(['-']), r.kgTot.toFixed(1)]];
+    rows.forEach(([h, vals, last], i) => {
+      const yy = ry + i * rr, mid = yy + rr / 2 + 0.8;
+      const hl = h.split('\n'); hl.forEach((s, j) => tx(c0 / 2, mid + (j - (hl.length - 1) / 2) * 2.4, 1.6, s));
+      vals.forEach((v, j) => tx(col(j) + cwd / 2, mid, 1.8, v));
+      tx(col(D.length + 1) + (W - col(D.length + 1)) / 2, mid, i === 0 ? 2.2 : 2.8, last);
+    });
+    const yb = ry + rows.length * rr;
+    [0, ...rows.map((_, i) => (i + 1) * rr)].forEach((d) => ln([0, ry + d], [W, ry + d], d === 0 || d === rows.length * rr ? 0.35 : 0.18));
+    ln([0, ry], [0, yb], 0.35); ln([W, ry], [W, yb], 0.35); ln([c0, ry], [c0, yb]);
+    for (let j = 1; j <= D.length + 1; j++) ln([col(j), ry], [col(j), yb]);
+    y = yb + 1.8;
+    ln([0, y], [W, y], 0.35); ln([0, y + 7], [W, y + 7], 0.35); ln([0, y], [0, y + 7], 0.35); ln([W, y], [W, y + 7], 0.35); ln([W * 0.32, y], [W * 0.32, y + 7]); ln([W * 0.69, y], [W * 0.69, y + 7]);
+    tx(2, y + 4.6, 2.2, 'Diamètre moyen : ' + dm.toFixed(1) + ' mm', 'start'); tx(W - 2, y + 4.6, 2.2, 'Masse totale : ' + r.kgTot.toFixed(1) + ' kg', 'end');
+    y += 7;
+    // cadre du tableau principal
+    ln([0, 0], [0, hy + h2 + r.reps.length * rh + 8.5 + 9.5], 0.5); ln([W, 0], [W, hy + h2 + r.reps.length * rh + 8.5 + 9.5], 0.5);
+    return { w: W * f, h: y * f };
+  }
+  function dMoy(r) { let a = 0, b = 0; Object.values(r.recap).forEach((x) => { a += x.ml * x.phi * x.phi; b += x.ml; }); return b ? Math.sqrt(a / b) : 0; }
+  /* Croquis de façonnage cotés (comme ADFER) */
+  function faconnage(pen, b, x, y, w, h, f) {
+    const L = 'ADFER-NOMENC', cxm = x + w / 2, cym = y + h / 2, t = 1.55 * f;
+    if (b.forme === 'droite') { pen.line([[x + 5 * f, cym + 1.5 * f], [x + w - 5 * f, cym + 1.5 * f]], L, 0.25); pen.text([cxm, cym], t, f3(b.lu), L, { a: 'middle' }); }
+    else if (b.forme === 'cerce') {
+      const rr = h * 0.36, c = [cxm - 3 * f, cym];
+      pen.circ(c, rr, L, 0.25); pen.line([c, [c[0] + rr * 0.7, c[1] - rr * 0.7]], L, 0.13);
+      pen.text([c[0] + rr * 0.15, c[1] + 0.2 * f], t * 0.9, f3(b.ray || 0), L, { a: 'middle', rot: 45 });
+      pen.line([[c[0] + rr, c[1] - 1.2 * f], [c[0] + rr + 1.3 * f, c[1]], [c[0] + rr, c[1] + 1.2 * f]], L, 0.13);
+      pen.text([c[0] + rr + 3.6 * f, cym], t * 0.9, 'Rec ' + f3(b.rec || 0), L, { a: 'middle', rot: 90 });
+    } else if (b.forme === 'crochet') {
+      const bw = w * 0.62, bh = h * 0.42, x1 = cxm - bw / 2, y1 = cym - bh / 2;
+      pen.line([[x1, y1 + bh], [x1, y1], [x1 + bw, y1], [x1 + bw, y1 + bh]], L, 0.25);
+      const leg = (b.lu - (b.base || 0.25)) / 2;
+      pen.text([cxm, y1 - 0.6 * f], t, f3(b.base || 0.25), L, { a: 'middle' }); pen.text([x1 + bw + 2.6 * f, cym], t, f3(leg), L, { a: 'middle', rot: 90 });
+    } else if (b.forme === 'chevron') {
+      const s = w / 7.5, yb = cym + 2.5 * f, yt = cym - 1.2 * f;
+      pen.line([[x + 0.5 * s, yt], [x + 2 * s, yt], [x + 3 * s, yb], [x + 4.5 * s, yb], [x + 5.5 * s, yt], [x + 7 * s, yt]], L, 0.25);
+      pen.text([x + 1.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 6.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 3.75 * s, yb + t + 0.4 * f], t, '0.150', L, { a: 'middle' });
+    }
+  }
+  function nomenSize(r) { return [180, 12 + 9 + 12 + r.reps.length * 13 + 8.5 + 9.5 + 1.8 + 4 * 7.5 + 1.8 + 7]; }
+
+  /* ───────── Cartouche A4 et NOTA (comme les plans du Composer) ───────── */
+  const NOTA_H = () => Math.max(34, TX.N / CAP * 2.75 + 5 * TX.N / CAP * 1.55 + 2);
+  function cartouche(pen, meta, x, y, logos) {
+    const [W, H] = CART, L = 'KLE-Cartouche';
+    const T = (tx, ty, s, h, opt) => pen.text([tx, ty], Math.max(h * CAP, TX.N), s, L, opt);
+    const ln = (a, b, w) => pen.line([a, b], L, w || 0.25);
+    pen.line([[x, y], [x + W, y], [x + W, y + H], [x, y + H], [x, y]], L, 0.7);
+    const rows = [['mo', 40], ['projet', 34], ['ouvrage', 26], ['objet', 46], ['bet', 34], ['ent', 24], ['id', 24], ['vis', 24], ['rev', 45]];
+    let yy = y; const cx = x + W / 2, lab = (s) => T(x + 2.5, yy + 4.5, s, 2.4, { col: '#5f6778' });
+    const wrap = (s, n) => { const o = []; let l = ''; String(s).split(/\s+/).forEach((w) => { if ((l + ' ' + w).trim().length > n && l) { o.push(l); l = w; } else l = (l + ' ' + w).trim(); }); if (l) o.push(l); return o.slice(0, 3); };
+    rows.forEach(([k, h]) => {
+      ln([x, yy + h], [x + W, yy + h]);
+      if (k === 'mo') { lab("MAÎTRE D'OUVRAGE"); if (logos && logos.mo) pen.img(x + 4, yy + 7, h - 10, h - 10, logos.mo); T(cx + (logos && logos.mo ? 10 : 0), yy + h / 2 + 3, meta.mo || '—', 4.2, { a: 'middle', bold: true }); }
+      else if (k === 'projet') { lab('PROJET'); wrap(meta.projet || '—', 46).forEach((l, i, a) => T(cx, yy + h / 2 + 2 + (i - (a.length - 1) / 2) * 5.2, l, 4, { a: 'middle', bold: true })); }
+      else if (k === 'ouvrage') { lab('OUVRAGE'); T(cx, yy + h / 2 + 3, meta.ouvrage || '—', 4, { a: 'middle' }); }
+      else if (k === 'objet') { lab('OBJET'); wrap(meta.objet || '', 34).forEach((l, i, a) => T(cx, yy + h / 2 + 2.5 + (i - (a.length - 1) / 2) * 7, l, 5.6, { a: 'middle', bold: true, col: '#1d4ed8' })); }
+      else if (k === 'bet') { lab("BUREAU D'ÉTUDES"); if (logos && logos.bet) pen.img(x + 4, yy + 7, h - 10, h - 10, logos.bet); T(cx + (logos && logos.bet ? 10 : 0), yy + h / 2 + 3, meta.bet || '—', 4.2, { a: 'middle', bold: true }); }
+      else if (k === 'ent') { lab('ENTREPRISE'); T(cx, yy + h / 2 + 3, meta.ent || '—', 4, { a: 'middle' }); }
+      else if (k === 'id' || k === 'vis') {
+        const cells = k === 'id' ? [['N° PLAN', meta.num || '—'], ['INDICE', meta.ind || 'A'], ['ÉCHELLE', meta.ech || ''], ['FORMAT', meta.fmt || ''], ['DATE', meta.date || '']] : [['ÉTABLI PAR', meta.etabli || ''], ['VÉRIFIÉ PAR', meta.verifie || ''], ['APPROUVÉ PAR', meta.approuve || '']];
+        const w = W / cells.length;
+        cells.forEach((c, i) => { if (i) ln([x + i * w, yy], [x + i * w, yy + h]); T(x + i * w + w / 2, yy + 6, c[0], 2.3, { a: 'middle', col: '#5f6778' }); T(x + i * w + w / 2, yy + h / 2 + 5, c[1], 3.7, { a: 'middle', bold: k === 'id' }); });
+      } else if (k === 'rev') {
+        T(x + 2.5, yy + 4.5, 'INDICES', 2.4, { col: '#5f6778' });
+        const c1 = x + 14, c2 = x + 40, rh = 7, top = yy + 8, n = Math.floor((h - 8) / rh);
+        ln([x, top], [x + W, top], 0.25);
+        T(x + 7, top + 5, 'Ind.', 2.4, { a: 'middle', bold: true }); T((c1 + c2) / 2, top + 5, 'Date', 2.4, { a: 'middle', bold: true }); T(c2 + 3, top + 5, 'Modification', 2.4, { bold: true });
+        for (let i = 1; i <= n; i++) ln([x, top + i * rh], [x + W, top + i * rh], 0.18);
+        ln([c1, top], [c1, yy + h], 0.18); ln([c2, top], [c2, yy + h], 0.18);
+        T(x + 7, top + rh + 5, meta.ind || 'A', 2.6, { a: 'middle' }); T((c1 + c2) / 2, top + rh + 5, meta.date || '', 2.6, { a: 'middle' }); T(c2 + 3, top + rh + 5, meta.rev || 'Première émission', 2.6);
+      }
+      yy += h;
+    });
+    pen.line([[x + W - 34, y + H - 11], [x + W, y + H - 11], [x + W, y + H], [x + W - 34, y + H], [x + W - 34, y + H - 11]], L, 0.35);
+    T(x + W - 17, y + H - 3.2, 'FORMAT ' + (meta.fmt || ''), 3.8, { a: 'middle', bold: true });
+  }
+
+  /* ───────── Mise en page ───────── */
+  /* Liste des coupes et détails (coupes en colonne, détails en colonne voisine) */
+  function itemsOf(r) {
+    const zS = r.zones.find((z) => z.id === 'semelle'), zH = r.zones.find((z) => z.id === 'haute'), zC = r.zones.find((z) => z.id === 'courante');
+    const L = ['A', 'B', 'C', 'D'], cps = [], dts = []; let i = 0;
+    if (zS) cps.push(['COUPE ' + L[i] + '-' + L[i++] + ' (dans la semelle)', 'c', zS]);
+    if (zH) cps.push(['COUPE ' + L[i] + '-' + L[i++] + ' (zone haute)', 'c', zH]);
+    if (zC) cps.push(['COUPE ' + L[i] + '-' + L[i++] + ' (partie courante)', 'c', zC]);
+    dts.push(["TUBES D'AUSCULTATION SONIQUE", 't']);
+    if (r.repH) dts.push(['ARMATURES DE LEVAGE', 'l']);
+    return { cps, dts };
+  }
+  function layout(r, opt) {
+    opt = opt || {};
+    const scales = opt.scale ? [+opt.scale] : [25, 50], fmts = opt.format ? [opt.format] : FORDER, it = itemsOf(r);
+    let best = null;
+    scales.forEach((s) => fmts.forEach((f) => {
+      const [N, T, H] = ISO3098[f]; TX = { N, T, H };
+      const k = 1000 / s, s2 = s === 50 ? 20 : 10, k2 = 1000 / s2, e = elevExt(r, k);
+      const ew = (e.xl + e.xr) * k, eh = (e.ytop - e.ybot) * k + 16;
+      const [cw, ch] = coupeSize(r, k2), [lw, lh] = levageSize(r, k2), ns = nomenSize(r), nf = Math.max(1, TX.N / 2.5);
+      const nw = ns[0] * nf, nh = ns[1] * nf, colW = Math.max(cw, lw) + 8, rowH = Math.max(ch, lh) + 18;
+      const [FW, FH] = FORMATS[f], x0 = MARG.l + 6, y0 = MARG.t + 6, xR = FW - MARG.r - 6, yB = FH - MARG.b - 6;
+      const cxC = FW - MARG.r - CART[0], cyN = FH - MARG.b - CART[1] - NOTA_H();
+      if (eh > yB - y0) return;
+      const avail = yB - y0, perCol = Math.max(1, Math.floor(avail / rowH));
+      const nc1 = Math.ceil(it.cps.length / perCol), nc2 = Math.ceil(it.dts.length / perCol);
+      const gx = x0 + ew + 8, xn = gx + (nc1 + nc2) * colW + 6;
+      // nomenclature à droite des colonnes, au-dessus du cartouche si elle le chevauche
+      const overC = xn + nw > cxC - 4;
+      if (xn + nw > xR) return;
+      if (overC && y0 + nh > cyN - 4) return;
+      // colonnes de coupes : ne pas descendre sur le cartouche
+      const colsEnd = gx + (nc1 + nc2) * colW;
+      if (colsEnd > cxC - 4 && y0 + perCol * rowH > cyN - 4) return;
+      const score = FORDER.indexOf(f) + (s === 50 ? 1.3 : 0);
+      if (!best || score < best.score) best = { s, s2, f, k, k2, FW, FH, gx, colW, rowH, perCol, nc1, nomPos: [xn, y0], nf, e, ew, eh, score, TX: { N, T, H } };
+    }));
+    if (!best) { const f = 'A0', s = 50; const [N, T, H] = ISO3098[f]; TX = { N, T, H }; const k = 20, k2 = 50, e = elevExt(r, k); best = { s, s2: 20, f, k, k2, FW: 1189, FH: 841, gx: 300, colW: 150, rowH: 150, perCol: 5, nc1: 1, nomPos: [620, 20], nf: 1.4, e, ew: (e.xl + e.xr) * k, eh: 0, score: 99, TX: { N, T, H }, forced: true }; }
+    return best;
+  }
+
+  function planche(r, meta, opt, logos) {
+    if (r.errs.length) return null;
+    const Lt = layout(r, opt); TX = Lt.TX;
+    const pen = Pen(), { FW, FH, k, k2, s, s2 } = Lt, x0 = MARG.l + 6, y0 = MARG.t + 6, regions = {};
+    pen.line([[MARG.l, MARG.t], [FW - MARG.r, MARG.t], [FW - MARG.r, FH - MARG.b], [MARG.l, FH - MARG.b], [MARG.l, MARG.t]], 'KLE-Cadre', 0.7);
+    // élévation
+    const e = Lt.e, oxE = x0 + e.xl * k, oyE = y0 + 16 + e.ytop * k;
+    titre(pen, oxE, y0 + TX.T, 'COUPE-ELEVATION', s);
+    elevation(pen, r, k, oxE, oyE);
+    regions.elev = [x0 - 2, y0 - 2, Lt.ew + 4, Lt.eh + 4];
+    // coupes rangées à la verticale (1re colonne), détails dans la colonne voisine
+    const it = itemsOf(r);
+    const put = (t, kind, z, col, row) => {
+      const bx = Lt.gx + col * Lt.colW, by = y0 + row * Lt.rowH, cx = bx + Lt.colW / 2;
+      titre(pen, cx, by + TX.T, t, s2);
+      if (kind !== 'c') pen.text([cx, by + TX.T + TX.N * 3.6], TX.N * 0.85, '-DETAIL-', 'KLE-Texte', { a: 'middle' });
+      const cy = by + 18 + (Lt.rowH - 18) / 2 - 4;
+      if (kind === 'c') coupe(pen, r, k2, cx, cy, z); else if (kind === 't') tubesDetail(pen, r, k2, cx, cy); else levageDetail(pen, r, k2, cx, cy);
+    };
+    it.cps.forEach(([t, kd, z], i) => put(t, kd, z, Math.floor(i / Lt.perCol), i % Lt.perCol));
+    it.dts.forEach(([t, kd], i) => put(t, kd, null, Lt.nc1 + Math.floor(i / Lt.perCol), i % Lt.perCol));
+    regions.coupes = [Lt.gx - 2, y0 - 2, (Lt.nc1 + Math.ceil(it.dts.length / Lt.perCol)) * Lt.colW + 4, Math.min(Lt.perCol, Math.max(it.cps.length, it.dts.length)) * Lt.rowH + 4];
+    // nomenclature
+    const [nx, ny] = Lt.nomPos, ns = nomenclature(pen, r, nx, ny, Lt.nf);
+    regions.nomen = [nx - 3, ny - 3, ns.w + 6, ns.h + 6];
+    // NOTA et cartouche A4 (vide, titre au centre)
+    const m = Object.assign({}, meta), cxC = FW - MARG.r - CART[0], cyC = FH - MARG.b - CART[1], nh = NOTA_H();
+    pen.line([[cxC, cyC - nh], [cxC + CART[0], cyC - nh], [cxC + CART[0], cyC], [cxC, cyC], [cxC, cyC - nh]], 'KLE-Cartouche', 0.5);
+    pen.text([cxC + 3, cyC - nh + TX.N / CAP * 1.35], TX.N, 'NOTA :', 'KLE-Cartouche', { bold: true, ul: true });
+    String(m.nota || notaDefaut(r)).split('\n').slice(0, 5).forEach((l, i) => pen.text([cxC + 3, cyC - nh + TX.N / CAP * (2.75 + i * 1.55)], TX.N, l, 'KLE-Cartouche'));
+    pen.line([[cxC, cyC], [cxC + CART[0], cyC], [cxC + CART[0], cyC + CART[1]], [cxC, cyC + CART[1]], [cxC, cyC]], 'KLE-Cartouche', 0.7);
+    const tl = String(m.titre || 'PIEUX — FERRAILLAGE').split('\n');
+    tl.forEach((l, i) => pen.text([cxC + CART[0] / 2, cyC + CART[1] / 2 + (i - (tl.length - 1) / 2) * TX.H * 1.8 + TX.H / 2], TX.H, l, 'KLE-Cartouche', { a: 'middle', bold: true }));
+    regions.sheet = [0, 0, FW, FH];
+    return { FW, FH, s, s2, f: Lt.f, prims: pen.P, regions, meta: m };
+  }
+  function notaDefaut(r) {
+    return ['- Cotes en mètres, diamètres en millimètres.', '- Enrobage des aciers : ' + fr(r.c * 100, 1) + ' cm. Aciers HA FeE500.', '- Recouvrement des barres verticales : ' + r.E.regles.recouvrement_long_phi + 'φ (' + fr(r.lr) + ' m).',
+      '- Tubes d\'auscultation fermés en pied, arrêtés à ' + fr(r.E.regles.tube_pied_m) + ' m du fond.', '- Galets d\'écartement : 4 par niveau, tous les 3 m.'].join('\n');
+  }
+
+  /* ───────── Rendu SVG ───────── */
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  function colOf(q) { return q.col || LCOL[q.ly] || '#14171f'; }
+  function svg(pl, region, attrs) {
+    const [vx, vy, vw, vh] = region || [0, 0, pl.FW, pl.FH];
+    let o = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}" ${attrs || ''}>` + (region ? `<defs><clipPath id="rg"><rect x="${vx}" y="${vy}" width="${vw}" height="${vh}"/></clipPath></defs><g clip-path="url(#rg)">` : '<g>') + `<rect x="${vx}" y="${vy}" width="${vw}" height="${vh}" fill="#fff"/>`;
+    pl.prims.forEach((q) => {
+      if (q.t === 'pl') o += `<polyline points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="none" stroke="${colOf(q)}" stroke-width="${q.w}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''} stroke-linejoin="round"/>`;
+      else if (q.t === 'c') o += `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.ly === 'ADFER-REPERAGE' ? '#fff' : 'none'}" stroke="${colOf(q)}" stroke-width="${q.w}"/>`;
+      else if (q.t === 'd') o += `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.col || '#6b707a'}"/>`;
+      else if (q.t === 'tri') o += `<polygon points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="${q.col || '#14171f'}"/>`;
+      else if (q.t === 'img') o += `<image href="${q.href}" x="${q.x}" y="${q.y}" width="${q.w}" height="${q.h}" preserveAspectRatio="xMidYMid meet"/>`;
+      else if (q.t === 'tx') {
+        const fs = q.h / CAP, tr = q.rot ? ` transform="rotate(${(-q.rot).toFixed(1)} ${q.p[0].toFixed(2)} ${q.p[1].toFixed(2)})"` : '';
+        o += `<text x="${q.p[0].toFixed(2)}" y="${q.p[1].toFixed(2)}" font-size="${fs.toFixed(2)}" text-anchor="${q.a || 'start'}" fill="${colOf(q)}" font-family="Arial,Helvetica,sans-serif"${q.bold ? ' font-weight="700"' : ''}${q.ul ? ' text-decoration="underline"' : ''}${tr}>${esc(q.s)}</text>`;
+      }
+    });
+    return o + '</g></svg>';
+  }
+
+  /* ───────── DXF R12 (mètres ; feuille à l'échelle de l'élévation) ───────── */
+  function dxf(pl) {
+    const sc = pl.s / 1000, FH = pl.FH, o = [], p = (...a) => { for (let i = 0; i < a.length; i += 2) o.push(String(a[i]), String(a[i + 1])); };
+    const N = (v) => (Math.abs(v) < 1e-9 ? 0 : v).toFixed(4), M = (q) => [q[0] * sc, (FH - q[1]) * sc];
+    const enc = (s) => { let r = ''; for (const ch of String(s)) { const c = ch.codePointAt(0); r += c < 128 ? ch : '\\U+' + c.toString(16).toUpperCase().padStart(4, '0'); } return r; };
+    p(0, 'SECTION', 2, 'HEADER', 9, '$ACADVER', 1, 'AC1009', 9, '$INSUNITS', 70, 6, 9, '$EXTMIN', 10, 0, 20, 0, 30, 0, 9, '$EXTMAX', 10, N(pl.FW * sc), 20, N(FH * sc), 30, 0, 0, 'ENDSEC');
+    p(0, 'SECTION', 2, 'TABLES', 0, 'TABLE', 2, 'LTYPE', 70, 2, 0, 'LTYPE', 2, 'CONTINUOUS', 70, 0, 3, 'Solid line', 72, 65, 73, 0, 40, 0, 0, 'LTYPE', 2, 'CACHE', 70, 0, 3, '__ __', 72, 65, 73, 2, 40, 0.3 * pl.s / 25, 49, 0.2 * pl.s / 25, 49, -0.1 * pl.s / 25, 0, 'ENDTAB');
+    p(0, 'TABLE', 2, 'LAYER', 70, LAYERS.length); LAYERS.forEach(([n, c]) => p(0, 'LAYER', 2, n, 70, 0, 62, c, 6, 'CONTINUOUS')); p(0, 'ENDTAB');
+    p(0, 'TABLE', 2, 'STYLE', 70, 1, 0, 'STYLE', 2, 'STANDARD', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 0.25, 3, 'arial.ttf', 4, '', 0, 'ENDTAB', 0, 'ENDSEC');
+    p(0, 'SECTION', 2, 'ENTITIES');
+    pl.prims.forEach((q) => {
+      if (q.t === 'pl') { p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, 0); if (q.dash) p(6, 'CACHE'); q.pts.forEach((pt) => { const m = M(pt); p(0, 'VERTEX', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0); }); p(0, 'SEQEND', 8, q.ly); }
+      else if (q.t === 'c') { const m = M(q.c); p(0, 'CIRCLE', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0, 40, N(q.r * sc)); }
+      else if (q.t === 'd') { const m = M(q.c), rr = q.r * sc; p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, 1, 40, N(rr), 41, N(rr)); p(0, 'VERTEX', 8, q.ly, 10, N(m[0] - rr / 2), 20, N(m[1]), 30, 0, 42, 1); p(0, 'VERTEX', 8, q.ly, 10, N(m[0] + rr / 2), 20, N(m[1]), 30, 0, 42, 1); p(0, 'SEQEND', 8, q.ly); }
+      else if (q.t === 'tri') { const a = M(q.pts[0]), b = M(q.pts[1]), c = M(q.pts[2]); p(0, 'SOLID', 8, q.ly, 10, N(a[0]), 20, N(a[1]), 30, 0, 11, N(b[0]), 21, N(b[1]), 31, 0, 12, N(c[0]), 22, N(c[1]), 32, 0, 13, N(c[0]), 23, N(c[1]), 33, 0); }
+      else if (q.t === 'tx') {
+        const m = M(q.p), al = q.a === 'middle' ? 1 : q.a === 'end' ? 2 : 0;
+        p(0, 'TEXT', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0, 40, N(q.h * sc), 1, enc(q.s)); if (q.rot) p(50, N(q.rot)); p(7, 'STANDARD');
+        if (al) p(72, al, 11, N(m[0]), 21, N(m[1]), 31, 0);
+      }
+    });
+    p(0, 'ENDSEC', 0, 'EOF');
+    return o.join('\r\n') + '\r\n';
+  }
+
+  const API = { planche, svg, dxf, FORMATS };
+  if (typeof module === 'object' && module.exports) module.exports = API; else root.PIEUXPLAN = API;
+})(typeof self !== 'undefined' ? self : this);

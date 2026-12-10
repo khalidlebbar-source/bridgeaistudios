@@ -114,6 +114,21 @@ details.rg{border:none;margin-top:8px}
 details.rg summary{font-size:11px;letter-spacing:0;text-transform:none;color:#5f6778;padding:4px 0}
 .form{padding:4px 14px 8px;overflow:visible}
 .msgs{max-height:92px}
+.sel{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--silver)}
+.sel select{height:34px;border-radius:9px;border:1px solid var(--border2);background:transparent;color:var(--gold2);padding:0 6px;font-size:12.5px}
+.sel select option{color:#14171f}
+.draw.sheet{background:#e9ecf1;padding:10px}
+.draw.sheet svg{background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.18);width:100%;height:100%}
+.dlg{border:none;border-radius:14px;padding:0;width:min(720px,94vw);max-height:92vh;background:#fff;color:#14171f;margin:auto}
+.dlg::backdrop{background:rgba(5,7,12,.6)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(20,23,31,.09)}
+.dh h3{font-family:'Cormorant Garamond',serif;font-size:22px;font-weight:400}
+.dx{border:none;background:none;font-size:22px;cursor:pointer;color:#5f6778}
+.db{padding:12px 16px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px;overflow:auto;max-height:calc(92vh - 56px)}
+.db label{font-size:11.5px;color:#3b4150;display:flex;flex-direction:column;gap:2px}
+.db input,.db textarea{width:100%;height:30px;border:1px solid rgba(20,23,31,.16);border-radius:7px;padding:0 8px;font:inherit;font-size:12.5px;color:#14171f}
+.db textarea{height:auto;padding:6px 8px}
+.db .w3{grid-column:span 3}
 footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid var(--border)}
 .footer-bottom{max-width:1880px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 24px}
 .footer-bottom p{font-size:11px;color:rgba(255,255,255,.25)}
@@ -159,8 +174,11 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
 
 <div class="bar">
   <h1><small>Ferraillage</small>Pieu <em>foré</em></h1>
-  <div class="tabs" id="tabs"><button data-p="pElev" class="on">Élévation</button><button data-p="pCoupe">Coupe A-A</button><button data-p="pNom">Nomenclature</button><button data-p="pJson">JSON</button></div>
+  <div class="tabs" id="tabs"><button data-v="sheet" class="on">Planche</button><button data-v="elev">Élévation</button><button data-v="coupes">Coupes</button><button data-v="nomen">Nomenclature</button><button data-v="json">JSON</button></div>
   <div class="act">
+    <label class="sel">Format <select id="oFmt"><option value="">Auto</option><option>A3</option><option>A2</option><option>A1</option><option>A0</option></select></label>
+    <label class="sel">Échelle <select id="oEch"><option value="">Auto</option><option value="25">1/25</option><option value="50">1/50</option></select></label>
+    <button class="btn ghost" id="bCart">Titre / nota</button>
     <button class="btn ghost" id="bImport" title="Charger un fichier JSON KLE-PIEU">Importer JSON</button>
     <button class="btn ghost" id="bJson">JSON</button>
     <button class="btn ghost" id="bPrint">Imprimer / PDF</button>
@@ -177,15 +195,14 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
   </section>
   <div class="right">
     <section class="card v">
-      <div class="pane" id="pElev"><div class="duo"><div class="draw" id="dElev"></div><div class="draw" id="dBar"></div><div class="draw" id="dElevC"></div></div></div>
-      <div class="pane" id="pCoupe" hidden><div class="draw" id="dCoupe"></div></div>
-      <div class="pane" id="pNom" hidden><div class="tw" id="tNom"></div></div>
+      <div class="pane" id="pSheet"><div class="draw sheet" id="dSheet"></div></div>
       <div class="pane" id="pJson" hidden><pre class="json" id="tJson"></pre></div>
       <div class="msgs" id="msgs"></div>
     </section>
     <div class="kpis" id="kpis"></div>
   </div>
 </main>
+<dialog id="dlgCart" class="dlg"><div class="dh"><h3>Titre et nota</h3><button class="dx" id="cartX" aria-label="Fermer">×</button></div><div class="db" id="cartF"></div></dialog>
 
 <footer>
   <div class="footer-bottom">
@@ -194,7 +211,8 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
   </div>
 </footer>
 
-<script src="ferraillage/pieux.js?v=4"></script>
-<script src="ferraillage/pieux-ui.js?v=4"></script>
+<script src="ferraillage/pieux.js?v=6"></script>
+<script src="ferraillage/pieux-plan.js?v=2"></script>
+<script src="ferraillage/pieux-ui.js?v=6"></script>
 </body>
 </html>

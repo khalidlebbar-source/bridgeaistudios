@@ -27,7 +27,8 @@
       partie_basse: { phi: 12, esp_cm: 15, longueur_zone: 1.00 },
     },
     cerces_montage: { phi: 20, esp_m: 2.50 },
-    crochets_levage: { actif: true, phi: 25, n: 2, longueur_dev: 1.50 },
+    crochets_levage: { actif: true, phi: 16, n: 6, longueur_dev: 2.25 },
+    ecarteurs: { actif: true, phi: 20, par_niveau: 4, esp_m: 3.00 },
     regles: { recouvrement_long_phi: 50, recouvrement_cerces_phi: 40, L_max_barre_m: 12, tube_depassement_m: 0.30, tube_pied_m: 0.10 },
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -152,7 +153,7 @@
 
     /* ───── Nomenclature ───── */
     const reps = [];
-    const add = (b) => { b.rep = reps.length + 1; b.kg = b.nb * b.lu * kgm(b.phi); reps.push(b); return b; };
+    const add = (b) => { b.rep = reps.length + 1; b.kg = b.nb * b.lu * kgm(b.phi); if (b.parElt == null) { b.parElt = b.nb; b.nElt = 1; } reps.push(b); return b; };
     const lab = (n, phi, extra) => n + ' HA' + phi + (extra || '');
     // verticales : un repère par longueur distincte
     const vert = [];
@@ -163,14 +164,17 @@
     });
     pushT(tronA, nA, 'A'); if (tronB) pushT(tronB, nB, 'B');
     vert.sort((a, b) => a.j - b.j || a.g.localeCompare(b.g));
-    const repV = vert.map((v) => v.b = add({ role: 'verticales', des: 'Verticales' + (nt > 1 ? ' — tronçon ' + (v.j + 1) + (tronB && v.gs.size === 1 ? ' (' + v.g + ')' : '') : '') + (k > 1 ? ' — fagots de ' + k : ''), phi: fv, nb: v.nb, lu: v.lu, forme: 'droite', j: v.j, g: v.g }));
+    const repV = vert.map((v) => v.b = add({ role: 'verticales', des: 'Verticales' + (nt > 1 ? ' — tronçon ' + (v.j + 1) + (tronB && v.gs.size === 1 ? ' (' + v.g + ')' : '') : '') + (k > 1 ? ' — fagots de ' + k : ''), phi: fv, nb: v.nb, lu: v.lu, forme: 'droite', j: v.j, g: v.g, esp: 2 * Math.PI * rv / np }));
     const devC = (phi) => r2(Math.PI * (2 * (R - c) - phi / 1000) + RG.recouvrement_cerces_phi * phi / 1000);
     const repZ = {};
-    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', zone: z.id }); });
+    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', zone: z.id, esp: z.esp || (z.xs.length > 1 ? (z.xs[z.xs.length - 1] - z.xs[0]) / (z.xs.length - 1) : null), ray: R - c - z.phi / 2000, rec: RG.recouvrement_cerces_phi * z.phi / 1000 }); });
     const devM = r2(Math.PI * 2 * rm + RG.recouvrement_cerces_phi * fm / 1000);
-    const repM = add({ role: 'montage', des: 'Cerces de montage e=' + fr(+M.esp_m) + ' m', phi: fm, nb: xm.length, lu: devM, forme: 'cerce' });
-    const repH = nh ? add({ role: 'crochets', des: 'Crochets de levage', phi: +H.phi, nb: nh, lu: r2(+H.longueur_dev || 1.5), forme: 'crochet' }) : null;
+    const repM = add({ role: 'montage', des: 'Cerces de montage e=' + fr(+M.esp_m) + ' m', phi: fm, nb: xm.length, lu: devM, forme: 'cerce', esp: +M.esp_m, ray: rm, rec: RG.recouvrement_cerces_phi * fm / 1000 });
+    const repH = nh ? add({ role: 'crochets', des: 'Crochets de levage', phi: +H.phi, nb: nh, lu: r2(+H.longueur_dev || 2.25), forme: 'crochet', base: 0.25 }) : null;
 
+    const EC = E.ecarteurs, xe = [];
+    if (EC.actif) { const n = Math.max(1, Math.round((xBot - xArase - 1.2) / (+EC.esp_m || 3)) + 1); for (let i = 0; i < n; i++) xe.push(xArase + 0.6 + (xBot - xArase - 1.2) * (n === 1 ? 0.5 : i / (n - 1))); }
+    const repE = (EC.actif && xe.length) ? add({ role: 'ecarteurs', des: 'Écarteurs', phi: +EC.phi, nb: xe.length * Math.round(+EC.par_niveau || 4), lu: 0.61, forme: 'chevron', parElt: Math.round(+EC.par_niveau || 4), nElt: xe.length, esp: +EC.esp_m }) : null;
     const recap = {}; reps.forEach((b) => { recap[b.phi] = recap[b.phi] || { phi: b.phi, ml: 0, kg: 0 }; recap[b.phi].ml += b.nb * b.lu; recap[b.phi].kg += b.kg; });
     const kgTot = reps.reduce((s, b) => s + b.kg, 0), Vb = Math.PI * D * D / 4 * L, ratio = kgTot / Vb;
     const tubesRecap = {}; tubes.forEach((t) => { tubesRecap[t.d] = tubesRecap[t.d] || { d: t.d, n: 0, ml: 0 }; tubesRecap[t.d].n++; tubesRecap[t.d].ml += lTube; });
@@ -191,7 +195,7 @@
     if (fv > 32) warns.push('Diamètre supérieur à HA32.');
     const nGal = Math.ceil(L / 3) * 4;
 
-    const res = { E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
+    const res = { E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, xe, repE, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
     res.scenes = errs.length ? [] : [elevation(res), coupe(res), barre(res)];
     res.json = toJSON(res);
     return res;
