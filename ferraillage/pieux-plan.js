@@ -27,7 +27,10 @@
     ['ADFER-COT_ACIERS', 8], ['ADFER-NOMENC', 7], ['A-Cot', 1], ['A-Rep-Section', 6], ['KLE-Cartouche', 7], ['KLE-Cadre', 7]]
     .concat([6, 8, 10, 12, 14, 16, 20, 25, 32, 40].map((d) => ['ADFER-ACIERS__HA' + d, ACI_HA[d]])).concat([6, 8, 10, 12, 14, 16, 20, 25, 30, 32, 40].map((d) => ['ADFER-ACIERS__DX' + d, { 6: 1, 8: 11, 10: 12, 12: 12, 14: 13, 16: 13, 20: 14, 25: 14, 30: 15, 32: 15, 40: 16 }[d]]));
   const LCOL = { 'KLE-Cotation': '#d22b2b', 'ADFER-FAUX_REPERES': '#d22b2b', 'A-Cot': '#d22b2b', 'A-Rep-Section': '#a656a6', 'KLE-Ligne-axe': '#a656a6' };
-  const barCol = '#6b707a', montCol = '#8b1a1a';
+  const ACI_RGB = { 1: '#e00000', 3: '#00a000', 4: '#00a8a8', 5: '#0000e0', 6: '#e000e0', 7: '#14171f', 8: '#808080', 9: '#a8a8a8', 11: '#e06a6a', 12: '#a50000', 13: '#a55252', 14: '#7f0000', 15: '#7f3f3f', 16: '#4c0000', 22: '#a52900', 30: '#e07000' };
+  const LAYC = {}; let LAYERS_READY = false;
+  const layCol = (ly) => { if (!LAYERS_READY) { LAYERS.forEach(([n, c]) => { LAYC[n] = ACI_RGB[c] || '#14171f'; }); LAYERS_READY = true; } return LAYC[ly] || '#14171f'; };
+  const barCol = null, montCol = null;
 
   /* ───────── Primitives papier ───────── */
   function Pen() {
@@ -65,10 +68,10 @@
           const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
           const nx = -dy / l, ny = dx / l; L.push([Q[i][0] + nx * hw, Q[i][1] + ny * hw]); R.push([Q[i][0] - nx * hw, Q[i][1] - ny * hw]);
         }
-        pen.line(L.concat(R.reverse(), [L[0]]), ly, 0.13, { col: col || barCol });
+        pen.line(L.concat(R.reverse(), [L[0]]), ly, 0.13, { col: col || layCol(ly) });
         return V;
       },
-      dot(p, d0, full, ly) { const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0); const r = Math.max(d / 2000 * k, 0.65), q = X(p); if (full) pen.disc(q, r, ly, barCol); else pen.circ(q, r, ly, 0.13, { col: barCol }); return V; },
+      dot(p, d0, full, ly) { const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0); const r = Math.max(d / 2000 * k, 0.6), q = X(p); if (full) pen.disc(q, r, ly, layCol(ly)); else pen.circ(q, r, ly, 0.15, { col: layCol(ly) }); return V; },
       /* cote KLE : ligne rouge, petites flèches, texte noir parallèle à la ligne */
       dim(a, b, off, txt, side) {
         const A = X(a), B = X(b), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, u = [dx / l, dy / l], n = [-u[1], u[0]];
@@ -137,16 +140,16 @@
     const xv = r.rv, dv = r.fv / 1000, cr = 0.04, lc = 0.15;
     const drawSide = (tr, sg) => tr.forEach((t, j) => {
       const s0 = r.xTop + t.a, s1 = s0 + t.l, x = sg * (xv - (j % 2 ? dv * 1.15 : 0)), pts = [];
-      if (j === 0) pts.push([x + sg * cr, Y(s0)], [x, Y(s0 + lc)]); else pts.push([x, Y(s0)]);
+      if (j === 0) pts.push([x - sg * cr * 2, Y(s0)], [x, Y(s0 + lc * 1.4)]); else pts.push([x, Y(s0)]);
       if (j === tr.length - 1) pts.push([x, Y(s1 - lc)], [x - sg * cr, Y(s1)]); else pts.push([x, Y(s1)]);
       V.bar(pts, r.tv + r.fv);
     });
     drawSide(r.tronA, 1); drawSide(r.tronB || r.tronA, -1);
     // cerces vues en coupe : points pleins (semelle, zone haute, zone basse) ou vides (partie courante)
-    const xc = R - r.c - Math.max(...r.zones.map((z) => z.phi)) / 2000;
-    r.zones.forEach((z) => z.xs.forEach((s) => [-1, 1].forEach((sg) => V.dot([sg * xc, Y(s)], z.ty + z.phi, z.id !== 'courante'))));
+    const xc = r.rv + r.fv / 2000 + Math.max(...r.zones.map((z) => z.phi)) / 2000 + 0.004;
+    r.zones.forEach((z) => z.xs.forEach((s) => [-1, 1].forEach((sg) => V.dot([sg * xc, Y(s)], z.ty + z.phi, false))));
     // cerces de montage (double trait) et ligne de répartition
-    r.xm.forEach((s) => V.bar([[-r.rm, Y(s)], [r.rm, Y(s)]], r.repM.ty + r.repM.phi, null, montCol));
+    r.xm.forEach((s) => V.bar([[-r.rm, Y(s)], [r.rm, Y(s)]], r.repM.ty + r.repM.phi));
     if (r.xm.length > 1) {
       const a = V.X([0, Y(r.xm[0])]), b = V.X([0, Y(r.xm[r.xm.length - 1])]);
       pen.line([a, b], 'ADFER-COT_ACIERS', 0.13, { col: '#6b707a' });
@@ -198,7 +201,7 @@
       const x0 = ci * 46 * m;
       tr.forEach((t, j) => {
         const s0 = r.xTop + t.a, s1 = s0 + t.l, x = x0 + (j % 2 ? dv * 1.6 : 0), pts = [];
-        if (j === 0) pts.push([x + cr, Y(s0)], [x, Y(s0 + lc)]); else pts.push([x, Y(s0)]);
+        if (j === 0) pts.push([x + cr * 2, Y(s0)], [x, Y(s0 + lc * 1.4)]); else pts.push([x, Y(s0)]);
         if (j === tr.length - 1) pts.push([x, Y(s1 - lc)], [x - cr, Y(s1)]); else pts.push([x, Y(s1)]);
         V.bar(pts, r.tv + r.fv);
         V.dim([x, Y(s0)], [x, Y(s1)], -(8 + (j % 2) * 7), fr(t.l));
@@ -210,23 +213,36 @@
     return V;
   }
 
+  /* Crochet de fermeture d'une cerce (recouvrement) : la barre suit l'anneau, se replie à 180° vers l'intérieur, puis part vers le centre */
+  function crochet(V, rr, a, sg, bar, k2) {
+    const t = [-Math.sin(a), Math.cos(a)], n = [-Math.cos(a), -Math.sin(a)], d = [t[0] * sg, t[1] * sg], rh = Math.max(0.045, rr * 0.09), Lg = rr * 0.42, pts = [];
+    for (let i = 0; i <= 8; i++) { const b = a - sg * 0.5 + sg * 0.5 * i / 8; pts.push([rr * Math.cos(b), rr * Math.sin(b)]); }
+    const A = pts[pts.length - 1], Cc = [A[0] + n[0] * rh, A[1] + n[1] * rh];
+    for (let i = 1; i <= 10; i++) { const f = Math.PI * i / 10; pts.push([Cc[0] + rh * (-n[0] * Math.cos(f) + d[0] * Math.sin(f)), Cc[1] + rh * (-n[1] * Math.cos(f) + d[1] * Math.sin(f))]); }
+    let lg = [-d[0] * 0.35 + n[0] * 0.94, -d[1] * 0.35 + n[1] * 0.94]; const l = Math.hypot(lg[0], lg[1]); lg = [lg[0] / l, lg[1] / l];
+    const E = pts[pts.length - 1]; pts.push([E[0] + lg[0] * Lg, E[1] + lg[1] * Lg]);
+    V.bar(pts, bar);
+  }
+
   /* ───────── Coupes transversales (1/10) ───────── */
   function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
   function coupe(pen, r, k2, cx, cy, z, opts) {
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = R - r.c - fz / 2000;
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     const lyz = 'ADFER-ACIERS__' + (z ? z.ty : 'HA') + fz;
-    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: barCol }).circ([0, 0], Math.max(rcz - fz / 2000, 0), lyz, 0.13, { col: barCol });
+    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: layCol(lyz) }).circ([0, 0], Math.max(rcz - fz / 2000, 0), lyz, 0.13, { col: layCol(lyz) });
+    if (z) { crochet(V, rcz, Math.PI * 0.68, -1, (z.ty || 'HA') + fz, k2); crochet(V, rcz, Math.PI * 1.32, 1, (z.ty || 'HA') + fz, k2); }
+    if (r.tronB) { V.text([0, 0.06 * R], TX.N, (r.np * r.k) + ' barres filantes', 'KLE-Texte', { a: 'middle' }); V.text([0, -0.10 * R], TX.N, r.pos.filter((p) => p.grp === 'A').length * r.k + ' (A) alternés avec ' + r.pos.filter((p) => p.grp === 'B').length * r.k + ' (B)', 'KLE-Texte', { a: 'middle' }); }
     const fv = r.fv / 1000;
     r.pos.forEach((p) => {
       const tx = -Math.sin(p.th), ty = Math.cos(p.th), cx0 = r.rv * Math.cos(p.th), cy0 = r.rv * Math.sin(p.th);
       let pts = [[cx0, cy0]];
       if (r.k === 2) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2]];
       if (r.k === 3) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2], [cx0 - Math.cos(p.th) * fv * 0.87, cy0 - Math.sin(p.th) * fv * 0.87]];
-      pts.forEach((q) => V.disc(q, Math.max(r.fv / 2000 * k2, 0.6), 'ADFER-ACIERS__' + r.tv + r.fv, '#a9adb5'));
+      pts.forEach((q) => V.circ(q, Math.max(r.fv / 2000, 0.6 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
       // faux repère de la barre (petit numéro rouge vers l'intérieur)
-      const rr = r.rv - 3.2 * m, lbl = r.tronB ? (p.grp === 'B' ? 'B' : 'A') : String(r.repV[0].rep);
-      V.text([rr * Math.cos(p.th), rr * Math.sin(p.th) - TX.N * 0.3 * m], TX.N * 0.7, lbl, 'ADFER-FAUX_REPERES', { a: 'middle', col: '#d22b2b' });
+      const rr = r.rv - 3.2 * m, lbl = String(r.repV[0].rep);
+      if (!r.tronB) V.text([rr * Math.cos(p.th), rr * Math.sin(p.th) - TX.N * 0.3 * m], TX.N * 0.7, lbl, 'ADFER-FAUX_REPERES', { a: 'middle', col: '#d22b2b' });
     });
     // diamètre : trait rouge en biais
     const a = -0.32, L0 = R + 9 * m, P1 = [-L0 * Math.cos(a), -L0 * Math.sin(a)], P2 = [L0 * Math.cos(a), L0 * Math.sin(a)];
@@ -241,10 +257,10 @@
   function tubesDetail(pen, r, k2, cx, cy) {
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, zz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12, ty: 'HA' }), fz = zz.phi, rcz = R - r.c - fz / 2000, lyz = 'ADFER-ACIERS__' + (zz.ty || 'HA') + fz;
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
-    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: barCol }).circ([0, 0], rcz - fz / 2000, lyz, 0.13, { col: barCol });
-    r.pos.forEach((p) => V.disc([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000 * k2, 0.6), 'ADFER-ACIERS__' + r.tv + r.fv, '#a9adb5'));
+    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: layCol(lyz) }).circ([0, 0], rcz - fz / 2000, lyz, 0.13, { col: layCol(lyz) });
+    r.pos.forEach((p) => V.circ([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000, 0.6 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
     const fm = +r.E.cerces_montage.phi / 1000;
-    V.circ([0, 0], r.rm + fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: montCol }).circ([0, 0], r.rm - fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: montCol });
+    V.circ([0, 0], r.rm + fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: layCol('ADFER-ACIERS__' + r.repM.ty + r.repM.phi) }).circ([0, 0], r.rm - fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: layCol('ADFER-ACIERS__' + r.repM.ty + r.repM.phi) });
     // tubes, rayons et angles
     const n = r.tubes.length;
     V.circ([0, 0], 0.12 * R, 'A-Cot', 0.13, { col: '#d22b2b' });
@@ -279,7 +295,7 @@
     // crochet en U renversé (rep crochets)
     if (r.repH) {
       const b = 0.25, leg = Math.min(h * 0.85, Math.max(0.3, (r.repH.lu - b) / 2)), d = r.repH.phi, y0 = h / 2 - 0.12;
-      V.bar([[-b / 2, y0 - leg], [-b / 2, y0], [b / 2, y0], [b / 2, y0 - leg]], r.repH.ty + d, null, montCol);
+      V.bar([[-b / 2, y0 - leg], [-b / 2, y0], [b / 2, y0], [b / 2, y0 - leg]], r.repH.ty + d);
       V.rep([b / 2, y0 - leg * 0.55], w + 24 * m, y0 - leg * 0.55, r.repH.rep, r.repH.nb + ' ' + r.repH.ty + d);
     }
     return V;
@@ -465,7 +481,7 @@
           const nc1 = Math.ceil(it.cps.length / perCol), nc2 = Math.ceil(it.dts.length / perCol), bw = (nc1 + nc2) * colW;
           if (mode === 'droite' && ew + GAP + bw + GAP + nw > W) return;
           if (mode === 'dessous' && ew + GAP + Math.max(bw, nw) > W) return;
-          const score = Math.log(s) + 1.2 * Math.log(s2) + (mode === 'dessous' ? 0.01 : 0);
+          const score = Math.log(s) + 2 * Math.log(s2) + (mode === 'dessous' ? 0.01 : 0);
           if (!best || score < best.score) best = { s, s2, f, k, k2, FW, FH, FX0, FY0, FX1, FY1, xr, mx0, my0, mx1, my1, colW, rowH, perCol, nc1, nc2, nf, nw, nh, e, ew, eh, score, mode, rowsUsed: Math.min(perCol, Math.max(it.cps.length, it.dts.length)), TX: { N, T, H } };
         });
       });
