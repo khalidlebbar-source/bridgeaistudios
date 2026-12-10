@@ -38,7 +38,7 @@ nav{position:sticky;top:0;z-index:100;padding:0 24px;border-bottom:1px solid var
 .btn:hover{background:var(--gold2)}
 .btn.ghost{background:transparent;color:var(--gold2);border-color:var(--border2)}
 .btn.ghost:hover{background:rgba(201,168,76,.08)}
-main{flex:1;min-height:0;width:100%;max-width:1928px;margin:0 auto;padding:0 24px 12px;display:grid;grid-template-columns:400px minmax(0,1fr);gap:12px}
+main{flex:1;min-height:0;width:100%;max-width:1928px;margin:0 auto;padding:0 24px 12px;display:grid;grid-template-columns:520px minmax(0,1fr);gap:12px}
 .card{--white:#14171f;--silver:#5f6778;--gold:#a8842a;--gold2:#8a6b1f;--border:rgba(20,23,31,.09);background:#fff;color:#14171f;border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0}
 .card-h{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--border);min-height:44px}
 .card-h h3{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--gold2);white-space:nowrap}
@@ -83,12 +83,35 @@ summary i{font-style:normal;font-weight:400;letter-spacing:0;text-transform:none
 table.nom{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;border:2px solid #222}
 .nom th{background:#fff;font-weight:400;font-size:11px;border:1px solid #222;padding:5px 4px;position:sticky;top:0;z-index:1}
 .nom th.t{font-size:15px;padding:7px}
-.nom td{border:1px solid #222;padding:2px 6px;text-align:center;height:38px}
+.nom td{border:1px solid #222;padding:1px 6px;text-align:center;height:30px}
 .nom td.d{text-align:left}
 .nom td.r b{display:inline-grid;place-items:center;width:24px;height:24px;border:1.5px solid #c81e1e;border-radius:50%;color:#c81e1e;font-weight:500}
 .nom tfoot td{font-weight:500;height:30px}
 .tw{padding:10px 14px;display:flex;flex-direction:column;gap:14px}
 pre.json{font-size:11.5px;line-height:1.45;padding:12px 14px;white-space:pre;color:#14171f}
+.gt{font-size:10px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#8a6b1f;padding:7px 0 3px;display:flex;align-items:center;gap:8px}
+.gt .seg button{padding:2px 8px;font-size:11px;letter-spacing:0;text-transform:none}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 8px}
+.g3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 8px}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px}
+.g2c{display:grid;grid-template-columns:2fr 3fr;gap:12px}
+.form .f label{font-size:11px}
+.form .num input,.form .num select{height:27px;font-size:13px;padding:0 30px 0 7px}
+.form .num select{padding-right:2px}
+.form .num span{right:6px;font-size:10.5px}
+.form .num.off{opacity:.35;pointer-events:none}
+.form .seg{display:flex;height:27px}.form .seg button{flex:1;padding:0 6px}
+.ct{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+.ct th{font-size:10.5px;font-weight:400;color:#5f6778;text-align:left;padding:0 4px 2px}
+.ct td{padding:2px 4px 2px 0;white-space:nowrap}
+.ct td:first-child{color:#3b4150}
+.ct td:first-child .seg{display:inline-flex;height:22px;margin-left:4px;vertical-align:middle}
+.ct td:first-child .seg button{padding:0 6px;font-size:11px}
+.ct td.auto{font-size:11px;color:#8892a4;font-style:italic}
+details.rg{border:none;margin-top:8px}
+details.rg summary{font-size:11px;letter-spacing:0;text-transform:none;color:#5f6778;padding:4px 0}
+.form{padding:4px 14px 8px;overflow:visible}
+.msgs{max-height:92px}
 footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid var(--border)}
 .footer-bottom{max-width:1880px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 24px}
 .footer-bottom p{font-size:11px;color:rgba(255,255,255,.25)}
@@ -146,9 +169,9 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
 
 <main>
   <section class="card">
-    <div class="card-h"><h3>Données</h3><small id="sub"></small></div>
+    <div class="card-h"><h3>Données</h3><small id="sub"></small><button class="btn ghost" id="bReset" style="height:26px;font-size:11.5px;padding:0 10px">↺ Défauts</button></div>
     <div class="form" id="form"></div>
-    <div class="foot"><button class="btn ghost" id="bReset">↺ Valeurs par défaut</button></div>
+    
   </section>
   <div class="right">
     <section class="card v">
@@ -169,7 +192,7 @@ footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid v
   </div>
 </footer>
 
-<script src="ferraillage/pieux.js?v=1"></script>
-<script src="ferraillage/pieux-ui.js?v=1"></script>
+<script src="ferraillage/pieux.js?v=2"></script>
+<script src="ferraillage/pieux-ui.js?v=2"></script>
 </body>
 </html>

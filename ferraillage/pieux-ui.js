@@ -37,25 +37,41 @@
     if (d.t === 'ha') return `<div class="${cls}"><label>${d.l}</label><span class="num"><select data-p="${d.p}" data-t="int">${HA.map((h) => `<option value="${h}"${+v === h ? ' selected' : ''}>HA${h}</option>`).join('')}</select></span></div>`;
     return `<div class="${cls}"><label title="${d.l}">${d.l}</label><span class="num"><input type="number" data-p="${d.p}" data-t="${d.t}" value="${v}" step="${d.step || 1}" min="0"><span>${d.u}</span></span></div>`;
   }
+  /* Saisie compacte : tout tient sans défilement */
+  const inp = (p, u, step, off) => `<span class="num${off ? ' off' : ''}"><input type="number" data-p="${p}" data-t="${/n_cerces|\.n$|n_barres|diametre_mm|_phi$/.test(p) ? 'int' : 'num'}" value="${get(p)}" step="${step || 1}" min="0">${u ? `<span>${u}</span>` : ''}</span>`;
+  const ha = (p, off) => `<span class="num${off ? ' off' : ''}"><select data-p="${p}" data-t="int">${HA.map((h) => `<option value="${h}"${+get(p) === h ? ' selected' : ''}>HA${h}</option>`).join('')}</select></span>`;
+  const seg = (p, opts, cur, t) => `<span class="seg" data-p="${p}" data-t="${t || 'int'}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</span>`;
+  const cell = (l, html, cls) => `<div class="f${cls ? ' ' + cls : ''}"><label>${l}</label>${html}</div>`;
   function renderForm() {
-    const open = {}; $$('#form details').forEach((el) => { open[el.dataset.g] = el.open; });
-    $('#form').innerHTML = GROUPS.map((g, i) => {
-      const fs = typeof g.f === 'function' ? g.f() : g.f, op = open[i] != null ? open[i] : g.open;
-      return `<details data-g="${i}"${op ? ' open' : ''}><summary>${g.t}${g.sum ? `<i>${g.sum()}</i>` : ''}</summary><div class="fg">${fs.map(field).join('')}</div></details>`;
-    }).join('');
+    const V = E.ferraillage_vertical, C = E.cerces, T = E.tubes_auscultation, H = E.crochets_levage, sO = !C.dans_semelle.actif, hO = !H.actif;
+    const fag = V.fagot ? V.barres_par_fagot : 0;
+    $('#form').innerHTML =
+      `<div class="gt">Pieu</div><div class="g4">${cell('Diamètre D', inp('D', 'm', 0.05))}${cell('Longueur L', inp('L', 'm', 0.5))}${cell('Ép. semelle', inp('ep_semelle', 'm', 0.05))}${cell('Enrobage', inp('enrobage_cm', 'cm', 0.5))}</div>`
+      + `<div class="gt">Tubes d'auscultation</div><div class="g4">${cell('Nombre', inp('tubes_auscultation.n', ''))}${T.liste.map((t, i) => cell('Ø ' + t.id, inp('tubes_auscultation.liste.' + i + '.diametre_mm', 'mm'))).join('')}</div>`
+      + `<div class="gt">Ferraillage vertical</div><div class="g4">${cell('Diamètre', ha('ferraillage_vertical.phi'))}${cell(V.fagot ? 'Nb de fagots' : 'Nb de barres', inp('ferraillage_vertical.n_barres', ''))}${cell('Fagots', seg('fagot', [[0, 'Non'], [2, '2'], [3, '3']], fag, 'fagot'))}${cell('Recouv. alterné', seg('ferraillage_vertical.recouvrement_alterne', [[0, 'Non'], [1, 'Oui']], V.recouvrement_alterne ? 1 : 0, 'bool'))}</div>`
+      + `<div class="gt">Cerces</div><table class="ct"><colgroup><col style="width:28%"><col style="width:22%"><col style="width:25%"><col style="width:25%"></colgroup><thead><tr><th>Zone</th><th>Diamètre</th><th>Espacement</th><th>Longueur / nombre</th></tr></thead><tbody>`
+      + `<tr><td>Semelle ${seg('cerces.dans_semelle.actif', [[0, 'Non'], [1, 'Oui']], C.dans_semelle.actif ? 1 : 0, 'bool')}</td><td>${ha('cerces.dans_semelle.phi', sO)}</td><td></td><td>${inp('cerces.dans_semelle.n_cerces', 'u', 1, sO)}</td></tr>`
+      + `<tr><td>Haute</td><td>${ha('cerces.partie_haute.phi')}</td><td>${inp('cerces.partie_haute.esp_cm', 'cm')}</td><td>${inp('cerces.partie_haute.longueur_zone', 'm', 0.25)}</td></tr>`
+      + `<tr><td>Courante</td><td>${ha('cerces.partie_courante.phi')}</td><td>${inp('cerces.partie_courante.esp_cm', 'cm')}</td><td class="auto">le reste</td></tr>`
+      + `<tr><td>Basse</td><td>${ha('cerces.partie_basse.phi')}</td><td>${inp('cerces.partie_basse.esp_cm', 'cm')}</td><td>${inp('cerces.partie_basse.longueur_zone', 'm', 0.25)}</td></tr></tbody></table>`
+      + `<div class="g2c"><div><div class="gt">Cerces de montage</div><div class="g2">${cell('Diamètre', ha('cerces_montage.phi'))}${cell('Espacement', inp('cerces_montage.esp_m', 'm', 0.25))}</div></div>`
+      + `<div><div class="gt">Crochets de levage ${seg('crochets_levage.actif', [[0, 'Non'], [1, 'Oui']], H.actif ? 1 : 0, 'bool')}</div><div class="g3">${cell('Diamètre', ha('crochets_levage.phi', hO))}${cell('Nombre', inp('crochets_levage.n', '', 1, hO))}${cell('L dév.', inp('crochets_levage.longueur_dev', 'm', 0.05, hO))}</div></div></div>`
+      + `<details class="rg"><summary>Règles : recouvrements ${E.regles.recouvrement_long_phi}φ / ${E.regles.recouvrement_cerces_phi}φ · barres ≤ ${String(E.regles.L_max_barre_m).replace('.', ',')} m</summary><div class="g4">${cell('Recouv. vert.', inp('regles.recouvrement_long_phi', 'φ'))}${cell('Recouv. cerces', inp('regles.recouvrement_cerces_phi', 'φ'))}${cell('L max barre', inp('regles.L_max_barre_m', 'm', 0.5))}${cell('Tubes : dépass.', inp('regles.tube_depassement_m', 'm', 0.05))}${cell('Tubes : arrêt pointe', inp('regles.tube_pied_m', 'm', 0.05))}</div></details>`;
+    const rg = $('#form details.rg'); if (rg && renderForm.rgOpen) rg.open = true;
+    if (rg) rg.addEventListener('toggle', () => { renderForm.rgOpen = rg.open; });
   }
   function onChange(el, val) {
     const p = el.dataset.p, t = el.dataset.t;
+    if (t === 'fagot') { E.ferraillage_vertical.fagot = +val > 0; if (+val > 0) E.ferraillage_vertical.barres_par_fagot = +val; save(); renderForm(); run(); return; }
     let v = t === 'bool' ? val === '1' : t === 'int' ? Math.round(+val) : +val;
     if (t !== 'bool' && !isFinite(v)) return;
     set(p, v);
     E = P.normalise(E);
     save();
     const structural = /tubes_auscultation\.n$|fagot$|actif$/.test(p);
-    if (structural || el.closest('.seg')) renderForm(); else updateSums();
+    if (structural || el.closest('.seg')) renderForm();
     run();
   }
-  function updateSums() { GROUPS.forEach((g, i) => { if (g.sum) { const s = $(`#form details[data-g="${i}"] summary i`); if (s) s.textContent = g.sum(); } }); }
   $('#form').addEventListener('input', (e) => { if (e.target.matches('input,select')) onChange(e.target, e.target.value); });
   $('#form').addEventListener('click', (e) => { const b = e.target.closest('.seg button'); if (b) onChange(b.parentElement, b.dataset.v); });
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(E)); } catch (e) { /* stockage indisponible */ } };
