@@ -343,6 +343,14 @@
     ln([0, y], [W, y], 0.35); ln([0, y + 7], [W, y + 7], 0.35); ln([0, y], [0, y + 7], 0.35); ln([W, y], [W, y + 7], 0.35); ln([W * 0.32, y], [W * 0.32, y + 7]); ln([W * 0.69, y], [W * 0.69, y + 7]);
     tx(2, y + 4.6, 2.2, 'Diamètre moyen : ' + dm.toFixed(1) + ' mm', 'start'); tx(W - 2, y + 4.6, 2.2, 'Masse totale : ' + r.kgTot.toFixed(1) + ' kg', 'end');
     y += 7;
+    // quantités : volume de béton, poids d'acier, ratio
+    y += 3; const qh = 8, q3 = W / 3;
+    [y, y + qh, y + 2 * qh].forEach((yy, i) => ln([0, yy], [W, yy], i === 1 ? 0.18 : 0.35));
+    [0, q3, 2 * q3, W].forEach((xx, i) => ln([xx, y], [xx, y + 2 * qh], i === 0 || i === 3 ? 0.35 : 0.18));
+    [['VOLUME BETON (m³)', r.Vb.toFixed(2)], ['POIDS ACIER (kg)', r.kgTot.toFixed(1)], ['RATIO (kg/m³)', r.ratio.toFixed(1)]].forEach(([h, v], i) => {
+      tx(q3 * i + q3 / 2, y + 5.3, 2.0, h); tx(q3 * i + q3 / 2, y + qh + 5.6, 2.8, v);
+    });
+    y += 2 * qh;
     // cadre du tableau principal
     ln([0, 0], [0, hy + h2 + r.reps.length * rh + 8.5 + 9.5], 0.5); ln([W, 0], [W, hy + h2 + r.reps.length * rh + 8.5 + 9.5], 0.5);
     return { w: W * f, h: y * f };
@@ -369,7 +377,7 @@
       pen.text([x + 1.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 6.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 3.75 * s, yb + t + 0.4 * f], t, '0.150', L, { a: 'middle' });
     }
   }
-  function nomenSize(r) { return [180, 12 + 9 + 12 + r.reps.length * 13 + 8.5 + 9.5 + 1.8 + 4 * 7.5 + 1.8 + 7]; }
+  function nomenSize(r) { return [180, 12 + 9 + 12 + r.reps.length * 13 + 8.5 + 9.5 + 1.8 + 4 * 7.5 + 1.8 + 7 + 3 + 16]; }
 
   /* ───────── Cartouche A4 et NOTA (comme les plans du Composer) ───────── */
   const NOTA_H = () => Math.max(34, TX.N / CAP * 2.75 + 5 * TX.N / CAP * 1.55 + 2);
