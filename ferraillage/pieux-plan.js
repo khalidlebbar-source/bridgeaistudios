@@ -392,17 +392,23 @@
       const rr = h * 0.36, c = [cxm - 3 * f, cym];
       pen.circ(c, rr, L, 0.25); pen.line([c, [c[0] + rr * 0.7, c[1] - rr * 0.7]], L, 0.13);
       pen.text([c[0] + rr * 0.15, c[1] + 0.2 * f], t * 0.9, f3(b.ray || 0), L, { a: 'middle', rot: 45 });
-      pen.line([[c[0] + rr, c[1] - 1.2 * f], [c[0] + rr + 1.3 * f, c[1]], [c[0] + rr, c[1] + 1.2 * f]], L, 0.13);
+      [-1, 1].forEach((sg) => { const o = [], cc = [c[0] + rr * 0.62, c[1] + sg * rr * 0.42], rh = rr * 0.24; for (let i = 0; i <= 8; i++) { const a = (sg < 0 ? -0.3 : 0.3) * Math.PI + sg * Math.PI * i / 8; o.push([cc[0] + rh * Math.cos(a), cc[1] + rh * Math.sin(a)]); } o.push([o[o.length - 1][0], c[1] + sg * rr * 0.08]); pen.line(o, L, 0.18); });
       pen.text([c[0] + rr + 3.6 * f, cym], t * 0.9, 'Rec ' + f3(b.rec || 0), L, { a: 'middle', rot: 90 });
     } else if (b.forme === 'crochet') {
-      const bw = w * 0.62, bh = h * 0.42, x1 = cxm - bw / 2, y1 = cym - bh / 2;
-      pen.line([[x1, y1 + bh], [x1, y1], [x1 + bw, y1], [x1 + bw, y1 + bh]], L, 0.25);
-      const leg = (b.lu - (b.base || 0.25)) / 2;
-      pen.text([cxm, y1 - 0.6 * f], t, f3(b.base || 0.25), L, { a: 'middle' }); pen.text([x1 + bw + 2.6 * f, cym], t, f3(leg), L, { a: 'middle', rot: 90 });
+      // U couché, ouvert à gauche (comme ADFER) : branches de longueur l, dos de 0,25 à droite
+      const leg = (b.lu - (b.base || 0.25)) / 2, bw = w * 0.6, bh = h * 0.38, x1 = cxm - bw / 2, y1 = cym - bh / 2;
+      pen.line([[x1, y1], [x1 + bw, y1], [x1 + bw, y1 + bh], [x1, y1 + bh]], L, 0.25);
+      pen.text([cxm, y1 - 0.6 * f], t, f3(leg), L, { a: 'middle' }); pen.text([cxm, y1 + bh + t + 0.5 * f], t, f3(leg), L, { a: 'middle' });
+      pen.text([x1 + bw + 2.4 * f, cym], t, f3(b.base || 0.25), L, { a: 'middle', rot: 90 });
     } else if (b.forme === 'chevron') {
-      const s = w / 7.5, yb = cym + 2.5 * f, yt = cym - 1.2 * f;
-      pen.line([[x + 0.5 * s, yt], [x + 2 * s, yt], [x + 3 * s, yb], [x + 4.5 * s, yb], [x + 5.5 * s, yt], [x + 7 * s, yt]], L, 0.25);
-      pen.text([x + 1.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 6.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 3.75 * s, yb + t + 0.4 * f], t, '0.150', L, { a: 'middle' });
+      const s = w / 7.5, yb = cym + 2.6 * f, yt = cym - 1.0 * f, P = [[x + 0.5 * s, yt], [x + 2 * s, yt], [x + 3 * s, yb], [x + 4.5 * s, yb], [x + 5.5 * s, yt], [x + 7 * s, yt]];
+      pen.line(P, L, 0.25);
+      pen.text([x + 1.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' }); pen.text([x + 6.25 * s, yt - 0.6 * f], t, '0.140', L, { a: 'middle' });
+      pen.text([x + 3.75 * s, yb + t + 0.4 * f], t, '0.150', L, { a: 'middle' });
+      const sl = Math.atan2(yb - yt, s) * 180 / Math.PI;
+      pen.text([x + 2.35 * s, (yt + yb) / 2 + 0.3 * f], t * 0.85, '0.135', L, { a: 'middle', rot: -sl });
+      pen.text([x + 5.15 * s, (yt + yb) / 2 + 0.3 * f], t * 0.85, '0.135', L, { a: 'middle', rot: sl });
+      pen.text([x + 2 * s + 0.3 * f, yt + t + 0.2 * f], t * 0.75, '123°', L, { a: 'start' }); pen.text([x + 5.5 * s - 0.3 * f, yt + t + 0.2 * f], t * 0.75, '123°', L, { a: 'end' });
     }
   }
   function nomenSize(r) { return [180, 12 + 9 + 12 + r.reps.length * 13 + 8.5 + 9.5 + 1.8 + 4 * 7.5 + 1.8 + 4 * 7.5 + 1.8 + 7 + 3 + 16]; }
