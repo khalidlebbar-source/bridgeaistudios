@@ -107,7 +107,8 @@
     const xArase = ep, xPointe = ep + L;
     const xTop = c, xBot = xPointe - c, Lt = xBot - xTop;                       // longueur totale des verticales
     const rc = R - c - fcMax / 2000;                                            // rayon moyen des cerces
-    const rv = R - c - fcMax / 1000 - fv / 2000;                                // rayon de l'axe des verticales
+    const rv = R - c - fcMax / 1000 - fv / 2000;                                // axe des verticales : tangentes à la plus grosse cerce, posée à l'enrobage
+    const rcOf = (phi) => rv + fv / 2000 + phi / 2000;                          // axe d'une cerce : tangente extérieurement aux verticales
     const rm = rv - fv / 2000 - fm / 2000 - (k === 3 ? fv / 1000 : 0);          // rayon moyen des cerces de montage
 
     /* Tronçons et recouvrements */
@@ -165,9 +166,9 @@
     pushT(tronA, nA, 'A'); if (tronB) pushT(tronB, nB, 'B');
     vert.sort((a, b) => a.j - b.j || a.g.localeCompare(b.g));
     const repV = vert.map((v) => v.b = add({ role: 'verticales', des: 'Verticales' + (nt > 1 ? ' — tronçon ' + (v.j + 1) + (tronB && v.gs.size === 1 ? ' (' + v.g + ')' : '') : '') + (k > 1 ? ' — fagots de ' + k : ''), phi: fv, nb: v.nb, lu: v.lu, forme: 'droite', ty: V.type, j: v.j, g: v.g, esp: 2 * Math.PI * rv / np }));
-    const devC = (phi) => r2(Math.PI * (2 * (R - c) - phi / 1000) + RG.recouvrement_cerces_phi * phi / 1000);
+    const devC = (phi) => r2(Math.PI * 2 * rcOf(phi) + RG.recouvrement_cerces_phi * phi / 1000);
     const repZ = {};
-    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', ty: z.ty, zone: z.id, esp: z.esp || (z.xs.length > 1 ? (z.xs[z.xs.length - 1] - z.xs[0]) / (z.xs.length - 1) : null), ray: R - c - z.phi / 2000, rec: RG.recouvrement_cerces_phi * z.phi / 1000 }); });
+    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', ty: z.ty, zone: z.id, esp: z.esp || (z.xs.length > 1 ? (z.xs[z.xs.length - 1] - z.xs[0]) / (z.xs.length - 1) : null), ray: rcOf(z.phi), rec: RG.recouvrement_cerces_phi * z.phi / 1000 }); });
     const devM = r2(Math.PI * 2 * rm + RG.recouvrement_cerces_phi * fm / 1000);
     const repM = add({ role: 'montage', des: 'Cerces de montage e=' + fr(+M.esp_m) + ' m', phi: fm, nb: xm.length, lu: devM, forme: 'cerce', ty: M.type, esp: +M.esp_m, ray: rm, rec: RG.recouvrement_cerces_phi * fm / 1000 });
     const repH = nh ? add({ role: 'crochets', des: 'Crochets de levage', phi: +H.phi, nb: nh, lu: r2(+H.longueur_dev || 2.25), forme: 'crochet', ty: H.type, base: 0.25 }) : null;
@@ -196,7 +197,7 @@
     if (fv > 32) warns.push('Diamètre supérieur à HA32.');
     const nGal = Math.ceil(L / 3) * 4;
 
-    const res = { tv: V.type === 'DX' ? 'DX' : 'HA', E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, xe, repE, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
+    const res = { rcOf, tv: V.type === 'DX' ? 'DX' : 'HA', E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, xe, repE, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
     res.scenes = errs.length ? [] : [elevation(res), coupe(res), barre(res)];
     res.json = toJSON(res);
     return res;

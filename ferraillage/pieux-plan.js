@@ -65,7 +65,7 @@
         pen.P.push({ t: 'bw', pts: pts.map(X), w: Math.max(d / 1000 * k, 0.35), ly, col: col || layCol(ly), closed: !!closed });   // un acier = un seul élément
         return V;
       },
-      dot(p, d0, full, ly) { const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0); const r = Math.max(d / 2000 * k, 0.6), q = X(p); if (full) pen.disc(q, r, ly, layCol(ly)); else pen.circ(q, r, ly, 0.15, { col: layCol(ly) }); return V; },
+      dot(p, d0, full, ly) { const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0); const r = Math.max(d / 2000 * k, 0.3), q = X(p); if (full) pen.disc(q, r, ly, layCol(ly)); else pen.circ(q, r, ly, 0.15, { col: layCol(ly) }); return V; },
       /* cote KLE : ligne rouge, petites flèches, texte noir parallèle à la ligne */
       dim(a, b, off, txt, side) {
         const A = X(a), B = X(b), dx = B[0] - A[0], dy = B[1] - A[1], l = Math.hypot(dx, dy) || 1, u = [dx / l, dy / l], n = [-u[1], u[0]];
@@ -140,8 +140,8 @@
     });
     drawSide(r.tronA, 1); drawSide(r.tronB || r.tronA, -1);
     // cerces vues en coupe : points pleins (semelle, zone haute, zone basse) ou vides (partie courante)
-    const xc = r.rv + r.fv / 2000 + Math.max(...r.zones.map((z) => z.phi)) / 2000 + 0.004;
-    r.zones.forEach((z) => z.xs.forEach((s) => [-1, 1].forEach((sg) => V.dot([sg * xc, Y(s)], z.ty + z.phi, false))));
+    const xc = r.rcOf(Math.max(...r.zones.map((z) => z.phi)));
+    r.zones.forEach((z) => { const xz = r.rcOf(z.phi); z.xs.forEach((s) => [-1, 1].forEach((sg) => V.dot([sg * xz, Y(s)], z.ty + z.phi, false))); });
     // cerces de montage (double trait) et ligne de répartition
     r.xm.forEach((s) => V.bar([[-r.rm, Y(s)], [r.rm, Y(s)]], r.repM.ty + r.repM.phi));
     if (r.xm.length > 1) {
@@ -180,7 +180,7 @@
     const lab = (b) => b.nb + ' ' + b.ty + b.phi;
     r.tronA.forEach((t) => { const y = Y(r.xTop + t.a + t.l * 0.45); V.rep([xv, y], colR, place('R', y), t.v.b.rep, lab(t.v.b)); });
     (r.tronB || r.tronA).forEach((t) => { const y = Y(r.xTop + t.a + t.l * 0.45); V.rep([-xv, y], colL, place('L', y), t.v.b.rep, lab(t.v.b)); });
-    r.zones.forEach((z) => { const b = r.repZ[z.id], s = z.xs[Math.floor(z.xs.length / 2)], y = Y(s); V.rep([-xc, y], colL, place('L', y), b.rep, lab(b)); });
+    r.zones.forEach((z) => { const b = r.repZ[z.id], s = z.xs[Math.floor(z.xs.length / 2)], y = Y(s); V.rep([-(r.rcOf(z.phi) + z.phi / 2000), y], colL, place('L', y), b.rep, lab(b)); });
     if (r.xm.length) { const y = Y(r.xm[Math.min(1, r.xm.length - 1)] + 0.6); V.rep([0, y], colR, place('R', y), r.repM.rep, lab(r.repM)); V.circ([0, y], 0.6 * m, 'ADFER-REPERAGE', 0.18); }
     if (r.repE && r.xe.length) { const y = Y(r.xe[0]); V.rep([-(ex + 0.06), y], colL, place('L', y), r.repE.rep, r.repE.parElt + ' ' + r.repE.ty + r.repE.phi); }
     return V;
@@ -228,7 +228,7 @@
   /* ───────── Coupes transversales (1/10) ───────── */
   function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
   function coupe(pen, r, k2, cx, cy, z, opts) {
-    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = R - r.c - fz / 2000;
+    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = r.rcOf(fz);
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     const lyz = 'ADFER-ACIERS__' + (z ? z.ty : 'HA') + fz;
     V.bar(cercePts(rcz), (z ? z.ty : 'HA') + fz);
@@ -239,7 +239,7 @@
       let pts = [[cx0, cy0]];
       if (r.k === 2) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2]];
       if (r.k === 3) pts = [[cx0 + tx * fv / 2, cy0 + ty * fv / 2], [cx0 - tx * fv / 2, cy0 - ty * fv / 2], [cx0 - Math.cos(p.th) * fv * 0.87, cy0 - Math.sin(p.th) * fv * 0.87]];
-      pts.forEach((q) => V.circ(q, Math.max(r.fv / 2000, 0.6 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
+      pts.forEach((q) => V.circ(q, Math.max(r.fv / 2000, 0.3 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
       // faux repère de la barre (petit numéro rouge vers l'intérieur)
       const rr = r.rv - 3.2 * m, lbl = String(r.repV[0].rep);
       if (!r.tronB) V.text([rr * Math.cos(p.th), rr * Math.sin(p.th) - TX.N * 0.3 * m], TX.N * 0.7, lbl, 'ADFER-FAUX_REPERES', { a: 'middle', col: '#d22b2b' });
@@ -255,10 +255,10 @@
     return V;
   }
   function tubesDetail(pen, r, k2, cx, cy) {
-    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, zz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12, ty: 'HA' }), fz = zz.phi, rcz = R - r.c - fz / 2000, lyz = 'ADFER-ACIERS__' + (zz.ty || 'HA') + fz;
+    const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, zz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12, ty: 'HA' }), fz = zz.phi, rcz = r.rcOf(fz), lyz = 'ADFER-ACIERS__' + (zz.ty || 'HA') + fz;
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     V.bar(cercePts(rcz), (zz.ty || 'HA') + fz);
-    r.pos.forEach((p) => V.circ([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000, 0.6 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
+    r.pos.forEach((p) => V.circ([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000, 0.3 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
     const fm = +r.E.cerces_montage.phi / 1000;
     V.bar(ringPts(r.rm), r.repM.ty + r.repM.phi, null, null, true);
     // tubes, rayons et angles
