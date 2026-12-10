@@ -60,15 +60,9 @@
       disc(c, r, ly, col) { pen.disc(X(c), r, ly, col); return V; },   // r en mm
       text(p, h, s, ly, opt) { pen.text(X(p), h, s, ly, opt); return V; },
       /* barre en double trait (épaisseur réelle, 0,6 mm au minimum) */
-      bar(pts, d0, ly, col) {
+      bar(pts, d0, ly, col, closed) {
         const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0);
-        const hw = Math.max(d / 2000 * k, 0.3);
-        const Q = pts.map(X), L = [], R = [];
-        for (let i = 0; i < Q.length; i++) {
-          const a = Q[Math.max(0, i - 1)], b = Q[Math.min(Q.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-          const nx = -dy / l, ny = dx / l; L.push([Q[i][0] + nx * hw, Q[i][1] + ny * hw]); R.push([Q[i][0] - nx * hw, Q[i][1] - ny * hw]);
-        }
-        pen.line(L.concat(R.reverse(), [L[0]]), ly, 0.13, { col: col || layCol(ly) });
+        pen.P.push({ t: 'bw', pts: pts.map(X), w: Math.max(d / 1000 * k, 0.35), ly, col: col || layCol(ly), closed: !!closed });   // un acier = un seul élément
         return V;
       },
       dot(p, d0, full, ly) { const d = +String(d0).replace(/\D/g, ''); ly = ly || 'ADFER-ACIERS__' + (typeof d0 === 'string' ? d0 : 'HA' + d0); const r = Math.max(d / 2000 * k, 0.6), q = X(p); if (full) pen.disc(q, r, ly, layCol(ly)); else pen.circ(q, r, ly, 0.15, { col: layCol(ly) }); return V; },
@@ -215,13 +209,21 @@
 
   /* Fermeture d'une cerce (comme les coupes KLE) : épingles symétriques par rapport à l'axe horizontal ; l'arc de l'épingle
      (rayon ≈ 0,22 R) est tangent intérieurement à l'anneau, puis la branche redescend vers l'axe en laissant un jeu. */
-  function crochet(V, rr, side, top, bar) {
+  function crochetPts(rr, side, top) {
     const a = (side > 0 ? 40 : 140) * Math.PI / 180, rb = 0.22 * rr, C = [(rr - rb) * Math.cos(a), (rr - rb) * Math.sin(a)], pts = [];
-    const a0 = a, a1 = side > 0 ? Math.PI * 190 / 180 : -Math.PI * 10 / 180, n = 18;
-    for (let i = 0; i <= n; i++) { const t = side > 0 ? a0 + (a1 - a0) * i / n : a0 + (a1 - a0) * i / n; pts.push([C[0] + rb * Math.cos(t), C[1] + rb * Math.sin(t)]); }
+    const a1 = side > 0 ? Math.PI * 190 / 180 : -Math.PI * 10 / 180, n = 18;
+    for (let i = 0; i <= n; i++) { const t = a + (a1 - a) * i / n; pts.push([C[0] + rb * Math.cos(t), C[1] + rb * Math.sin(t)]); }
     const E = pts[pts.length - 1]; pts.push([E[0] + side * 0.12 * rb, 0.07 * rr]);
-    V.bar(top ? pts : pts.map((q) => [q[0], -q[1]]), bar);
+    return top ? pts : pts.map((q) => [q[0], -q[1]]);
   }
+  /* Cerce complète d'un seul tenant : épingle haute, anneau (un tour + recouvrement), épingle basse */
+  function cercePts(rr) {
+    const h1 = crochetPts(rr, 1, true).reverse(), h2 = crochetPts(rr, 1, false), ring = [];
+    const a0 = 40, a1 = 40 - 360 - 80;
+    for (let i = 1; i < 120; i++) { const t = (a0 + (a1 - a0) * i / 120) * Math.PI / 180; ring.push([rr * Math.cos(t), rr * Math.sin(t)]); }
+    return h1.concat(ring, h2);
+  }
+  const ringPts = (rr) => Array.from({ length: 96 }, (_, i) => [rr * Math.cos(2 * Math.PI * i / 96), rr * Math.sin(2 * Math.PI * i / 96)]);
 
   /* ───────── Coupes transversales (1/10) ───────── */
   function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
@@ -229,8 +231,7 @@
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = R - r.c - fz / 2000;
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     const lyz = 'ADFER-ACIERS__' + (z ? z.ty : 'HA') + fz;
-    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: layCol(lyz) }).circ([0, 0], Math.max(rcz - fz / 2000, 0), lyz, 0.13, { col: layCol(lyz) });
-    if (z) { crochet(V, rcz, 1, true, (z.ty || 'HA') + fz); crochet(V, rcz, 1, false, (z.ty || 'HA') + fz); }
+    V.bar(cercePts(rcz), (z ? z.ty : 'HA') + fz);
     if (r.tronB) { V.text([0, 0.3 * TX.N / k2 * 1.6], TX.N, (r.np * r.k) + ' barres filantes', 'KLE-Texte', { a: 'middle' }); V.text([0, -1.1 * TX.N / k2 * 1.6], TX.N, r.pos.filter((p) => p.grp === 'A').length * r.k + ' (A) alternés avec ' + r.pos.filter((p) => p.grp === 'B').length * r.k + ' (B)', 'KLE-Texte', { a: 'middle' }); }
     const fv = r.fv / 1000;
     r.pos.forEach((p) => {
@@ -256,10 +257,10 @@
   function tubesDetail(pen, r, k2, cx, cy) {
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, zz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12, ty: 'HA' }), fz = zz.phi, rcz = R - r.c - fz / 2000, lyz = 'ADFER-ACIERS__' + (zz.ty || 'HA') + fz;
     V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
-    V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: layCol(lyz) }).circ([0, 0], rcz - fz / 2000, lyz, 0.13, { col: layCol(lyz) });
+    V.bar(cercePts(rcz), (zz.ty || 'HA') + fz);
     r.pos.forEach((p) => V.circ([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000, 0.6 / k2), 'ADFER-ACIERS__' + r.tv + r.fv, 0.18, { col: layCol('ADFER-ACIERS__' + r.tv + r.fv) }));
     const fm = +r.E.cerces_montage.phi / 1000;
-    V.circ([0, 0], r.rm + fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: layCol('ADFER-ACIERS__' + r.repM.ty + r.repM.phi) }).circ([0, 0], r.rm - fm / 2, 'ADFER-ACIERS__' + r.repM.ty + r.repM.phi, 0.18, { col: layCol('ADFER-ACIERS__' + r.repM.ty + r.repM.phi) });
+    V.bar(ringPts(r.rm), r.repM.ty + r.repM.phi, null, null, true);
     // tubes, rayons et angles
     const n = r.tubes.length;
     V.circ([0, 0], 0.12 * R, 'A-Cot', 0.13, { col: '#d22b2b' });
@@ -581,6 +582,7 @@
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   function colOf(q) { return q.col || LCOL[q.ly] || '#14171f'; }
   function primSVG(q) {
+    if (q.t === 'bw') return `<${q.closed ? 'polygon' : 'polyline'} points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="none" stroke="${q.col}" stroke-width="${q.w.toFixed(2)}" stroke-linejoin="round" class="acier"/>`;
     if (q.t === 'pl') return `<polyline points="${q.pts.map((p) => p[0].toFixed(2) + ',' + p[1].toFixed(2)).join(' ')}" fill="none" stroke="${colOf(q)}" stroke-width="${q.w}"${q.dash ? ` stroke-dasharray="${q.dash}"` : ''} stroke-linejoin="round"/>`;
     if (q.t === 'c') return `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.ly === 'ADFER-REPERAGE' ? '#fff' : 'none'}" stroke="${colOf(q)}" stroke-width="${q.w}"/>`;
     if (q.t === 'd') return `<circle cx="${q.c[0].toFixed(2)}" cy="${q.c[1].toFixed(2)}" r="${q.r.toFixed(2)}" fill="${q.col || '#6b707a'}"/>`;
@@ -621,7 +623,8 @@
     p(0, 'TABLE', 2, 'STYLE', 70, 1, 0, 'STYLE', 2, 'STANDARD', 70, 0, 40, 0, 41, 1, 50, 0, 71, 0, 42, 0.25, 3, 'arial.ttf', 4, '', 0, 'ENDTAB', 0, 'ENDSEC');
     p(0, 'SECTION', 2, 'ENTITIES');
     pl.prims.forEach((q) => {
-      if (q.t === 'pl') { p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, 0); if (q.dash) p(6, 'CACHE'); q.pts.forEach((pt) => { const m = M(pt); p(0, 'VERTEX', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0); }); p(0, 'SEQEND', 8, q.ly); }
+      if (q.t === 'bw') { const ww = N(q.w * sc); p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, q.closed ? 1 : 0, 40, ww, 41, ww); q.pts.forEach((pt) => { const m = M(pt); p(0, 'VERTEX', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0); }); p(0, 'SEQEND', 8, q.ly); }
+      else if (q.t === 'pl') { p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, 0); if (q.dash) p(6, 'CACHE'); q.pts.forEach((pt) => { const m = M(pt); p(0, 'VERTEX', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0); }); p(0, 'SEQEND', 8, q.ly); }
       else if (q.t === 'c') { const m = M(q.c); p(0, 'CIRCLE', 8, q.ly, 10, N(m[0]), 20, N(m[1]), 30, 0, 40, N(q.r * sc)); }
       else if (q.t === 'd') { const m = M(q.c), rr = q.r * sc; p(0, 'POLYLINE', 8, q.ly, 66, 1, 70, 1, 40, N(rr), 41, N(rr)); p(0, 'VERTEX', 8, q.ly, 10, N(m[0] - rr / 2), 20, N(m[1]), 30, 0, 42, 1); p(0, 'VERTEX', 8, q.ly, 10, N(m[0] + rr / 2), 20, N(m[1]), 30, 0, 42, 1); p(0, 'SEQEND', 8, q.ly); }
       else if (q.t === 'tri') { const a = M(q.pts[0]), b = M(q.pts[1]), c = M(q.pts[2]); p(0, 'SOLID', 8, q.ly, 10, N(a[0]), 20, N(a[1]), 30, 0, 11, N(b[0]), 21, N(b[1]), 31, 0, 12, N(c[0]), 22, N(c[1]), 32, 0, 13, N(c[0]), 23, N(c[1]), 33, 0); }
