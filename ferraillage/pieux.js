@@ -19,16 +19,16 @@
   const DEFAUT = {
     D: 1.00, L: 15.00, ep_semelle: 1.50, enrobage_cm: 7,
     tubes_auscultation: { n: 3, liste: [{ id: 'T1', diametre_mm: 60 }, { id: 'T2', diametre_mm: 60 }, { id: 'T3', diametre_mm: 60 }] },
-    ferraillage_vertical: { phi: 25, n_barres: 16, fagot: false, barres_par_fagot: 2, recouvrement_alterne: false },
+    ferraillage_vertical: { type: 'HA', phi: 25, n_barres: 16, fagot: false, barres_par_fagot: 2, recouvrement_alterne: false },
     cerces: {
-      dans_semelle: { actif: true, phi: 12, n_cerces: 3 },
-      partie_haute: { phi: 12, esp_cm: 10, longueur_zone: 3.00 },
-      partie_courante: { phi: 12, esp_cm: 20 },
-      partie_basse: { phi: 12, esp_cm: 15, longueur_zone: 1.00 },
+      dans_semelle: { actif: true, type: 'HA', phi: 12, n_cerces: 3 },
+      partie_haute: { type: 'HA', phi: 12, esp_cm: 10, longueur_zone: 3.00 },
+      partie_courante: { type: 'HA', phi: 12, esp_cm: 20 },
+      partie_basse: { type: 'HA', phi: 12, esp_cm: 15, longueur_zone: 1.00 },
     },
-    cerces_montage: { phi: 20, esp_m: 2.50 },
-    crochets_levage: { actif: true, phi: 16, n: 6, longueur_dev: 2.25 },
-    ecarteurs: { actif: true, phi: 20, par_niveau: 4, esp_m: 3.00 },
+    cerces_montage: { type: 'HA', phi: 20, esp_m: 2.50 },
+    crochets_levage: { actif: true, type: 'HA', phi: 16, n: 6, longueur_dev: 2.25 },
+    ecarteurs: { actif: true, type: 'HA', phi: 20, par_niveau: 4, esp_m: 3.00 },
     regles: { recouvrement_long_phi: 50, recouvrement_cerces_phi: 40, L_max_barre_m: 12, tube_depassement_m: 0.30, tube_pied_m: 0.10 },
   };
   const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -133,13 +133,13 @@
     if (C.dans_semelle.actif && +C.dans_semelle.n_cerces > 0) {
       const n = Math.round(+C.dans_semelle.n_cerces), a = xTop + 0.10, b = xArase - 0.10;
       const xs = n === 1 ? [(a + b) / 2] : Array.from({ length: n }, (_, i) => a + (b - a) * i / (n - 1));
-      zones.push({ id: 'semelle', nom: 'Cerces dans la semelle', phi: fs, xs, a: xTop, b: xArase });
+      zones.push({ id: 'semelle', nom: 'Cerces dans la semelle', ty: C.dans_semelle.type, phi: fs, xs, a: xTop, b: xArase });
     }
     const eh = (+C.partie_haute.esp_cm) / 100, ec = (+C.partie_courante.esp_cm) / 100, eb = (+C.partie_basse.esp_cm) / 100;
     const zh = [xArase + 0.05, xArase + Lh], zb = [xPointe - Lb, xBot - 0.05], zc = [zh[1], zb[0]];
-    if (Lh > 0) zones.push({ id: 'haute', nom: 'Cerces partie haute', phi: fh, esp: eh, xs: xr(zh[0], zh[1], eh), a: xArase, b: zh[1] });
-    if (zc[1] > zc[0]) zones.push({ id: 'courante', nom: 'Cerces partie courante', phi: fc, esp: ec, xs: xr(zc[0], zc[1], ec).slice(Lh > 0 ? 1 : 0, Lb > 0 ? -1 : undefined), a: zc[0], b: zc[1] });
-    if (Lb > 0) zones.push({ id: 'basse', nom: 'Cerces partie basse', phi: fb, esp: eb, xs: xr(zb[0], zb[1], eb), a: zb[0], b: xPointe });
+    if (Lh > 0) zones.push({ id: 'haute', nom: 'Cerces partie haute', ty: C.partie_haute.type, phi: fh, esp: eh, xs: xr(zh[0], zh[1], eh), a: xArase, b: zh[1] });
+    if (zc[1] > zc[0]) zones.push({ id: 'courante', nom: 'Cerces partie courante', ty: C.partie_courante.type, phi: fc, esp: ec, xs: xr(zc[0], zc[1], ec).slice(Lh > 0 ? 1 : 0, Lb > 0 ? -1 : undefined), a: zc[0], b: zc[1] });
+    if (Lb > 0) zones.push({ id: 'basse', nom: 'Cerces partie basse', ty: C.partie_basse.type, phi: fb, esp: eb, xs: xr(zb[0], zb[1], eb), a: zb[0], b: xPointe });
 
     /* Cerces de montage, crochets */
     const xm = []; { const n = Math.max(2, Math.round(Lt / (+M.esp_m || 2.5)) + 1); for (let i = 0; i < n; i++) xm.push(xTop + 0.40 + (Lt - 0.80) * i / (n - 1)); }
@@ -164,18 +164,19 @@
     });
     pushT(tronA, nA, 'A'); if (tronB) pushT(tronB, nB, 'B');
     vert.sort((a, b) => a.j - b.j || a.g.localeCompare(b.g));
-    const repV = vert.map((v) => v.b = add({ role: 'verticales', des: 'Verticales' + (nt > 1 ? ' — tronçon ' + (v.j + 1) + (tronB && v.gs.size === 1 ? ' (' + v.g + ')' : '') : '') + (k > 1 ? ' — fagots de ' + k : ''), phi: fv, nb: v.nb, lu: v.lu, forme: 'droite', j: v.j, g: v.g, esp: 2 * Math.PI * rv / np }));
+    const repV = vert.map((v) => v.b = add({ role: 'verticales', des: 'Verticales' + (nt > 1 ? ' — tronçon ' + (v.j + 1) + (tronB && v.gs.size === 1 ? ' (' + v.g + ')' : '') : '') + (k > 1 ? ' — fagots de ' + k : ''), phi: fv, nb: v.nb, lu: v.lu, forme: 'droite', ty: V.type, j: v.j, g: v.g, esp: 2 * Math.PI * rv / np }));
     const devC = (phi) => r2(Math.PI * (2 * (R - c) - phi / 1000) + RG.recouvrement_cerces_phi * phi / 1000);
     const repZ = {};
-    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', zone: z.id, esp: z.esp || (z.xs.length > 1 ? (z.xs[z.xs.length - 1] - z.xs[0]) / (z.xs.length - 1) : null), ray: R - c - z.phi / 2000, rec: RG.recouvrement_cerces_phi * z.phi / 1000 }); });
+    zones.forEach((z) => { repZ[z.id] = add({ role: 'cerces', des: z.nom + (z.esp ? ' e=' + fr(z.esp) : ''), phi: z.phi, nb: z.xs.length, lu: devC(z.phi), forme: 'cerce', ty: z.ty, zone: z.id, esp: z.esp || (z.xs.length > 1 ? (z.xs[z.xs.length - 1] - z.xs[0]) / (z.xs.length - 1) : null), ray: R - c - z.phi / 2000, rec: RG.recouvrement_cerces_phi * z.phi / 1000 }); });
     const devM = r2(Math.PI * 2 * rm + RG.recouvrement_cerces_phi * fm / 1000);
-    const repM = add({ role: 'montage', des: 'Cerces de montage e=' + fr(+M.esp_m) + ' m', phi: fm, nb: xm.length, lu: devM, forme: 'cerce', esp: +M.esp_m, ray: rm, rec: RG.recouvrement_cerces_phi * fm / 1000 });
-    const repH = nh ? add({ role: 'crochets', des: 'Crochets de levage', phi: +H.phi, nb: nh, lu: r2(+H.longueur_dev || 2.25), forme: 'crochet', base: 0.25 }) : null;
+    const repM = add({ role: 'montage', des: 'Cerces de montage e=' + fr(+M.esp_m) + ' m', phi: fm, nb: xm.length, lu: devM, forme: 'cerce', ty: M.type, esp: +M.esp_m, ray: rm, rec: RG.recouvrement_cerces_phi * fm / 1000 });
+    const repH = nh ? add({ role: 'crochets', des: 'Crochets de levage', phi: +H.phi, nb: nh, lu: r2(+H.longueur_dev || 2.25), forme: 'crochet', ty: H.type, base: 0.25 }) : null;
 
     const EC = E.ecarteurs, xe = [];
     if (EC.actif) { const n = Math.max(1, Math.round((xBot - xArase - 1.2) / (+EC.esp_m || 3)) + 1); for (let i = 0; i < n; i++) xe.push(xArase + 0.6 + (xBot - xArase - 1.2) * (n === 1 ? 0.5 : i / (n - 1))); }
-    const repE = (EC.actif && xe.length) ? add({ role: 'ecarteurs', des: 'Écarteurs', phi: +EC.phi, nb: xe.length * Math.round(+EC.par_niveau || 4), lu: 0.61, forme: 'chevron', parElt: Math.round(+EC.par_niveau || 4), nElt: xe.length, esp: +EC.esp_m }) : null;
-    const recap = {}; reps.forEach((b) => { recap[b.phi] = recap[b.phi] || { phi: b.phi, ml: 0, kg: 0 }; recap[b.phi].ml += b.nb * b.lu; recap[b.phi].kg += b.kg; });
+    const repE = (EC.actif && xe.length) ? add({ role: 'ecarteurs', des: 'Écarteurs', phi: +EC.phi, nb: xe.length * Math.round(+EC.par_niveau || 4), lu: 0.61, forme: 'chevron', ty: EC.type, parElt: Math.round(+EC.par_niveau || 4), nElt: xe.length, esp: +EC.esp_m }) : null;
+    reps.forEach((b) => { b.ty = b.ty === 'DX' ? 'DX' : 'HA'; });
+    const recap = {}; reps.forEach((b) => { const kk = b.ty + b.phi; recap[kk] = recap[kk] || { ty: b.ty, phi: b.phi, ml: 0, kg: 0 }; recap[kk].ml += b.nb * b.lu; recap[kk].kg += b.kg; });
     const kgTot = reps.reduce((s, b) => s + b.kg, 0), Vb = Math.PI * D * D / 4 * L, ratio = kgTot / Vb;
     const tubesRecap = {}; tubes.forEach((t) => { tubesRecap[t.d] = tubesRecap[t.d] || { d: t.d, n: 0, ml: 0 }; tubesRecap[t.d].n++; tubesRecap[t.d].ml += lTube; });
 
@@ -195,7 +196,7 @@
     if (fv > 32) warns.push('Diamètre supérieur à HA32.');
     const nGal = Math.ceil(L / 3) * 4;
 
-    const res = { E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, xe, repE, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
+    const res = { tv: V.type === 'DX' ? 'DX' : 'HA', E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, xe, repE, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
     res.scenes = errs.length ? [] : [elevation(res), coupe(res), barre(res)];
     res.json = toJSON(res);
     return res;
@@ -374,8 +375,8 @@
         cerces_montage: { nombre: r.xm.length, diametre_moyen_m: r2(2 * r.rm) },
         tubes: r.tubes.map((t) => ({ id: t.id, diametre_mm: t.d, longueur_m: r2(r.lTube) })),
         galets: { nombre: r.nGal, regle: '4 par niveau, un niveau tous les 3 m' },
-        nomenclature: r.reps.map((b) => ({ rep: b.rep, designation: b.des, phi: b.phi, forme: b.forme, nombre: b.nb, longueur_m: b.lu, poids_kg: Math.round(b.kg * 10) / 10 })),
-        recap: Object.values(r.recap).sort((a, b) => a.phi - b.phi).map((x) => ({ phi: x.phi, ml: Math.round(x.ml * 10) / 10, kg: Math.round(x.kg * 10) / 10 })),
+        nomenclature: r.reps.map((b) => ({ rep: b.rep, designation: b.des, type: b.ty, phi: b.phi, forme: b.forme, nombre: b.nb, longueur_m: b.lu, poids_kg: Math.round(b.kg * 10) / 10 })),
+        recap: Object.values(r.recap).sort((a, b) => a.ty.localeCompare(b.ty) || a.phi - b.phi).map((x) => ({ type: x.ty, phi: x.phi, ml: Math.round(x.ml * 10) / 10, kg: Math.round(x.kg * 10) / 10 })),
         poids_total_kg: Math.round(r.kgTot * 10) / 10, volume_beton_m3: Math.round(r.Vb * 100) / 100, ratio_kg_m3: Math.round(r.ratio),
         verifications: { avertissements: r.warns, conformes: r.oks },
       },
@@ -421,7 +422,7 @@
     r.reps.forEach((b) => row([String(b.rep), b.des, String(b.phi), String(b.nb), fr(b.lu), fr(b.nb * b.lu), fr(b.kg, 1)]));
     y -= h;
     row(['', 'RECAPITULATIF', 'HA', '', '', 'ml', 'kg']);
-    Object.values(r.recap).sort((a, b) => a.phi - b.phi).forEach((x) => row(['', '', String(x.phi), '', '', fr(x.ml, 1), fr(x.kg, 1)]));
+    Object.values(r.recap).sort((a, b) => a.phi - b.phi).forEach((x) => row(['', '', x.ty + x.phi, '', '', fr(x.ml, 1), fr(x.kg, 1)]));
     row(['', 'TOTAL', '', '', '', '', fr(r.kgTot, 1)]);
     row(['', 'Volume beton ' + fr(r.Vb) + ' m3 - ratio ' + Math.round(r.ratio) + ' kg/m3', '', '', '', '', '']);
     y -= h;

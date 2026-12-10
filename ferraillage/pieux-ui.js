@@ -39,7 +39,8 @@
   }
   /* Saisie compacte : tout tient sans défilement */
   const inp = (p, u, step, off) => `<span class="num${off ? ' off' : ''}"><input type="number" data-p="${p}" data-t="${/n_cerces|\.n$|n_barres|diametre_mm|_phi$/.test(p) ? 'int' : 'num'}" value="${get(p)}" step="${step || 1}" min="0">${u ? `<span>${u}</span>` : ''}</span>`;
-  const ha = (p, off) => `<span class="num${off ? ' off' : ''}"><select data-p="${p}" data-t="int">${HA.map((h) => `<option value="${h}"${+get(p) === h ? ' selected' : ''}>HA${h}</option>`).join('')}</select></span>`;
+  const ha = (p, off) => { const tp = p.replace(/phi$/, 'type'), ty = get(tp) === 'DX' ? 'DX' : 'HA', cur = ty + get(p);
+    return `<span class="num${off ? ' off' : ''}"><select data-p="${p}" data-t="hadx">${['HA', 'DX'].map((t) => `<optgroup label="${t === 'HA' ? 'Haute adhérence' : 'Acier doux'}">` + (t === 'HA' ? HA : HA.concat([30]).sort((a, b) => a - b)).map((h) => `<option value="${t}${h}"${cur === t + h ? ' selected' : ''}>${t}${h}</option>`).join('') + '</optgroup>').join('')}</select></span>`; };
   const seg = (p, opts, cur, t) => `<span class="seg" data-p="${p}" data-t="${t || 'int'}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(cur) === String(v) ? 'on' : ''}">${l}</button>`).join('')}</span>`;
   const cell = (l, html, cls) => `<div class="f${cls ? ' ' + cls : ''}"><label>${l}</label>${html}</div>`;
   function renderForm() {
@@ -62,6 +63,7 @@
   }
   function onChange(el, val) {
     const p = el.dataset.p, t = el.dataset.t;
+    if (t === 'hadx') { set(p, +val.slice(2)); set(p.replace(/phi$/, 'type'), val.slice(0, 2)); E = P.normalise(E); save(); run(); return; }
     if (t === 'fagot') { E.ferraillage_vertical.fagot = +val > 0; if (+val > 0) E.ferraillage_vertical.barres_par_fagot = +val; save(); renderForm(); run(); return; }
     let v = t === 'bool' ? val === '1' : t === 'int' ? Math.round(+val) : +val;
     if (t !== 'bool' && !isFinite(v)) return;
