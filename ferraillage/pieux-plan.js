@@ -16,9 +16,9 @@
   const fr = PZ.fr;
   const f3 = (x) => (Math.round(x * 1000) / 1000).toFixed(3);
 
-  const FORMATS = { A3: [420, 297], A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
-  const FORDER = ['A3', 'A2', 'A1', 'A0'];
-  const ISO3098 = { A0: [3.5, 5, 7], A1: [2.5, 3.5, 5], A2: [2.5, 3.5, 5], A3: [2.5, 3.5, 5] };
+  const FORMATS = { A2: [594, 420], A1: [841, 594], A0: [1189, 841] };
+  const FORDER = ['A2', 'A1', 'A0'];
+  const ISO3098 = { A0: [3.5, 5, 7], A1: [2.5, 3.5, 5], A2: [2.5, 3.5, 5] };
   const CAP = 0.716, MARG = { l: 20, r: 10, t: 10, b: 10 }, CART = [210, 297];
 
   /* Calques (nom, couleur AutoCAD) — noms des plans KLE ; jamais de jaune */
@@ -441,42 +441,57 @@
     if (r.repH) dts.push(['ARMATURES DE LEVAGE', 'l']);
     return { cps, dts };
   }
+  /* Mise en page des plans du Composer : feuille paysage, cadre (marge de reliure 20 mm), colonne de droite de 210 mm
+     réservée au NOTA (en haut) et au cartouche A4 (en bas) ; chaque vue à la plus grande échelle normalisée qui tient ;
+     coupes et détails jamais en dessous de 1/50 ; format automatique = le plus petit qui garde les échelles lisibles. */
+  const ELS = [10, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200, 250];
+  const SECS = [5, 10, 20, 25, 30, 40, 50];
+  const GAP = 6;
+  function fitFmt(r, f, opt) {
+    const [N, T, H] = ISO3098[f]; TX = { N, T, H };
+    const [FW, FH] = FORMATS[f], FX0 = 20, FY0 = 10, FX1 = FW - 10, FY1 = FH - 10, xr = FX1 - CART[0];
+    const mx0 = FX0 + 4, my0 = FY0 + 4, mx1 = xr - GAP, my1 = FY1 - 4, W = mx1 - mx0, Hm = my1 - my0, it = itemsOf(r);
+    const ns = nomenSize(r), nf = Math.max(1, TX.N / 2.5), nw = ns[0] * nf, nh = ns[1] * nf;
+    if (nh > Hm || nw > W) return null;
+    let best = null;
+    (opt.scale ? [+opt.scale] : ELS).forEach((s) => {
+      const k = 1000 / s, e = elevExt(r, k), ew = (e.xl + e.xr) * k + barW(r) + 10, eh = (e.ytop - e.ybot) * k + 16;
+      if (eh > Hm) return;
+      SECS.forEach((s2) => {
+        if (s2 > Math.max(s, 10)) return;                   // coupes au moins à l'échelle de l'élévation
+        const k2 = 1000 / s2, [cw, ch] = coupeSize(r, k2), [lw, lh] = levageSize(r, k2), colW = Math.max(cw, lw) + 8, rowH = Math.max(ch, lh) + 18;
+        ['droite', 'dessous'].forEach((mode) => {
+          const Hc = mode === 'dessous' ? Hm - nh - GAP : Hm, perCol = Math.floor(Hc / rowH); if (perCol < 1) return;
+          const nc1 = Math.ceil(it.cps.length / perCol), nc2 = Math.ceil(it.dts.length / perCol), bw = (nc1 + nc2) * colW;
+          if (mode === 'droite' && ew + GAP + bw + GAP + nw > W) return;
+          if (mode === 'dessous' && ew + GAP + Math.max(bw, nw) > W) return;
+          const score = Math.log(s) + 1.2 * Math.log(s2) + (mode === 'dessous' ? 0.01 : 0);
+          if (!best || score < best.score) best = { s, s2, f, k, k2, FW, FH, FX0, FY0, FX1, FY1, xr, mx0, my0, mx1, my1, colW, rowH, perCol, nc1, nc2, nf, nw, nh, e, ew, eh, score, mode, rowsUsed: Math.min(perCol, Math.max(it.cps.length, it.dts.length)), TX: { N, T, H } };
+        });
+      });
+    });
+    return best;
+  }
   function layout(r, opt) {
     opt = opt || {};
-    const scales = opt.scale ? [+opt.scale] : [25, 50], fmts = opt.format ? [opt.format] : FORDER, it = itemsOf(r);
-    let best = null;
-    scales.forEach((s) => fmts.forEach((f) => {
-      const [N, T, H] = ISO3098[f]; TX = { N, T, H };
-      const k = 1000 / s, s2 = s === 50 ? 20 : 10, k2 = 1000 / s2, e = elevExt(r, k);
-      const ew = (e.xl + e.xr) * k + barW(r) + 10, eh = (e.ytop - e.ybot) * k + 16;
-      const [cw, ch] = coupeSize(r, k2), [lw, lh] = levageSize(r, k2), ns = nomenSize(r), nf = Math.max(1, TX.N / 2.5);
-      const nw = ns[0] * nf, nh = ns[1] * nf, colW = Math.max(cw, lw) + 8, rowH = Math.max(ch, lh) + 18;
-      const [FW, FH] = FORMATS[f], x0 = MARG.l + 6, y0 = MARG.t + 6, xR = FW - MARG.r - 6, yB = FH - MARG.b - 6;
-      const cxC = FW - MARG.r - CART[0], cyN = FH - MARG.b - CART[1] - NOTA_H();
-      if (eh > yB - y0) return;
-      const avail = yB - y0, perCol = Math.max(1, Math.floor(avail / rowH));
-      const nc1 = Math.ceil(it.cps.length / perCol), nc2 = Math.ceil(it.dts.length / perCol);
-      const gx = x0 + ew + 8, xn = gx + (nc1 + nc2) * colW + 6;
-      // nomenclature à droite des colonnes, au-dessus du cartouche si elle le chevauche
-      const overC = xn + nw > cxC - 4;
-      if (xn + nw > xR) return;
-      if (overC && y0 + nh > cyN - 4) return;
-      // colonnes de coupes : ne pas descendre sur le cartouche
-      const colsEnd = gx + (nc1 + nc2) * colW;
-      if (colsEnd > cxC - 4 && y0 + perCol * rowH > cyN - 4) return;
-      const score = FORDER.indexOf(f) + (s === 50 ? 1.3 : 0);
-      if (!best || score < best.score) best = { s, s2, f, k, k2, FW, FH, gx, colW, rowH, perCol, nc1, nomPos: [xn, y0], nf, e, ew, eh, score, TX: { N, T, H } };
-    }));
-    if (!best) { const f = 'A0', s = 50; const [N, T, H] = ISO3098[f]; TX = { N, T, H }; const k = 20, k2 = 50, e = elevExt(r, k); best = { s, s2: 20, f, k, k2, FW: 1189, FH: 841, gx: 300, colW: 150, rowH: 150, perCol: 5, nc1: 1, nomPos: [620, 20], nf: 1.4, e, ew: (e.xl + e.xr) * k, eh: 0, score: 99, TX: { N, T, H }, forced: true }; }
-    return best;
+    if (opt.format && FORMATS[opt.format]) { const L = fitFmt(r, opt.format, opt); if (L) return L; }
+    const ref = fitFmt(r, 'A0', opt);
+    if (ref && !opt.format) for (const f of ['A2', 'A1']) {
+      const L = fitFmt(r, f, opt);
+      if (L && L.s <= Math.max(ref.s, 100) && L.s2 <= Math.max(ref.s2, 50)) return L;
+    }
+    if (ref) return ref;
+    const L = fitFmt(r, 'A0', {}) ; if (L) return L;
+    const [N, T, H] = ISO3098.A0; TX = { N, T, H }; const k = 4, e = elevExt(r, k);
+    return { s: 250, s2: 50, f: 'A0', k, k2: 20, FW: 1189, FH: 841, FX0: 20, FY0: 10, FX1: 1179, FY1: 831, xr: 969, mx0: 24, my0: 14, mx1: 963, my1: 827, colW: 150, rowH: 150, perCol: 5, nc1: 1, nc2: 1, nf: 1.4, nw: 252, nh: 400, e, ew: (e.xl + e.xr) * k + barW(r) + 10, eh: 0, TX: { N, T, H }, forced: true };
   }
 
   function planche(r, meta, opt, logos) {
     if (r.errs.length) return null;
     const Lt = layout(r, opt); TX = Lt.TX;
-    const pen = Pen(), { FW, FH, k, k2, s, s2 } = Lt, x0 = MARG.l + 6, y0 = MARG.t + 6, regions = {};
-    pen.line([[MARG.l, MARG.t], [FW - MARG.r, MARG.t], [FW - MARG.r, FH - MARG.b], [MARG.l, FH - MARG.b], [MARG.l, MARG.t]], 'KLE-Cadre', 0.7);
-    // élévation
+    const pen = Pen(), { FW, FH, k, k2, s, s2 } = Lt, x0 = Lt.mx0, y0 = Lt.my0, regions = {};
+    pen.line([[Lt.FX0, Lt.FY0], [Lt.FX1, Lt.FY0], [Lt.FX1, Lt.FY1], [Lt.FX0, Lt.FY1], [Lt.FX0, Lt.FY0]], 'KLE-Cadre', 0.7);
+    // élévation et barre verticale (même échelle)
     const e = Lt.e, oxE = x0 + e.xl * k, oyE = y0 + 16 + e.ytop * k;
     titre(pen, oxE, y0 + TX.T, 'COUPE-ELEVATION', s);
     elevation(pen, r, k, oxE, oyE);
@@ -484,10 +499,10 @@
     titre(pen, oxB + (r.tronB ? 23 : 0), y0 + TX.T, 'BARRE VERTICALE', s);
     barreSeule(pen, r, k, oxB, oyE);
     regions.elev = [x0 - 2, y0 - 2, Lt.ew + 4, Lt.eh + 4];
-    // coupes rangées à la verticale (1re colonne), détails dans la colonne voisine
-    const it = itemsOf(r);
+    // coupes rangées à la verticale, détails dans la colonne voisine
+    const it = itemsOf(r), gx = x0 + Lt.ew + GAP + (Lt.mode === 'dessous' ? Math.max(0, (Lt.nw - (Lt.nc1 + Lt.nc2) * Lt.colW) / 2) : 0);
     const put = (t, kind, z, col, row) => {
-      const bx = Lt.gx + col * Lt.colW, by = y0 + row * Lt.rowH, cx = bx + Lt.colW / 2;
+      const bx = gx + col * Lt.colW, by = y0 + row * Lt.rowH, cx = bx + Lt.colW / 2;
       titre(pen, cx, by + TX.T, t, s2);
       if (kind !== 'c') pen.text([cx, by + TX.T + TX.N * 3.6], TX.N * 0.85, '-DETAIL-', 'KLE-Texte', { a: 'middle' });
       const cy = by + 18 + (Lt.rowH - 18) / 2 - 4;
@@ -495,18 +510,18 @@
     };
     it.cps.forEach(([t, kd, z], i) => put(t, kd, z, Math.floor(i / Lt.perCol), i % Lt.perCol));
     it.dts.forEach(([t, kd], i) => put(t, kd, null, Lt.nc1 + Math.floor(i / Lt.perCol), i % Lt.perCol));
-    regions.coupes = [Lt.gx - 2, y0 - 2, (Lt.nc1 + Math.ceil(it.dts.length / Lt.perCol)) * Lt.colW + 4, Math.min(Lt.perCol, Math.max(it.cps.length, it.dts.length)) * Lt.rowH + 4];
-    // nomenclature
-    const [nx, ny] = Lt.nomPos, ns = nomenclature(pen, r, nx, ny, Lt.nf);
+    regions.coupes = [gx - 2, y0 - 2, (Lt.nc1 + Lt.nc2) * Lt.colW + 4, Math.min(Lt.perCol, Math.max(it.cps.length, it.dts.length)) * Lt.rowH + 4];
+    // nomenclature, calée à droite de la zone de dessin
+    const nx = Lt.mode === 'dessous' ? gx : Lt.mx1 - Lt.nw, ny = Lt.mode === 'dessous' ? y0 + Lt.rowsUsed * Lt.rowH + GAP : y0, ns = nomenclature(pen, r, nx, ny, Lt.nf);
     regions.nomen = [nx - 3, ny - 3, ns.w + 6, ns.h + 6];
-    // NOTA et cartouche A4 (vide, titre au centre)
-    const m = Object.assign({}, meta), cxC = FW - MARG.r - CART[0], cyC = FH - MARG.b - CART[1], nh = NOTA_H();
-    pen.line([[cxC, cyC - nh], [cxC + CART[0], cyC - nh], [cxC + CART[0], cyC], [cxC, cyC], [cxC, cyC - nh]], 'KLE-Cartouche', 0.5);
-    pen.text([cxC + 3, cyC - nh + TX.N / CAP * 1.35], TX.N, 'NOTA :', 'KLE-Cartouche', { bold: true, ul: true });
-    String(m.nota || notaDefaut(r)).split('\n').slice(0, 5).forEach((l, i) => pen.text([cxC + 3, cyC - nh + TX.N / CAP * (2.75 + i * 1.55)], TX.N, l, 'KLE-Cartouche'));
-    pen.line([[cxC, cyC], [cxC + CART[0], cyC], [cxC + CART[0], cyC + CART[1]], [cxC, cyC + CART[1]], [cxC, cyC]], 'KLE-Cartouche', 0.7);
+    // NOTA (cadre propre, en haut de la colonne de droite) et cartouche A4 vide (titre au centre, en bas)
+    const m = Object.assign({}, meta), cx = Lt.xr, nh = NOTA_H(), cyC = Lt.FY1 - CART[1];
+    pen.line([[cx, Lt.FY0], [cx + CART[0], Lt.FY0], [cx + CART[0], Lt.FY0 + nh], [cx, Lt.FY0 + nh], [cx, Lt.FY0]], 'KLE-Cartouche', 0.5);
+    pen.text([cx + 3, Lt.FY0 + TX.N / CAP * 1.35], TX.N, 'NOTA :', 'KLE-Cartouche', { bold: true, ul: true });
+    String(m.nota || notaDefaut(r)).split('\n').slice(0, 5).forEach((l, i) => pen.text([cx + 3, Lt.FY0 + TX.N / CAP * (2.75 + i * 1.55)], TX.N, l, 'KLE-Cartouche'));
+    pen.line([[cx, cyC], [cx + CART[0], cyC], [cx + CART[0], cyC + CART[1]], [cx, cyC + CART[1]], [cx, cyC]], 'KLE-Cartouche', 0.7);
     const tl = String(m.titre || 'PIEUX — FERRAILLAGE').split('\n');
-    tl.forEach((l, i) => pen.text([cxC + CART[0] / 2, cyC + CART[1] / 2 + (i - (tl.length - 1) / 2) * TX.H * 1.8 + TX.H / 2], TX.H, l, 'KLE-Cartouche', { a: 'middle', bold: true }));
+    tl.forEach((l, i) => pen.text([cx + CART[0] / 2, cyC + CART[1] / 2 + (i - (tl.length - 1) / 2) * TX.H * 1.8 + TX.H / 2], TX.H, l, 'KLE-Cartouche', { a: 'middle', bold: true }));
     regions.sheet = [0, 0, FW, FH];
     return { FW, FH, s, s2, f: Lt.f, prims: pen.P, regions, meta: m };
   }
