@@ -192,7 +192,7 @@
     const nGal = Math.ceil(L / 3) * 4;
 
     const res = { E, D, L, ep, c, R, rc, rv, rm, k, np, fv, nt, lr, s, tronA, tronB, pos, zones, xm, xh, tubes, lTube, reps, repV, repZ, repM, repH, recap, kgTot, Vb, ratio, tubesRecap, errs, warns, oks, nGal, xArase, xPointe, xTop, xBot, Lt };
-    res.scenes = errs.length ? [] : [elevation(res), coupe(res)];
+    res.scenes = errs.length ? [] : [elevation(res), coupe(res), barre(res)];
     res.json = toJSON(res);
     return res;
   }
@@ -256,6 +256,30 @@
     const sa = ep + Math.min(r.L * 0.3, 4);
     [[-R - 0.25, -R - 0.6], [R + 0.25, R + 0.6]].forEach(([a, b]) => S.line([[a, Y(sa)], [b, Y(sa)]], 'COUPE'));
     S.text([-R - 0.45, Y(sa) + 0.08], 'A', { bold: true, a: 'middle' }).text([R + 0.45, Y(sa) + 0.08], 'A', { bold: true, a: 'middle' });
+    return S;
+  }
+
+  /* ───────── Barre verticale seule (détail) ───────── */
+  function barre(r) {
+    const th = Math.max(0.20, Math.min(0.50, (r.ep + r.L) / 45));
+    const S = Scene('BARRE VERTICALE', th), Y = (s) => -s, off = Math.max(0.06, th * 0.35);
+    const cols = r.tronB ? [['A', r.tronA, 0], ['B', r.tronB, th * 9]] : [['', r.tronA, 0]];
+    cols.forEach(([g, tr, x0]) => {
+      tr.forEach((t, j) => {
+        const x = x0 + (j % 2 ? off : 0), sa = r.xTop + t.a, sb = sa + t.l;
+        S.line([[x, Y(sa)], [x, Y(sb)]], 'HA' + r.fv, 'bar');
+        S.dimV(Y(sa), Y(sb), x0 + off + th * 2.2 + (j % 2) * th * 1.8, fr(t.l));
+        S.bubble([x, Y(sa + t.l * 0.5)], [x0 - th * 2.2, Y(sa + t.l * 0.5) + th], t.v.b.rep, 'HA' + r.fv, 'L');
+        if (j > 0) S.text([x0 + off + th * 0.4, Y(sa + r.lr / 2) - th * 0.3], 'l0=' + fr(r.lr), { h: th * 0.7, ly: 'COTATION', it: true });
+      });
+      if (g) S.text([x0, th * 1.2], 'Barres ' + g, { a: 'middle', it: true, h: th * 0.85 });
+      // niveaux de repère
+      [[0, 'Dessus semelle'], [r.ep, 'Arase'], [r.xPointe, 'Pointe']].forEach(([s0, l]) => {
+        S.line([[x0 - th * 0.8, Y(s0)], [x0 + off + th * 0.8, Y(s0)]], 'COTATION', 'thin');
+        if (!g || g === 'A') S.text([x0 - th * 1.0, Y(s0) - th * 0.35], l, { a: 'end', h: th * 0.75, it: true });
+      });
+    });
+    S.dimV(Y(r.xTop), Y(r.xBot), (r.tronB ? th * 9 : 0) + off + th * 6, 'Lt = ' + fr(r.Lt));
     return S;
   }
 
@@ -375,12 +399,14 @@
     });
     const [ex0, ey0, ex1, ey1] = bbox(r.scenes[0]);
     ent(r.scenes[0], 0, 0, 1);
-    const [cx0, cy0, cx1, cy1] = bbox(r.scenes[1]), sc = 2.5;   // coupe A-A agrandie ×2,5, à droite de l'élévation
-    const oxC = ex1 + 2 - cx0 * sc, oyC = ey1 - 1 - cy1 * sc;
+    const [bx0, , bx1] = bbox(r.scenes[2]), oxB = ex1 + 2 - bx0;   // barre verticale seule, à droite de l'élévation
+    ent(r.scenes[2], oxB, 0, 1);
+    const [cx0, cy0, cx1, cy1] = bbox(r.scenes[1]), sc = 2.5;   // coupe A-A agrandie ×2,5, à droite
+    const oxC = oxB + bx1 + 2 - cx0 * sc, oyC = ey1 - 1 - cy1 * sc;
     ent(r.scenes[1], oxC, oyC, sc);
     // titres
     const T = (x, y, s, h) => { p(0, 'TEXT'); p(8, '1-TEXTE'); p(10, x.toFixed(3)); p(20, y.toFixed(3)); p(40, h); p(1, uni(s)); };
-    T(ex0, ey1 + 0.8, 'ELEVATION DU PIEU', 0.35); T(oxC + cx0 * sc, oyC + cy1 * sc + 0.5, 'COUPE A-A', 0.35);
+    T(ex0, ey1 + 0.8, 'ELEVATION DU PIEU', 0.35); T(oxB + bx0, ey1 + 0.8, 'BARRE VERTICALE', 0.35); T(oxC + cx0 * sc, oyC + cy1 * sc + 0.5, 'COUPE A-A', 0.35);
     // nomenclature
     let y = 0, x0 = oxC + cx1 * sc + 3;
     const h = 0.18, col = [0, 0.8, 5.6, 6.6, 7.6, 8.9, 10.4, 11.9];
