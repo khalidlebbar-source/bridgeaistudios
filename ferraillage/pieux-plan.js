@@ -23,7 +23,7 @@
 
   /* Calques (nom, couleur AutoCAD) — noms des plans KLE ; jamais de jaune */
   const ACI_HA = { 6: 1, 8: 30, 10: 3, 12: 4, 14: 22, 16: 6, 20: 7, 25: 8, 32: 9, 40: 5 };
-  const LAYERS = [['KLE-Ligne Vue', 7], ['KLE-Cotation', 1], ['KLE-Texte', 7], ['KLE-Ligne-axe', 6], ['ADFER-REPERAGE', 7], ['ADFER-FAUX_REPERES', 1],
+  const LAYERS = [['KLE-Ligne_Vue', 7], ['KLE-Cotation', 1], ['KLE-Texte', 7], ['KLE-Ligne-axe', 6], ['ADFER-REPERAGE', 7], ['ADFER-FAUX_REPERES', 1],
     ['ADFER-COT_ACIERS', 8], ['ADFER-NOMENC', 7], ['A-Cot', 1], ['A-Rep-Section', 6], ['KLE-Cartouche', 7], ['KLE-Cadre', 7]]
     .concat([6, 8, 10, 12, 14, 16, 20, 25, 32, 40].map((d) => ['ADFER-ACIERS__HA' + d, ACI_HA[d]])).concat([6, 8, 10, 12, 14, 16, 20, 25, 30, 32, 40].map((d) => ['ADFER-ACIERS__DX' + d, { 6: 1, 8: 11, 10: 12, 12: 12, 14: 13, 16: 13, 20: 14, 25: 14, 30: 15, 32: 15, 40: 16 }[d]]));
   const LCOL = { 'KLE-Cotation': '#d22b2b', 'ADFER-FAUX_REPERES': '#d22b2b', 'A-Cot': '#d22b2b', 'A-Rep-Section': '#a656a6', 'KLE-Ligne-axe': '#a656a6' };
@@ -128,11 +128,11 @@
     const V = Vue(pen, k, ox, oy), R = r.R, ep = r.ep, sP = r.ep + r.L, Y = (s) => -s, m = 1 / k;
     const W = R + Math.max(0.75, r.D * 0.75), rb = TX.T * 1.05 * m;
     // semelle (partielle) : dessus, arase, bords interrompus
-    V.line([[-W, 0], [W, 0]], 'KLE-Ligne Vue', 0.35).line([[-W, Y(ep)], [-R, Y(ep)]], 'KLE-Ligne Vue', 0.35).line([[R, Y(ep)], [W, Y(ep)]], 'KLE-Ligne Vue', 0.35);
-    [-W, W].forEach((x) => V.line([[x, 0.15], [x, Y(ep) - 0.15]], 'KLE-Ligne Vue', 0.18, { dash: '6 3' }));
+    V.line([[-W, 0], [W, 0]], 'KLE-Ligne_Vue', 0.35).line([[-W, Y(ep)], [-R, Y(ep)]], 'KLE-Ligne_Vue', 0.35).line([[R, Y(ep)], [W, Y(ep)]], 'KLE-Ligne_Vue', 0.35);
+    [-W, W].forEach((x) => V.line([[x, 0.15], [x, Y(ep) - 0.15]], 'KLE-Ligne_Vue', 0.18, { dash: '6 3' }));
     // fût du pieu, angles inférieurs arrondis
     const rc = Math.min(0.15, R * 0.25), arc = (cx, cy, a0, a1) => { const o = []; for (let i = 0; i <= 8; i++) { const t = a0 + (a1 - a0) * i / 8; o.push([cx + rc * Math.cos(t), cy + rc * Math.sin(t)]); } return o; };
-    V.line([[-R, Y(ep)], [-R, Y(sP) + rc]].concat(arc(-R + rc, Y(sP) + rc, Math.PI, 1.5 * Math.PI), arc(R - rc, Y(sP) + rc, 1.5 * Math.PI, 2 * Math.PI), [[R, Y(ep)]]), 'KLE-Ligne Vue', 0.35);
+    V.line([[-R, Y(ep)], [-R, Y(sP) + rc]].concat(arc(-R + rc, Y(sP) + rc, Math.PI, 1.5 * Math.PI), arc(R - rc, Y(sP) + rc, 1.5 * Math.PI, 2 * Math.PI), [[R, Y(ep)]]), 'KLE-Ligne_Vue', 0.35);
     // barres verticales : une par face (A à droite, B à gauche en cas d'alternance), tronçons et recouvrements
     const xv = r.rv, dv = r.fv / 1000, cr = 0.04, lc = 0.15;
     const drawSide = (tr, sg) => tr.forEach((t, j) => {
@@ -214,7 +214,7 @@
   function coupeSize(r, k2) { const R = r.R * k2; return [2 * R + 64, 2 * R + 26]; }
   function coupe(pen, r, k2, cx, cy, z, opts) {
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, fz = z ? z.phi : 12, rcz = R - r.c - fz / 2000;
-    V.circ([0, 0], R, 'KLE-Ligne Vue', 0.35);
+    V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     const lyz = 'ADFER-ACIERS__' + (z ? z.ty : 'HA') + fz;
     V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: barCol }).circ([0, 0], Math.max(rcz - fz / 2000, 0), lyz, 0.13, { col: barCol });
     const fv = r.fv / 1000;
@@ -240,7 +240,7 @@
   }
   function tubesDetail(pen, r, k2, cx, cy) {
     const V = Vue(pen, k2, cx, cy), R = r.R, m = 1 / k2, zz = (r.zones.find((z) => z.id === 'courante') || r.zones[0] || { phi: 12, ty: 'HA' }), fz = zz.phi, rcz = R - r.c - fz / 2000, lyz = 'ADFER-ACIERS__' + (zz.ty || 'HA') + fz;
-    V.circ([0, 0], R, 'KLE-Ligne Vue', 0.35);
+    V.circ([0, 0], R, 'KLE-Ligne_Vue', 0.35);
     V.circ([0, 0], rcz + fz / 2000, lyz, 0.13, { col: barCol }).circ([0, 0], rcz - fz / 2000, lyz, 0.13, { col: barCol });
     r.pos.forEach((p) => V.disc([r.rv * Math.cos(p.th), r.rv * Math.sin(p.th)], Math.max(r.fv / 2000 * k2, 0.6), 'ADFER-ACIERS__' + r.tv + r.fv, '#a9adb5'));
     const fm = +r.E.cerces_montage.phi / 1000;
@@ -249,8 +249,8 @@
     const n = r.tubes.length;
     V.circ([0, 0], 0.12 * R, 'A-Cot', 0.13, { col: '#d22b2b' });
     r.tubes.forEach((t, i) => {
-      V.line([[0, 0], t.c], 'KLE-Ligne Vue', 0.1, { col: '#a9adb5' });
-      V.circ(t.c, t.d / 2000, 'KLE-Ligne Vue', 0.3).circ(t.c, t.d / 2000 * 0.82, 'KLE-Ligne Vue', 0.13);
+      V.line([[0, 0], t.c], 'KLE-Ligne_Vue', 0.1, { col: '#a9adb5' });
+      V.circ(t.c, t.d / 2000, 'KLE-Ligne_Vue', 0.3).circ(t.c, t.d / 2000 * 0.82, 'KLE-Ligne_Vue', 0.13);
       if (n > 1) { const am = t.th + Math.PI / n, ra = 0.26 * R; V.text([ra * Math.cos(am), ra * Math.sin(am) - TX.N * 0.35 * m], TX.N, Math.round(360 / n) + '°', 'KLE-Texte', { a: 'middle' }); }
     });
     // légendes rouges (A-Cot) : une par diamètre de tube, et cerce de montage
@@ -275,7 +275,7 @@
     for (let i = 0; i < nv; i++) { const x = -w + 2 * w * i / (nv - 1); V.bar([[x, h / 2], [x, -h / 2]], r.tv + r.fv); }
     const ys = []; for (let y = h / 2 - 0.05; y > -h / 2; y -= 0.10) ys.push(y);
     ys.forEach((y) => V.bar([[-w - 0.03, y], [w + 0.03, y]], fz));
-    V.line([[-w - 0.06, h / 2 + 0.02], [-w - 0.06, -h / 2 - 0.02]], 'KLE-Ligne Vue', 0.25).line([[w + 0.06, h / 2 + 0.02], [w + 0.06, -h / 2 - 0.02]], 'KLE-Ligne Vue', 0.25);
+    V.line([[-w - 0.06, h / 2 + 0.02], [-w - 0.06, -h / 2 - 0.02]], 'KLE-Ligne_Vue', 0.25).line([[w + 0.06, h / 2 + 0.02], [w + 0.06, -h / 2 - 0.02]], 'KLE-Ligne_Vue', 0.25);
     // crochet en U renversé (rep crochets)
     if (r.repH) {
       const b = 0.25, leg = Math.min(h * 0.85, Math.max(0.3, (r.repH.lu - b) / 2)), d = r.repH.phi, y0 = h / 2 - 0.12;
