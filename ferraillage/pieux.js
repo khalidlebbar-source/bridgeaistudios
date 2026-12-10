@@ -22,9 +22,9 @@
     ferraillage_vertical: { type: 'HA', phi: 25, n_barres: 16, fagot: false, barres_par_fagot: 2, recouvrement_alterne: false },
     cerces: {
       dans_semelle: { actif: true, type: 'HA', phi: 12, n_cerces: 3 },
-      partie_haute: { type: 'HA', phi: 12, esp_cm: 10, longueur_zone: 3.00 },
+      partie_haute: { actif: true, type: 'HA', phi: 12, esp_cm: 10, longueur_zone: 3.00 },
       partie_courante: { type: 'HA', phi: 12, esp_cm: 20 },
-      partie_basse: { type: 'HA', phi: 12, esp_cm: 15, longueur_zone: 1.00 },
+      partie_basse: { actif: true, type: 'HA', phi: 12, esp_cm: 15, longueur_zone: 1.00 },
     },
     cerces_montage: { type: 'HA', phi: 20, esp_m: 2.50 },
     crochets_levage: { actif: true, type: 'HA', phi: 16, n: 6, longueur_dev: 2.25 },
@@ -95,12 +95,12 @@
     const V = E.ferraillage_vertical, C = E.cerces, M = E.cerces_montage, H = E.crochets_levage;
     const fv = +V.phi, k = V.fagot ? Math.max(2, Math.min(3, +V.barres_par_fagot || 2)) : 1, np = Math.max(3, Math.round(+V.n_barres || 0));
     const fc = +C.partie_courante.phi, fh = +C.partie_haute.phi, fb = +C.partie_basse.phi, fs = +C.dans_semelle.phi, fm = +M.phi;
-    const fcMax = Math.max(fc, fh, fb);
+    const fcMax = Math.max(fc, C.partie_haute.actif === false ? 0 : fh, C.partie_basse.actif === false ? 0 : fb);
     const errs = [], warns = [], oks = [];
 
     if (!(D > 0.2) || !(L > 1) || !(ep > 0.2)) errs.push('Diamètre, longueur ou épaisseur de semelle incorrects.');
     if (!(c > 0.02 && c < D / 4)) errs.push('Enrobage incorrect.');
-    const Lh = Math.max(0, +C.partie_haute.longueur_zone || 0), Lb = Math.max(0, +C.partie_basse.longueur_zone || 0);
+    const Lh = C.partie_haute.actif === false ? 0 : Math.max(0, +C.partie_haute.longueur_zone || 0), Lb = C.partie_basse.actif === false ? 0 : Math.max(0, +C.partie_basse.longueur_zone || 0);
     if (Lh + Lb > L - c) errs.push('Les zones haute et basse dépassent la longueur du pieu.');
 
     /* Géométrie de la cage (x : 0 = dessus de semelle, croissant vers la pointe) */
@@ -136,7 +136,7 @@
       zones.push({ id: 'semelle', nom: 'Cerces dans la semelle', ty: C.dans_semelle.type, phi: fs, xs, a: xTop, b: xArase });
     }
     const eh = (+C.partie_haute.esp_cm) / 100, ec = (+C.partie_courante.esp_cm) / 100, eb = (+C.partie_basse.esp_cm) / 100;
-    const zh = [xArase + 0.05, xArase + Lh], zb = [xPointe - Lb, xBot - 0.05], zc = [zh[1], zb[0]];
+    const zh = [xArase + 0.05, xArase + Lh], zb = [xPointe - Lb, xBot - 0.05], zc = [Lh > 0 ? zh[1] : xArase + 0.05, Lb > 0 ? zb[0] : xBot - 0.05];
     if (Lh > 0) zones.push({ id: 'haute', nom: 'Cerces partie haute', ty: C.partie_haute.type, phi: fh, esp: eh, xs: xr(zh[0], zh[1], eh), a: xArase, b: zh[1] });
     if (zc[1] > zc[0]) zones.push({ id: 'courante', nom: 'Cerces partie courante', ty: C.partie_courante.type, phi: fc, esp: ec, xs: xr(zc[0], zc[1], ec).slice(Lh > 0 ? 1 : 0, Lb > 0 ? -1 : undefined), a: zc[0], b: zc[1] });
     if (Lb > 0) zones.push({ id: 'basse', nom: 'Cerces partie basse', ty: C.partie_basse.type, phi: fb, esp: eb, xs: xr(zb[0], zb[1], eb), a: zb[0], b: xPointe });
