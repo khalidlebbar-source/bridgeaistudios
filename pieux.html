@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ferraillage des pieux — BridgeAI Studios</title>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#0c0e14">
+<meta name="description" content="Plan de ferraillage d'un pieu foré : cage, tronçons et recouvrements, fagots, cerces par zone, cerces de montage, crochets de levage, tubes d'auscultation. Nomenclature, contrat JSON, export DXF.">
+<link rel="canonical" href="https://www.bridgeaistudios.com/pieux.html">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--ink:#0c0e14;--ink2:#1a1e2e;--gold:#c9a84c;--gold2:#e8c97a;--teal:#1ab8a0;--silver:#8892a4;--white:#fff;--border:rgba(255,255,255,.08);--border2:rgba(201,168,76,.35)}
+html,body{height:100%}
+body{font-family:'Outfit',sans-serif;background:radial-gradient(ellipse 80% 50% at 50% 0%,rgba(45,107,228,.12),transparent 70%),#0c0e14;color:var(--white);font-weight:300;display:flex;flex-direction:column;min-height:100vh}
+a{color:inherit;text-decoration:none}
+button,input,select{font-family:inherit;font-size:inherit;color:inherit}
+nav{position:sticky;top:0;z-index:100;padding:0 24px;border-bottom:1px solid var(--border);background:rgba(12,14,20,.96);flex:none}
+.nav-inner{display:flex;align-items:center;justify-content:space-between;height:56px;max-width:1880px;margin:0 auto;gap:16px}
+.nav-logo{font-family:'Cormorant Garamond',serif;font-size:20px;white-space:nowrap}.nav-logo span{color:var(--gold)}
+.nav-links{display:flex;gap:28px;list-style:none}
+.nav-links a{font-size:13px;color:var(--silver);letter-spacing:.04em;white-space:nowrap}
+.nav-links a:hover{color:#fff}.nav-links a.active{color:var(--gold)}
+.nav-back{font-size:13px;color:var(--silver)}.nav-back:hover{color:var(--gold)}
+.bar{flex:none;max-width:1928px;width:100%;margin:0 auto;padding:10px 24px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.bar h1{font-family:'Cormorant Garamond',serif;font-size:26px;font-weight:300;white-space:nowrap}
+.bar h1 em{color:var(--gold)}
+.bar h1 small{font-family:'Outfit',sans-serif;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold);margin-right:10px;vertical-align:middle}
+.tabs{display:inline-flex;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-left:auto}
+.tabs button{border:none;background:rgba(255,255,255,.03);padding:8px 14px;font-size:12.5px;color:var(--silver);cursor:pointer}
+.tabs button.on{background:rgba(201,168,76,.14);color:var(--gold2)}
+.act{display:flex;gap:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--gold);background:var(--gold);color:#0c0e14;font-size:13px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--gold2)}
+.btn.ghost{background:transparent;color:var(--gold2);border-color:var(--border2)}
+.btn.ghost:hover{background:rgba(201,168,76,.08)}
+main{flex:1;min-height:0;width:100%;max-width:1928px;margin:0 auto;padding:0 24px 12px;display:grid;grid-template-columns:400px minmax(0,1fr);gap:12px}
+.card{--white:#14171f;--silver:#5f6778;--gold:#a8842a;--gold2:#8a6b1f;--border:rgba(20,23,31,.09);background:#fff;color:#14171f;border-radius:14px;display:flex;flex-direction:column;min-height:0;min-width:0}
+.card-h{flex:none;display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid var(--border);min-height:44px}
+.card-h h3{font-size:11px;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--gold2);white-space:nowrap}
+.card-h small{font-size:11.5px;color:var(--silver);margin-left:auto}
+.form{flex:1;overflow:auto;padding:2px 14px 10px}
+details{border-bottom:1px solid var(--border)}
+summary{cursor:pointer;list-style:none;padding:9px 0 7px;font-size:10.5px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:#3b4150;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:15px;color:var(--gold)}
+details[open] summary::after{content:"−"}
+summary i{font-style:normal;font-weight:400;letter-spacing:0;text-transform:none;color:var(--silver);font-size:11px;margin-left:auto;margin-right:10px}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;padding-bottom:10px}
+.f{display:flex;flex-direction:column;gap:2px;min-width:0}
+.f.w{grid-column:span 2}
+.f label{font-size:11.5px;color:#3b4150;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.num{position:relative}
+.num input,.num select{width:100%;height:30px;padding:0 40px 0 9px;border:1px solid rgba(20,23,31,.16);border-radius:7px;background:#fff;font-variant-numeric:tabular-nums;font-size:13.5px;color:#c0262d}
+.num select{padding-right:6px}
+.num input:focus,.num select:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 3px rgba(168,132,42,.15)}
+.num span{position:absolute;right:8px;top:50%;transform:translateY(-50%);font-size:11px;color:var(--silver);pointer-events:none}
+.sw{grid-column:span 2;display:flex;gap:6px;align-items:center;font-size:12.5px}
+.sw .lbl{flex:1;color:#3b4150}
+.seg{display:inline-flex;border:1px solid rgba(20,23,31,.16);border-radius:8px;overflow:hidden}
+.seg button{border:none;background:#fff;padding:5px 11px;font-size:12px;color:#5f6778;cursor:pointer}
+.seg button.on{background:#14171f;color:#fff}
+.f.off{opacity:.35;pointer-events:none}
+.foot{flex:none;padding:8px 14px;border-top:1px solid var(--border);display:flex;gap:8px}
+.foot .btn{flex:1;justify-content:center;height:32px}
+.right{display:grid;grid-template-rows:minmax(0,1fr) auto;gap:12px;min-height:0}
+.pane{flex:1;min-height:0;overflow:auto;position:relative}
+.pane[hidden]{display:none}
+.draw{display:flex;align-items:center;justify-content:center;padding:10px;height:100%}
+.draw svg{display:block;max-width:100%;max-height:100%;width:100%;height:auto}
+#pCoupe svg{width:auto;height:100%}
+.msgs{flex:none;font-size:12px;line-height:1.5;padding:8px 14px;border-top:1px solid var(--border);background:#f8f6f0;border-radius:0 0 14px 14px;display:flex;flex-direction:column;gap:2px;max-height:120px;overflow:auto}
+.msgs .e{color:#b3261e}.msgs .w{color:#a14a00}.msgs .o{color:#0f8f7b}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.kpi{padding:8px 12px;border-radius:10px;background:#fff;color:#14171f}
+.kpi small{display:block;font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:#5f6778}
+.kpi b{font-family:'Cormorant Garamond',serif;font-size:23px;font-weight:400;color:#8a6b1f;white-space:nowrap}
+.kpi b i{font-family:'Outfit';font-style:normal;font-size:11px;color:#5f6778;margin-left:3px}
+table.nom{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums;border:2px solid #222}
+.nom th{background:#fff;font-weight:400;font-size:11px;border:1px solid #222;padding:5px 4px;position:sticky;top:0;z-index:1}
+.nom th.t{font-size:15px;padding:7px}
+.nom td{border:1px solid #222;padding:2px 6px;text-align:center;height:38px}
+.nom td.d{text-align:left}
+.nom td.r b{display:inline-grid;place-items:center;width:24px;height:24px;border:1.5px solid #c81e1e;border-radius:50%;color:#c81e1e;font-weight:500}
+.nom tfoot td{font-weight:500;height:30px}
+.tw{padding:10px 14px;display:flex;flex-direction:column;gap:14px}
+pre.json{font-size:11.5px;line-height:1.45;padding:12px 14px;white-space:pre;color:#14171f}
+footer{flex:none;background:var(--ink2);padding:10px 24px;border-top:1px solid var(--border)}
+.footer-bottom{max-width:1880px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px 24px}
+.footer-bottom p{font-size:11px;color:rgba(255,255,255,.25)}
+.footer-bottom a{color:var(--silver)}
+@media(min-width:1000px) and (min-height:600px){body{overflow:hidden}}
+@media(max-width:1180px){.nav-links{display:none}}
+@media(max-width:999px),(max-height:599px){
+  main{grid-template-columns:minmax(0,1fr);padding:0 14px 20px}
+  .right{display:flex;flex-direction:column}
+  .card.v{min-height:70vh}
+  .form{max-height:none}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .tabs{margin-left:0}
+}
+@media print{
+  @page{size:A3 landscape;margin:8mm}
+  body{background:#fff;overflow:visible;display:block}
+  nav,footer,.bar,main>.card:first-child,.kpis,.msgs{display:none!important}
+  main{display:block;padding:0}
+  .pane[hidden]{display:block!important}
+  .pane{overflow:visible;break-inside:avoid;margin-bottom:6mm}
+  .card{border:none}
+}
+</style>
+<script defer src="/_vercel/insights/script.js"></script>
+</head>
+<body>
+<nav>
+  <div class="nav-inner">
+    <a href="index.html" class="nav-logo">Bridge<span>AI</span> Studios</a>
+    <ul class="nav-links">
+      <li><a href="composer.html">Bridge Composer</a></li>
+      <li><a href="ponts-types.html">Ponts types</a></li>
+      <li><a href="plans-ferraillage.html" class="active">Plans coffrage &amp; ferraillage</a></li>
+      <li><a href="handbag.html">HandBag</a></li>
+      <li><a href="bibliotheque.html">Bibliothèque</a></li>
+      <li><a href="liens-utiles.html">Liens utiles</a></li>
+      <li><a href="etudiants.html">Espace étudiants</a></li>
+    </ul>
+    <a href="plans-ferraillage.html" class="nav-back">← Structures</a>
+  </div>
+</nav>
+
+<div class="bar">
+  <h1><small>Ferraillage</small>Pieu <em>foré</em></h1>
+  <div class="tabs" id="tabs"><button data-p="pElev" class="on">Élévation</button><button data-p="pCoupe">Coupe A-A</button><button data-p="pNom">Nomenclature</button><button data-p="pJson">JSON</button></div>
+  <div class="act">
+    <button class="btn ghost" id="bImport" title="Charger un fichier JSON KLE-PIEU">Importer JSON</button>
+    <button class="btn ghost" id="bJson">JSON</button>
+    <button class="btn ghost" id="bPrint">Imprimer / PDF</button>
+    <button class="btn" id="bDxf">DXF</button>
+  </div>
+  <input type="file" id="fImport" accept=".json,application/json" hidden>
+</div>
+
+<main>
+  <section class="card">
+    <div class="card-h"><h3>Données</h3><small id="sub"></small></div>
+    <div class="form" id="form"></div>
+    <div class="foot"><button class="btn ghost" id="bReset">↺ Valeurs par défaut</button></div>
+  </section>
+  <div class="right">
+    <section class="card v">
+      <div class="pane" id="pElev"><div class="draw" id="dElev"></div></div>
+      <div class="pane" id="pCoupe" hidden><div class="draw" id="dCoupe"></div></div>
+      <div class="pane" id="pNom" hidden><div class="tw" id="tNom"></div></div>
+      <div class="pane" id="pJson" hidden><pre class="json" id="tJson"></pre></div>
+      <div class="msgs" id="msgs"></div>
+    </section>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</main>
+
+<footer>
+  <div class="footer-bottom">
+    <p>Bridge<span style="color:var(--gold)">AI</span> Studios &nbsp;·&nbsp; <a href="plans-ferraillage.html">Plans coffrage &amp; ferraillage</a> &nbsp;·&nbsp; <a href="handbag.html">HandBag</a></p>
+    <p><a href="mentions-legales.html">Mentions légales</a> &nbsp;·&nbsp; &copy; 2026 BridgeAI Studios</p>
+  </div>
+</footer>
+
+<script src="ferraillage/pieux.js?v=1"></script>
+<script src="ferraillage/pieux-ui.js?v=1"></script>
+</body>
+</html>

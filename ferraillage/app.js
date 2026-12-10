@@ -79,7 +79,7 @@
     { name: 'Mur en retour', svg: sv(B(14, 18, 18, 72, 44) + X([[32, 18], [122, 18], [122, 30], [58, 84], [32, 84]], 6) + G(2, 14, 90), 8) },
     { name: 'Mur en aile (cadres, portiques)', svg: sv(X([[40, 86], [84, 86], [84, 48], [40, 48]], 50, [[46, 80], [46, 54], [78, 54], [78, 80]].reverse()) + X([[8, 86], [40, 86], [40, 44], [30, 44], [8, 74]], 6) + X([[84, 86], [118, 86], [118, 74], [94, 44], [84, 44]], 6) + G(2, 124, 86), 6) },
     { name: 'Massif sur pieux', svg: sv([40, 66, 92].map((x) => CY(x + OX * 22, 50 + OY * 22, 92 + OY * 22, 4.5)).join('') + [40, 66, 92].map((x) => CY(x, 50, 94, 4.5)).join('') + B(26, 38, 80, 14, 30) + CY(66 + OX * 15, 10, 38 + OY * 15, 10), 4) },
-    { name: 'Pieu', svg: sv(G(20, 58, 30) + G(102, 140, 30) + CY(80, 18, 92, 12) + `<path d="M68 30A12 4.6 0 0 0 92 30" stroke-width=".7" stroke-dasharray="2 1.5" opacity=".8"/>`, 4) },
+    { name: 'Pieu', href: 'pieux.html', pct: 70, svg: sv(G(20, 58, 30) + G(102, 140, 30) + CY(80, 18, 92, 12) + `<path d="M68 30A12 4.6 0 0 0 92 30" stroke-width=".7" stroke-dasharray="2 1.5" opacity=".8"/>`, 4) },
     { name: 'Barrette', svg: sv(G(10, 50, 30) + G(98, 150, 30) + B(54, 22, 34, 70, 14), 4) },
     { name: 'Paroi moulée', svg: sv([12, 42, 72].map((x) => B(x, 30, 30, 62, 8)).join('') + B(12, 22, 90, 8, 12, 1.6), 6) },
     { name: 'Longrine sur file de pieux', svg: sv([22, 48, 74, 100].map((x) => CY(x + OX * 8, 50 + OY * 8, 94 + OY * 8, 5.5)).join('') + B(10, 36, 104, 16, 16), 4) },
@@ -127,7 +127,9 @@
   /* Rubriques → modèles de coffrage (ferraillage/coffrage-structs.js) */
   const CID = { 'Culée voile': 'culeeV', 'Culée à colonnes': 'culeeC', 'Pile semelle + fûts': 'pile', 'Chevêtre': 'chevetre', 'Dalle de transition': 'dalleT', 'Mur en retour': 'murRetour', 'Mur en aile (cadres, portiques)': 'murAile', 'Massif sur pieux': 'massif', 'Pieu': 'pieu', 'Barrette': 'barrette', 'Paroi moulée': 'paroi', 'Longrine sur file de pieux': 'longrine', 'Poutres VIPP': 'poutreVIPP', 'Poutre PPBA': 'poutrePPBA', 'Hourdis': 'hourdis', 'Entretoises': 'entretoises', 'Corniche': 'corniche', 'Portique ouvert (PIPO)': 'pipo', 'Mur en U (trémies)': 'murU', "Tête d'ouvrage hydraulique": 'teteOH' };
   function renderCatalog() {
-    $('#catalog').innerHTML = CATALOG.map((c) => c.id
+    $('#catalog').innerHTML = CATALOG.map((c) => c.href
+      ? `<a class="tile on" href="${c.href}">${RING(c.pct || 0)}<span class="schema">${c.svg}</span><span class="tx"><span class="status on">Ferraillage</span><span class="name">${c.name}</span><span class="go">Ferraillage →</span></span></a>`
+      : c.id
       ? `<button class="tile on" data-struct="${c.id}">${RING(c.pct || 0)}<span class="schema">${c.svg}</span><span class="tx"><span class="status on">Disponible</span><span class="name">${c.name}</span><span class="desc">${c.desc}</span><span class="go">Dessiner →</span></span></button>`
       : (CID[c.name] && window.COFFUI
         ? `<button class="tile on" data-coff="${CID[c.name]}">${RING(c.pct == null ? 55 : c.pct)}<span class="schema">${c.svg}</span><span class="tx"><span class="status on">Coffrage</span><span class="name">${c.name}</span><span class="go">Coffrage + ferraillage →</span></span></button>`
