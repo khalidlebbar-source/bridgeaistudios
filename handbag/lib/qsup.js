@@ -47,7 +47,7 @@ const EDEF = () => ({ ne: "2", entapp: "0.40", henta: "", entint: "0.25", henti:
 const EN = st => Object.assign(EDEF(), st.ent || {});
 /* dalle : type et cotes (valeurs automatiques du Composer si non saisies) */
 function slabOf(st) { const v = t => nb(t), D = st.deck, B = max(v(D.B) ?? 10, 1), h = max(v(D.hh) ?? 0.8, 0.1), S0 = st.slab || {};
-  const kind = S0.kind || (st.sub === "p" ? "nerv" : "enc"), lcA = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = v(S0.et) ?? 0.20, erA = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h);
+  const kind = S0.kind && S0.kind !== "evid" ? S0.kind : (st.sub === "p" ? "nerv" : "enc"), lcA = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = v(S0.et) ?? 0.20, erA = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h);
   const lc = v(S0.lc) ?? lcA, er = v(S0.er) ?? erA, dn = v(S0.dn) ?? (lc > 0 ? 0.25 * (h - er) + 0.02 : 0);
   return { kind, lc, et, er, dn, nev: Math.round(v(S0.nev) ?? 6), dev: v(S0.dev) ?? Math.round(0.6 * h * 20) / 20 }; }
 /* profil transversal du hourdis : bombement (faîte), dévers unique ou horizontal — y(x) ≤ 0 */
@@ -68,7 +68,6 @@ function deckPolys(st, ew = 0) {
     polys.push(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]]);
     const a = lc + dn + 0.35, b = B - lc - dn - 0.35, circ = (x, y, r) => { const pts = []; for (let k = 0; k < 24; k++) { const t = k * Math.PI / 12; pts.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } return pts; };
     if (SL.kind === "nerv") { const n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) holes.push(circ(a + (b - a) * i / (n - 1), -h + 0.16, 0.055)); }
-    if (SL.kind === "evid" && SL.nev > 0 && SL.dev > 0) { const n = SL.nev, a2 = lc + dn + SL.dev / 2 + 0.25, b2 = B - a2; for (let i = 0; i < n; i++) holes.push(circ(n > 1 ? a2 + (b2 - a2) * i / (n - 1) : B / 2, -h / 2, SL.dev / 2)); }
     return { polys, holes, xs: [], h, B };
   }
   const vipp = st.type === "vipp";
@@ -798,8 +797,8 @@ function edPanel(st) {
     return `${head("Poutre")}<div class="qsubt qsubp">${tabs.map(([k, l]) => `<button data-pt="${k}" class="${pt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="qedfig" id="qedfig">${edFig(st)}</div><div class="qfields qfe">${F[pt].join("")}</div>`; }
   if (sel === "dalle") { const SL = slabOf(st), S0 = st.slab || {}, A = (k, c, l) => fbox("slab." + k, c, l, "m", IN("slab." + k, S0[k] ?? String(+(+SL[k]).toFixed(3))));
     const f = [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh)), ...(SL.kind !== "rect" ? [A("lc", "LENC", "Longueur des encorbellements"), A("et", "EEXT", "Épaisseur à l'extrémité"), A("er", "ERAC", "Épaisseur à la racine"), A("dn", "DN", "Chanfrein de la nervure")] : []),
-      ...(SL.kind === "evid" ? [fbox("slab.nev", "NEV", "Nombre d'évidements", "", IN("slab.nev", S0.nev ?? String(SL.nev))), A("dev", "DEV", "Diamètre des évidements")] : [])].join("");
-    return `${head("Dalle")}<div class="qcards2 q4">${[["rect", "Rectangulaire"], ["enc", "À encorbellements"], ["nerv", "Nervurée précontrainte"], ["evid", "Évidée"]].map(([k, l]) => card("data-sk", k, ICO_SL[k], l, SL.kind === k)).join("")}</div><div class="qfields qfe">${f}</div>
+].join("");
+    return `${head("Dalle")}<div class="qcards2">${[["rect", "Rectangulaire"], ["enc", "À encorbellements"], ["nerv", "Nervurée précontrainte"]].map(([k, l]) => card("data-sk", k, ICO_SL[k], l, SL.kind === k)).join("")}</div><div class="qfields qfe">${f}</div>
       <p class="qnote">Valeurs proposées d'après l'épaisseur et la largeur ; toutes modifiables.</p>`; }
   return "";
 }
