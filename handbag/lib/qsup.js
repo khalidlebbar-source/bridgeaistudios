@@ -436,13 +436,12 @@ const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> pro
 const RTAB = [["t", "Chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d", st.symD)}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
-  <div class="qqbar"><button type="button" class="qqbtn" data-tab="g">Calcul de Q<sub>sup</sub> — ouvrir la fenêtre</button><span>Q<sub>sup</sub> probable <b>${f3(R.tD.p)}</b> t/ml</span><span>minimal <b>${f3(R.tD.mn)}</b> t/ml</span><span>maximal <b>${f3(R.tD.mx)}</b> t/ml</span></div>`;
+  <div class="qqbar"><div class="qfields qqf">${fieldsCoupe(Object.assign({}, st, { ct: "t" }))}</div><button type="button" class="qqbtn" data-tab="g">Calcul de Q<sub>sup</sub> — ouvrir la fenêtre</button><span>Q<sub>sup</sub> probable <b data-qt="p">${f3(R.tD.p)}</b> t/ml</span><span>minimal <b data-qt="mn">${f3(R.tD.mn)}</b> t/ml</span><span>maximal <b data-qt="mx">${f3(R.tD.mx)}</b> t/ml</span></div>`;
 const qWin = (st, X, R) => { const S = sd => st[sd], tr = sd => S(sd).tr === "1", ro = sd => sd === "d" && st.symD;
   const rv = sd => { const sw = sideW(S(sd)), c = "RIVE" + (sd === "g" ? "G" : "D"); return tr(sd) && !ro(sd) ? fbox(`${sd}.rv`, c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", IN(`${sd}.rv`, String(+sw.rv.toFixed(3)))) : fbox("", c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", `<input class="qi qcalc" value="${fmt(sw.rv, 3)}" readonly tabindex="-1">`); };
   const B = nb(st.deck.B) ?? 0, BT = FR.find(r => r[0] === "bdT")[6], CT = FR.find(r => r[0] === "cor")[6];
   const ty = (sd, k, c, l, o) => ro(sd) ? "" : fbox(`${sd}.${k}`, c, l, "", sel(`${sd}.${k}`, S(sd)[k] ?? "", o));
-  const top = [fbox("", "B", "Largeur totale", "m", `<input class="qi qcalc" value="${fmt(B, 3)}" readonly tabindex="-1">`), rv("g"), fbox("", "Lc", "Chaussée", "m", `<input class="qi qcalc" value="${fmt(B - sideW(st.g).rv - sideW(st.d).rv, 3)}" readonly tabindex="-1">`), rv("d"),
-    ...(S("g").cor !== "none" ? [ty("g", "cor", "CORG", "Corniche gauche", CT)] : []), ...(tr("g") ? [ty("g", "bdT", "BDTG", "Bordure gauche", BT)] : []),
+  const top = [...(S("g").cor !== "none" ? [ty("g", "cor", "CORG", "Corniche gauche", CT)] : []), ...(tr("g") ? [ty("g", "bdT", "BDTG", "Bordure gauche", BT)] : []),
     ...(S("d").cor !== "none" ? [ty("d", "cor", "CORD", "Corniche droite", CT)] : []), ...(tr("d") ? [ty("d", "bdT", "BDTD", "Bordure droite", BT)] : [])].join("");
   return `<div class="qmodal" data-qwin="1"><div class="qmbox" role="dialog" aria-label="Calcul de Qsup"><div class="qmh"><b>DÉTAIL DE CALCUL DES SUPERSTRUCTURES — Q<sub>sup</sub></b><button type="button" class="qmx" data-tab="c" title="Fermer (Échap)">×</button></div>
     <div class="qfields qmtop">${top}</div><div class="qmbody">${tabGlobal(X, R)}</div></div></div>`; };
@@ -551,7 +550,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
-.qqbar{display:flex;align-items:center;gap:18px;margin-top:10px;padding:8px 12px;border:1px solid #ece4cf;border-radius:12px;font-size:13px;color:var(--ink2)}.qqbar b{color:var(--ink);font-size:15px}
+.qqf{flex:0 0 auto;display:flex!important;gap:10px}.qqf .qf{width:150px}.qqbar{display:flex;align-items:center;gap:18px;margin-top:10px;padding:8px 12px;border:1px solid #ece4cf;border-radius:12px;font-size:13px;color:var(--ink2)}.qqbar b{color:var(--ink);font-size:15px}
 .qqbtn{border:1px solid var(--gold);background:var(--gold);color:#fff;border-radius:9px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}.qqbtn:hover{filter:brightness(1.06)}
 .qsheet{position:relative}.qmodal{position:absolute;inset:-6px -6px auto -6px;min-height:calc(100% + 12px);z-index:30;background:rgba(30,28,22,.28);display:flex;align-items:flex-start;justify-content:center;border-radius:14px}
 .qmbox{background:#fff;border:1px solid var(--gold-border);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.25);width:calc(100% - 20px);margin-top:8px;max-height:calc(100vh - 185px);display:flex;flex-direction:column}.qmbody .qtab td,.qmbody .qtab th{padding-top:1px!important;padding-bottom:1px!important;font-size:11.5px}.qmbody .qtab .qi{font-size:11.5px;height:17px;padding-top:0;padding-bottom:0;line-height:17px}.qmbody .qtab tr{height:19px}.qmtop .qf .qi{padding-top:4px;padding-bottom:4px}
@@ -1006,7 +1005,7 @@ const page = {
       if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
-          c.value = a === "lc" ? fmt((nb(st.deck.B) ?? 0) - sideW(st.g).rv - sideW(st.d).rv, 3) : fmt({ bm: sw.wbm, bmL: sw.wbm, bdH: sw.hbd, bdL: sw.wbd, mbE: sw.mb, rv: sw.rv }[b] ?? 0, 3); }); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
+          c.value = a === "lc" ? fmt((nb(st.deck.B) ?? 0) - sideW(st.g).rv - sideW(st.d).rv, 3) : fmt({ bm: sw.wbm, bmL: sw.wbm, bdH: sw.hbd, bdL: sw.wbd, mbE: sw.mb, rv: sw.rv }[b] ?? 0, 3); }); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); el.querySelectorAll("[data-qt]").forEach(c => { c.textContent = f3(m.R.tD[c.dataset.qt]); }); }
       else if (st.tab === "g" && /^[gd]\./.test(t.dataset.p)) { if (t.dataset.p[0] === "d") st.symD = false; else syncD(st); save(st); clearTimeout(this._t); this._t = setTimeout(rerender, 450); }
       else if (st.tab === "g") { el.querySelectorAll("[data-o]").forEach(c => { const [k, i, f] = c.dataset.o.split("."); let v;
           if (f) v = m.R[k][+i]?.[f]; else { const T = m.R[k]; v = i === "pk" ? fmt(T.p * 10, 2) : i === "mnk" ? fmt(T.mn * 10, 2) : i === "mxk" ? fmt(T.mx * 10, 2) : T[i]; }
