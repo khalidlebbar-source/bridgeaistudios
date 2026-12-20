@@ -29,10 +29,11 @@ const DEF = (type = "vipp") => {
 const tlab = st => st.type === "psid" ? (st.sub === "p" ? "PSIDP" : st.sub === "a" ? "PSIDA" : "PSIDA / PSIDP") : TYPES[st.type];
 const SEP = { none: "Aucun", dba: "Séparateur DBA", gba: "Séparateur GBA", mvl: "Séparateur MVL", pred: "Débord inf. prédalle (3 cm)" };
 /* rive : largeur RIVE saisie ; le béton maigre comble RIVE − corniche − contre-corniche − bordure (sans trottoir : RIVE = corniche + contre-corniche) */
-function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), tr = S.tr === "1", wbd = tr ? v(S.bdL) : 0;
-  if (!tr) return { wc, wcc, wbm: 0, wbd: 0, rv: wc + wcc, tr };
-  const r0 = nb(S.rv), rv = r0 ?? (wc + wcc + v(S.bmL) + wbd), wbm = max(rv - wc - wcc - wbd, 0);
-  return { wc, wcc, wbm, wbd, rv: wc + wcc + wbm + wbd, tr }; }
+const GBA_B = 0.42;   // GBA de rive (profil VIPP-EL) : base 0,42, tête 0,19, hauteur 0,80, face extérieure verticale
+function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), tr = S.tr === "1", wbd = tr ? v(S.bdL) : 0, wga = S.ret === "gba" ? GBA_B : 0;
+  if (!tr) return { wc, wcc, wga, wbm: 0, wbd: 0, rv: wc + wcc + wga, tr };
+  const r0 = nb(S.rv), rv = r0 ?? (wc + wcc + wga + v(S.bmL) + wbd), wbm = max(rv - wc - wcc - wga - wbd, 0);
+  return { wc, wcc, wga, wbm, wbd, rv: wc + wcc + wga + wbm + wbd, tr }; }
 /* poutres : largeur, nombre et encorbellements (bord → axe de la poutre de rive) fixés, entraxe calculé — aucune poutre ne déborde */
 function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, Math.round(v(D.n)));
   let eg = nb(D.eg), ed = nb(D.ed);
@@ -43,16 +44,16 @@ function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, 
 /* coupe type → lignes du tableau (même forme que les classeurs) */
 function expand(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = v(D.B), BM = beamsOf(D), n = BM.n, e = BM.e;
-  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wbm, wbd } = sideW(S);
+  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wga, wbm, wbd } = sideW(S), x1 = wc + wcc + wga;
     const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
       if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
       rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
-    if (S.ret !== "none") R("ret", RET[S.ret][0], S.ret === "gba" ? "" : S.retP, S.ret === "gba" ? S.retP : "", "", "", S.ret === "gba" ? "2.5" : "", true, 0);
+    if (S.ret !== "none") R("ret", RET[S.ret][0], S.ret === "gba" ? "" : S.retP, S.ret === "gba" ? S.retP : "", "", "", S.ret === "gba" ? "2.5" : "", true, S.ret === "gba" ? wc + wcc + 0.18 : 0);
     if (S.cor !== "none") { R("cor", S.cor === "pre" ? "Corniche préfabriquée" : "Corniche coulée en place", "", S.corS, "", "", "2.5", true, 0); if (v(S.morE) > 0) R("mor", "Mortier de pose", "", "", S.morE, S.corL, "2.4", true, wc / 2); }
     if (wcc > 0) R("cc", S.cor === "none" ? "Contre corniche (longrine)" : "Contre corniche", "", "", S.ccH, S.ccL, "2.5", true, wc + wcc / 2);
-    if (S.tr === "1") { if (wbd > 0) { R("bd", "Bordure de trottoir", "", "", S.bdH, S.bdL, "2.4", false, wc + wcc + wbm + wbd / 2); if (v(S.mbE) > 0) R("mb", "Mortier de pose", "", "", S.mbE, S.bdL, "2.4", false, wc + wcc + wbm + wbd / 2); }
-      if (wbm > 0 && v(S.bmE) > 0) R("bm", "Béton maigre", "", "", S.bmE, String(+wbm.toFixed(4)), "2.4", false, wc + wcc + wbm / 2); }
-    return { rows, lc: wc + wcc + wbm + wbd, wc, wcc, wbm, wbd };
+    if (S.tr === "1") { if (wbd > 0) { R("bd", "Bordure de trottoir", "", "", S.bdH, S.bdL, "2.4", false, x1 + wbm + wbd / 2); if (v(S.mbE) > 0) R("mb", "Mortier de pose", "", "", S.mbE, S.bdL, "2.4", false, x1 + wbm + wbd / 2); }
+      if (wbm > 0 && v(S.bmE) > 0) R("bm", "Béton maigre", "", "", S.bmE, String(+wbm.toFixed(4)), "2.4", false, x1 + wbm / 2); }
+    return { rows, lc: x1 + wbm + wbd, wc, wcc, wbm, wbd };
   };
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
   const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep", gp: "gg.c_sep", Sp: "sepS" }, (st.gg || {}).c_sep != null ? { g: st.gg.c_sep } : {})];
@@ -253,7 +254,7 @@ function drawCoupe(st, X, R, opt = {}) {
   let yTop = eM + 0.3;
   const side = (S, o) => {
     const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start", sd = o < 0 ? "g" : "d", mk = (k, pts) => mark(sd + ":" + k, pts);
-    const { wc, wcc, wbm, wbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
+    const { wc, wcc, wga, wbm, wbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
     const yT = hcc > 0 ? hcc : 0.24;
     if (wc > 0) {                  // corniche préfabriquée arrondie, enveloppant la rive du hourdis (plans KLE)
       const H = max(v(S.corH), 0.3), yB = yT - H, ry = H / 2, yc = yT - ry, rx = Math.min(0.27 * ry / 0.30, 0.35), c = [[xi(wc), yT]];
@@ -262,14 +263,15 @@ function drawCoupe(st, X, R, opt = {}) {
     }
     if (wcc > 0) { rect(xi(wc), 0, xi(wc + wcc), hcc, "orH"); mk("cc", [[xi(wc), 0], [xi(wc + wcc), 0], [xi(wc + wcc), hcc], [xi(wc), hcc]]); }   // contre-corniche / bloc d'ancrage (orange hachuré)
     if (tr) {
-      const x1 = wc + wcc, mb = v(S.mbE), eb = v(S.bmE);
+      const x1 = wc + wcc + wga, mb = v(S.mbE), eb = v(S.bmE);
       if (wbm > 0 && eb > 0) { rect(xi(x1), 0, xi(x1 + wbm), eb, "vuB"); mk("bm", [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb]]);
         const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
       if (wbd > 0) { rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + v(S.bdH), "lr"); mk("bd", [[xi(x1 + wbm), 0], [xi(x1 + wbm + wbd), 0], [xi(x1 + wbm + wbd), mb + v(S.bdH)], [xi(x1 + wbm), mb + v(S.bdH)]]);
         lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.55], "Bordure", o < 0 ? "start" : "end"); }
     }
     const yb = wcc > 0 ? hcc : yT;
-    if (S.ret !== "none") mk("ret", [[xi(wc), yb], [xi(wc + max(wcc, 0.6)), yb], [xi(wc + max(wcc, 0.6)), yb + 1.05], [xi(wc), yb + 1.05]]);
+    if (S.ret === "gba") mk("ret", [[xi(wc + wcc), 0], [xi(wc + wcc + GBA_B), 0], [xi(wc + wcc + GBA_B), 0.85], [xi(wc + wcc), 0.85]]);
+    else if (S.ret !== "none") mk("ret", [[xi(wc), yb], [xi(wc + max(wcc, 0.6)), yb], [xi(wc + max(wcc, 0.6)), yb + 1.05], [xi(wc), yb + 1.05]]);
     /* chaîne des largeurs de la rive */
     { let x = 0; [[wc, "CORL"], [wcc, "CCL"], [wbm, "BML"], [wbd, "BDL"]].forEach(([w, c]) => { if (w > 1e-4) { ch.push([xi(x), xi(x + w), SCH ? c + (sd === "g" ? "G" : "D") : f2(w)]); x += w; } }); }
     if (S.ret === "bn4" || S.ret === "bn4a" || S.ret === "bn1") {      // barrière : poteau sur le bloc d'ancrage, lisses côté chaussée
@@ -282,7 +284,8 @@ function drawCoupe(st, X, R, opt = {}) {
       else if (S.ret === "bn4a") { poly([[xp, yt + 0.04], [xi(-0.12), yt - 0.18]], "ble", false); lead([xi(0.05), yt - 0.06], [xi(-0.55), yt + 0.35], "Auvent", an); yTop = max(yTop, yt + 0.5); }
       yTop = max(yTop, yt + 0.4);
     } else if (S.ret === "gc") { const xg = xi(max(wc * 0.5, 0.10)); poly([[xg, yb], [xg, yb + 1.0], [xg - o * 0.35, yb + 1.0]], "gc", false); lead([xg, yb + 0.7], [xg + o * 0.45, yb + 1.15], "Garde-corps", an); yTop = max(yTop, yb + 1.4); }
-    else if (S.ret === "gba") { const xp = xi(wc + max(wcc, 0.6) / 2); poly([[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); lead([xp, yb + 0.6], [xp + o * 0.6, yb + 1.1], "GBA", an); yTop = max(yTop, yb + 1.3); }
+    else if (S.ret === "gba") { const J = wc + wcc, G_ = [[J, 0], [J, 0.80], [J + 0.19, 0.80], [J + 0.24, 0.33], [J + 0.42, 0.075], [J + GBA_B, 0]].map(([d, y]) => [xi(d), y]);
+      poly(G_, "beton"); lead([xi(J + 0.10), 0.7], [xi(J - 0.35), 1.15], "GBA", an); yTop = max(yTop, 1.3); }
     if (wc > 0) lead([xe + o * 0.05, yT - max(v(S.corH), 0.3) * 0.45], [xe + o * 0.55, yT - max(v(S.corH), 0.3) - 0.15], S.cor === "cip" ? "Corniche C.I.P" : "Corniche", an);
   };
   const ch = []; side(st.g, -1); side(st.d, 1);
