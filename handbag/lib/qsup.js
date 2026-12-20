@@ -1021,7 +1021,7 @@ function tabRes(st, X, R) {
   /* clic sur une valeur : charge prépondérante (combinaisons), position de la charge dessinée (véhicules), ligne d'influence de la réaction en fond */
   const sel = String(st._ld || "").split("|"), sl = RS.lines[+sel[0]], sm = +sel[2]; let sk = sel[1], cap = "Clique sur une valeur d'un tableau : la charge qui la produit est dessinée sur l'élévation, avec en fond la ligne d'influence de la réaction de l'appui.", gov = "";
   const nmOf = k => k === "G" ? "Poids propre G" : k === "QS" ? "Superstructures Q<sub>sup</sub>" : k === "TR" ? "Trottoirs" : (CHG.find(c => c[0] === k) || [0, k])[1];
-  const PX = x => X0(sl.off + x), yD = 64;
+  const PX = x => X0(sl.off + x), yD = 67;
   const truck = (xs, mil, cab) => { const a = PX(Math.min(...xs) - 1.1), b = PX(Math.max(...xs) + 1.1), w = b - a, hb = mil ? 11 : 13, fb = mil ? "#9aa57a" : "#dfe7f1", fc = mil ? "#6b7a4b" : "#b03a2e";
     let o = `<rect x="${a.toFixed(1)}" y="${yD - 5 - hb}" width="${w.toFixed(1)}" height="${hb}" rx="2" fill="${fb}" stroke="#2b3440" stroke-width=".7"/>`;
     if (cab) { const cw = Math.min(w * 0.28, 2.2 * sc); o += `<path d="M${(b - cw).toFixed(1)} ${yD - 5 - hb}h${(cw - 3).toFixed(1)}l3 5v${hb - 5}h${(-cw).toFixed(1)}z" fill="${fc}" stroke="#2b3440" stroke-width=".7"/><rect x="${(b - cw + 2).toFixed(1)}" y="${yD - 3 - hb}" width="${(cw * 0.45).toFixed(1)}" height="4" fill="#cfe3f5"/>`; }
@@ -1039,7 +1039,7 @@ function tabRes(st, X, R) {
     const qm = Math.max(1e-6, ...A.ivs.map(v => Math.abs(v[2])));
     A.ivs.forEach(([a, b, q]) => { const a_ = Math.min(a, b), b_ = Math.max(a, b); o += /^MC/.test(k) ? tank(a_, b_) : /^C[DE]$/.test(k) ? trailer(a_, b_) : band(a_, b_, q, qm, ""); }); return o; };
   let il = "";
-  if (sl) { const amp = 34, ys = sl.il.map(p => p[1]), ym = Math.max(1e-6, ...ys.map(Math.abs)), yb = yD + 4.5, path = sl.il.map(([x, y], i) => `${i ? "L" : "M"}${PX(x).toFixed(1)} ${(yb - amp * y / ym).toFixed(1)}`).join("");
+  if (sl) { const amp = 34, ys = sl.il.map(p => p[1]), ym = Math.max(1e-6, ...ys.map(Math.abs)), yb = 68.5, path = sl.il.map(([x, y], i) => `${i ? "L" : "M"}${PX(x).toFixed(1)} ${(yb - amp * y / ym).toFixed(1)}`).join("");
     const yn = Math.min(...ys), xn_ = sl.il[ys.indexOf(yn)][0];   // ligne d'influence par-dessus le tablier (partie négative visible)
     il = `<path d="M${PX(0).toFixed(1)} ${yb}H${PX(sl.Lg).toFixed(1)}" stroke="rgba(37,99,235,.5)" stroke-width=".6" stroke-dasharray="3 2"/><path d="${path}L${PX(sl.Lg).toFixed(1)} ${yb}L${PX(0).toFixed(1)} ${yb}Z" fill="rgba(37,99,235,.13)" stroke="rgba(37,99,235,.8)" stroke-width="1"/>${yn < -1e-3 ? `<text x="${PX(xn_).toFixed(1)}" y="${(yb - amp * yn / ym + 10).toFixed(1)}" text-anchor="middle" font-size="9" fill="rgba(37,99,235,.95)">${fmt(yn, 3)}</text>` : ""}<text x="${PX(sl.il[ys.indexOf(Math.max(...ys))][0]).toFixed(1)}" y="${(yb - amp - 2).toFixed(1)}" text-anchor="middle" font-size="9" fill="rgba(37,99,235,.95)">${fmt(Math.max(...ys), 3)}</text><text x="${PX(sl.Lg).toFixed(1)}" y="${(yb - amp - 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="rgba(37,99,235,.85)">ligne d'influence de R(${sl.name})</text>`;
     const xs_ = X0(sl.x) + (sl.side === "g" ? -4 : sl.side === "d" ? 4 : 0); ev += `<circle cx="${xs_}" cy="86" r="3.2" fill="#c0392b"/>`;
