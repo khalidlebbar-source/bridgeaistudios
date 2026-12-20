@@ -85,6 +85,12 @@ body:not(.home) #home{display:none}
 .mcard .c i{font-style:normal;letter-spacing:.04em;color:var(--ink3);font-weight:400;margin-left:6px}
 .mcard .n{font-size:12.8px;line-height:1.3;margin-top:2px}
 .mcard.dev{opacity:.5;pointer-events:none}
+.hb-vide{margin:40px auto;max-width:560px;text-align:center;color:var(--ink);font-size:15px;line-height:1.5}
+.tri-bar{position:sticky;top:0;z-index:5;color:#3a2a08;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:#fff7e6;border:1px solid #e0c48a;border-radius:10px;padding:8px 12px;margin:0 0 12px;font-size:13px}
+.tri-bar button{border:1px solid #b58a3a;background:#fff;border-radius:7px;padding:4px 10px;cursor:pointer;font:inherit;color:#3a2a08}
+.tri-c{width:16px;height:16px;margin:0 6px 0 0;vertical-align:middle;accent-color:#0a8a78;flex:none}
+.rtile li{display:flex;align-items:center}
+.tri-w{display:flex;align-items:flex-start;gap:2px}.tri-w>a,.tri-w>div{flex:1;min-width:0}
 .rcard{display:block;background:var(--white);border:1px solid var(--border);border-radius:11px;padding:12px 14px;text-decoration:none;color:var(--ink);box-shadow:var(--shadow);border-left:3px solid var(--c)}
 .rcard:hover{border-color:var(--gold2);border-left-color:var(--c)}
 .rcard .t{font-size:13.5px;font-weight:400;line-height:1.3}
@@ -364,6 +370,7 @@ nav{background:rgba(12,14,20,.96)}
 <script src="outils/js/catalogue.js"></script>
 <script src="handbag/calcs.js"></script>
 <script src="handbag/figures.js"></script>
+<script src="handbag/garde.js?v=1"></script>
 <script src="handbag/lib/kit.js"></script>
 <script src="handbag/lib/beam.js"></script>
 <script src="handbag/lib/ec2.js"></script>
@@ -445,15 +452,19 @@ const parse = s => { s = String(s).trim().replace(/\s/g, "").replace(",", "."); 
 
 /* ── index : rubriques en carreaux, pages de rubrique ── */
 const RUB = window.HANDBAG.RUBRIQUES, rk = c => { const i = RUB.indexOf(c.cat); return i < 0 ? 99 : i; };
-const ORDER = CALCS.map((c, i) => [c, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
+const ALL = CALCS.map((c, i) => [c, i]).sort((a, b) => rk(a[0]) - rk(b[0]) || a[1] - b[1]).map(x => x[0]);
+/* ── tri : seules les feuilles gardées (handbag/garde.js) sont affichées ; ?tri montre tout ── */
+const TRI = new URLSearchParams(location.search).has("tri");
+const GARDE = new Set(window.HANDBAG.GARDE || []), GMODS = new Set(window.HANDBAG.GARDE_MODS || []);
+const ORDER = TRI ? ALL : ALL.filter(c => GARDE.has(c.id));
 const slug = c => norm(c).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const CATS = RUB.filter(r => CALCS.some(c => c.cat === r)).concat([...new Set(CALCS.map(c => c.cat))].filter(c => !RUB.includes(c)));
+const CATS = RUB.filter(r => ORDER.some(c => c.cat === r)).concat([...new Set(ORDER.map(c => c.cat))].filter(c => !RUB.includes(c)));
 const byCat = cat => ORDER.filter(c => c.cat === cat);
 const NMAX = 8;
 /* ── outils de calculs des ponts (catalogue des modules, pages outils/*.html) ── */
-const MODS = ((window.BA && BA.catalogue) || []).filter(m => m.code);
-const mcard = m => m.statut === "dev" ? `<div class="mcard dev"><div class="c">${m.code}<i>Bientôt</i></div><div class="n">${m.nom}</div></div>`
-  : `<a class="mcard ${m.statut}" href="outils/${m.slug}.html" title="${strip(m.desc || "").replace(/"/g, "")}"><div class="c">${m.code}${m.statut === "beta" ? "<i>Bêta</i>" : ""}</div><div class="n">${m.nom}</div></a>`;
+const MODS = ((window.BA && BA.catalogue) || []).filter(m => m.code && (TRI || GMODS.has(m.code)));
+const mcard = m => (TRI ? `<div class="tri-w">${chk("mod:" + m.code)}` : "") + (m.statut === "dev" ? `<div class="mcard dev"><div class="c">${m.code}<i>Bientôt</i></div><div class="n">${m.nom}</div></div>`
+  : `<a class="mcard ${m.statut}" href="outils/${m.slug}.html" title="${strip(m.desc || "").replace(/"/g, "")}"><div class="c">${m.code}${m.statut === "beta" ? "<i>Bêta</i>" : ""}</div><div class="n">${m.nom}</div></a>`) + (TRI ? "</div>" : "");
 const modsBlock = l => l.length ? `<section class="mods" aria-label="Outils de calculs des ponts"><div class="mods-h"><h2>Outils de calculs des ponts<span>${l.length} modules</span></h2><a href="outils-ponts.html">Voir comment les outils s’enchaînent →</a></div><div class="mods-grid">${l.map(mcard).join("")}</div></section>` : "";
 function renderHome(q = "") {
   document.body.classList.add("home"); cur = null; document.title = "BridgeAI Studios — HandBag";
@@ -464,18 +475,32 @@ function renderHome(q = "") {
     const mh = MODS.filter(m => norm(m.code + " " + m.nom + " " + (m.desc || "") + " " + (m.reg || "")).includes(t));
     body = modsBlock(mh) + `<div class="tbl-t">${hits.length} feuille${hits.length > 1 ? "s" : ""} trouvée${hits.length > 1 ? "s" : ""}</div><div class="rub-grid">${hits.map(rcard).join("") || `<p class="notes">Aucun calcul ne correspond.</p>`}</div>`;
   } else body = modsBlock(MODS) + `<div class="tiles-grid">${CATS.map(cat => { const l = byCat(cat), c = catColor(cat);
-    return `<div class="rtile" style="--c:${c}"><a class="rtile-h" href="#r:${slug(cat)}">${catIcon(cat)}<span class="nm">${cat}</span><span class="nb">${l.length}</span></a><ul>${l.slice(0, NMAX).map(x => `<li><a href="#${x.id}"><span class="dot"></span><span>${tx(x.t)}</span></a></li>`).join("")}</ul>${l.length > NMAX ? `<a class="more" href="#r:${slug(cat)}">Voir les ${l.length} feuilles →</a>` : ""}</div>`; }).join("")}</div>`;
+    return `<div class="rtile" style="--c:${c}"><a class="rtile-h" href="#r:${slug(cat)}">${catIcon(cat)}<span class="nm">${cat}</span><span class="nb">${l.length}</span></a><ul>${l.slice(0, NMAX).map(x => `<li>${chk(x.id)}<a href="#${x.id}"><span class="dot"></span><span>${tx(x.t)}</span></a></li>`).join("")}</ul>${l.length > NMAX ? `<a class="more" href="#r:${slug(cat)}">Voir les ${l.length} feuilles →</a>` : ""}</div>`; }).join("")}</div>`;
+  if (!TRI && !t && !ORDER.length && !MODS.length) body = `<div class="hb-vide"><p>HandBag est en cours de refonte : seules les feuilles validées y seront publiées.</p></div>`;
+  if (TRI) body = `<div class="tri-bar"><b>Mode tri</b> — coche ce que tu gardes (<span id="tri-n">${pick.get().size}</span> coché${pick.get().size > 1 ? "s" : ""}) <button id="tri-copy">Copier ma sélection</button><button id="tri-raz">Tout décocher</button></div>` + body;
   $("#home").innerHTML = top + body + `<div class="home-foot">Calculs vérifiés contre les textes réglementaires et les classeurs de référence ; chaque feuille rappelle ses sources.</div>`;
   const f = $("#find"); f.addEventListener("input", e => { const v = e.target.value, pos = e.target.selectionStart; renderHome(v); const g = $("#find"); g.focus(); g.setSelectionRange(pos, pos); });
   if (q) f.focus();
+  if (TRI) triWire();
 }
-const rcard = x => `<a class="rcard" href="#${x.id}" style="--c:${catColor(x.cat)}"><div class="t">${tx(x.t)}</div><div class="d">${tx(x.desc)}</div><div class="r">${tx(x.ref)}</div></a>`;
+function triWire() {
+  const upd = () => { const n = pick.get().size, e = $("#tri-n"); if (e) e.textContent = n; };
+  document.querySelectorAll(".tri-c").forEach(c => c.addEventListener("change", () => { const v = pick.get(); c.checked ? v.add(c.dataset.id) : v.delete(c.dataset.id); pick.set(v); upd(); }));
+  const cp = $("#tri-copy"); if (cp) cp.onclick = () => { const v = [...pick.get()], sh = v.filter(x => !x.startsWith("mod:")), md = v.filter(x => x.startsWith("mod:")).map(x => x.slice(4));
+    const txt = "Feuilles gardées :\n" + sh.map(id => { const c = CALCS.find(k => k.id === id); return id + " — " + (c ? strip(c.t) : ""); }).join("\n") + "\n\nModules gardés :\n" + md.join("\n");
+    (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => { cp.textContent = "Copié ✓"; }, () => { prompt("Copie ce texte :", txt); }); };
+  const rz = $("#tri-raz"); if (rz) rz.onclick = () => { pick.set(new Set()); document.querySelectorAll(".tri-c").forEach(c => c.checked = false); upd(); };
+}
+const pick = { get: () => new Set(ls.get("hb:tri", [])), set: v => ls.set("hb:tri", [...v]) };
+const chk = id => TRI ? `<input type="checkbox" class="tri-c" data-id="${id}"${pick.get().has(id) ? " checked" : ""} title="Garder">` : "";
+const rcard = x => (TRI ? `<div class="tri-w">${chk(x.id)}` : "") + `<a class="rcard" href="#${x.id}" style="--c:${catColor(x.cat)}"><div class="t">${tx(x.t)}</div><div class="d">${tx(x.desc)}</div><div class="r">${tx(x.ref)}</div></a>` + (TRI ? "</div>" : "");
 function renderRub(sl) {
   const cat = CATS.find(c => slug(c) === sl); if (!cat) return renderHome();
   document.body.classList.add("home"); cur = null; document.title = "HandBag — " + cat;
   const l = byCat(cat);
   $("#home").innerHTML = `<div class="h-top"><div><div class="crumb"><a href="#">← Index</a></div><h1 style="color:${catColor(cat)}">${cat}</h1><div class="sub">${l.length} feuille${l.length > 1 ? "s" : ""} de calcul</div></div></div><div class="rub-grid">${l.map(rcard).join("")}</div>`;
   $("#home").scrollTop = 0;
+  if (TRI) triWire();
 }
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
@@ -489,7 +514,7 @@ function route() {
 function open(id, push = true) {
   cur = CALCS.find(c => c.id === id) || CALCS[0];
   document.body.classList.remove("home");
-  const sib = byCat(cur.cat), k = sib.indexOf(cur), pv = sib[k - 1], nx = sib[k + 1];
+  const sib = (ORDER.includes(cur) ? ORDER : ALL).filter(c => c.cat === cur.cat), k = sib.indexOf(cur), pv = sib[k - 1], nx = sib[k + 1];
   $("#pn").innerHTML = (pv ? `<a href="#${pv.id}" title="${strip(pv.t).replace(/"/g, "")}">‹ Précédente</a>` : "") + (nx ? `<a href="#${nx.id}" title="${strip(nx.t).replace(/"/g, "")}">Suivante ›</a>` : "");
   const saved = ls.get("hb:" + cur.id, {});
   vals = {}; cur.inputs.forEach(i => { if (i.k) vals[i.k] = saved[i.k] ?? String(i.v); });
