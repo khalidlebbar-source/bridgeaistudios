@@ -356,6 +356,7 @@ nav{background:rgba(12,14,20,.96)}
         <button class="btn" id="pdf"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 15h6M9 18h4"/></svg>Page PDF</button>
       </div>
     </div>
+    <div id="custom"></div>
     <div class="grid" id="grid">
       <div class="col" id="c1"><section class="card" id="inputs" aria-label="Données"></section></div>
       <div class="kpi" id="kpi"></div>
@@ -397,7 +398,7 @@ nav{background:rgba(12,14,20,.96)}
 <script src="handbag/lib/precontrainte.js"></script>
 <script src="handbag/lib/ec3.js"></script>
 <script src="handbag/lib/ec4.js"></script>
-<script src="handbag/lib/actions.js"></script>
+<script src="handbag/lib/actions.js?v=2"></script>
 <script src="handbag/lib/rdm.js"></script>
 <script src="handbag/lib/equipements.js"></script>
 <script src="handbag/lib/appuis.js"></script>
@@ -421,6 +422,7 @@ nav{background:rgba(12,14,20,.96)}
 <script src="handbag/lib/anc2.js"></script>
 <script src="handbag/lib/mix2.js"></script>
 <script src="handbag/lib/pc2.js"></script>
+<script src="handbag/lib/qsup.js?v=1"></script>
 <!--MODULES-->
 <script>
 const { CALCS, fmt, FIGS, CLAIR } = window.HANDBAG;
@@ -540,6 +542,12 @@ function open(id, push = true) {
   $("#grid").classList.toggle("wide-in", !!cur.wideIn);
   $("#cat").innerHTML = cur.cat; $("#cat").style.color = catColor(cur.cat); $("#cat").href = "#r:" + slug(cur.cat); $("#title").innerHTML = tx(cur.t); $("#desc").innerHTML = tx(cur.desc); $("#ref").innerHTML = tx(cur.ref);
   document.title = "HandBag — " + strip(cur.t);
+  if (cur.page) {
+    if (cur.page.css && !document.getElementById("css-" + cur.id)) { const st = document.createElement("style"); st.id = "css-" + cur.id; st.textContent = cur.page.css; document.head.appendChild(st); }
+    $("#grid").style.display = "none"; $("#custom").classList.add("on"); cur.page.render($("#custom")); last = { custom: true };
+    if (push) history.replaceState(null, "", "#" + cur.id); $("main").scrollTop = 0; return;
+  }
+  $("#grid").style.display = ""; $("#custom").classList.remove("on"); $("#custom").innerHTML = "";
   let h = `<div class="card-t">Données</div>`;
   cur.inputs.forEach(i => {
     if (i.h) { h += `<div class="in-h">${tx(i.h)}</div>`; return; }
@@ -574,7 +582,7 @@ $("#inputs").addEventListener("click", e => {
   if (a) rows.push(inp.cols.map(c => c.def ?? "")); else rows.splice(+d.dataset.r, 1);
   vals[k] = JSON.stringify(rows); ls.set("hb:" + cur.id, vals); const sc = $("#inputs").scrollTop; open(cur.id, false); $("#inputs").scrollTop = sc;
 });
-$("#reset").onclick = () => { try { localStorage.removeItem("hb:" + cur.id); } catch (e) {} open(cur.id, false); };
+$("#reset").onclick = () => { if (cur.page) { if (!confirm("Revenir aux valeurs par défaut (choix du type d'ouvrage) ?")) return; cur.page.reset(); open(cur.id, false); return; } try { localStorage.removeItem("hb:" + cur.id); } catch (e) {} open(cur.id, false); };
 
 function inputValues() {
   const I = {}; let bad = false;
@@ -679,6 +687,12 @@ $("#pdf").onclick = () => { const h = ls.get("hb:head", null); if (!h || !h.proj
 
 function printPage() {
   if (!last) return;
+  if (cur.page) { const h = head(), d = h.date ? new Date(h.date + "T12:00").toLocaleDateString("fr-FR") : "", e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    $("#print").innerHTML = `<div class="p-cart"><div class="p-bet">${e(h.bet)}<small>Bureau d'études techniques<br>Note de calcul ${e(h.note)}</small></div><div class="p-title"><div class="p-k">${e(cur.cat)}</div><div class="p-n">${tx(cur.t)}</div></div>
+      <div class="p-meta"><b>Projet :</b> ${e(h.projet)}<br><b>Ouvrage :</b> ${e(h.ouvrage)}<br><b>Rédacteur :</b> ${e(h.redac)} · <b>Vérif. :</b> ${e(h.verif)}<br><b>Indice :</b> ${e(h.indice)} · <b>Date :</b> ${d}</div></div>
+      ${cur.page.print()}${cur.page.clair ? `<div class="p-h">Conclusion</div><div class="p-clair">${e(cur.page.clair())}</div>` : ""}
+      <div class="p-foot"><span>${e(h.bet)} — ${e(h.projet)} ${h.ouvrage ? "· " + e(h.ouvrage) : ""}</span><span>HandBag · BridgeAI Studios — calcul automatique, à vérifier par l'ingénieur</span></div>`;
+    $("#print").className = "dense"; setTimeout(() => window.print(), 60); return; }
   const { I, r } = last, h = head(), d = h.date ? new Date(h.date + "T12:00").toLocaleDateString("fr-FR") : "";
   const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const gridPrint = i => { const rows = gridRows(i.k); return `<tr><td colspan="3"><div style="font-weight:500;margin-top:2pt">${tx(i.l)}</div><table class="p-t" style="width:100%;font-size:.9em"><thead><tr>${i.cols.map(c => `<th>${tx(c.h || c.l)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${i.cols.map((c, ci) => `<td class="pin" style="text-align:${c.t === "text" ? "left" : "right"}">${e(c.t === "sel" ? strip((c.o.find(o => String(o[0]) === String(r[ci] ?? "")) || [0, r[ci] ?? ""])[1]) : String(r[ci] ?? "").replace(/\./g, ","))}</td>`).join("")}</tr>`).join("")}</tbody></table></td></tr>`; };
