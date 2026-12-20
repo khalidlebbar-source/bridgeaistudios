@@ -102,6 +102,15 @@ body:not(.home) #home{display:none}
 .pn{display:flex;gap:6px}
 .pn a{font-size:11.5px;color:var(--ink3);text-decoration:none;border:1px solid var(--border);border-radius:7px;padding:5px 9px;background:var(--white)}
 .pn a:hover{color:var(--gold);border-color:var(--gold2)}
+.chemin{margin-top:14px;padding:14px 16px;border:1px solid var(--line,rgba(255,255,255,.1));border-radius:14px;background:rgba(255,255,255,.02)}
+.chemin h3{margin:0 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3);font-weight:600}
+.chemin ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.chemin li a{display:block;height:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.08);color:inherit;text-decoration:none;position:relative;transition:border-color .15s,background .15s}
+.chemin li a:hover{border-color:#8b7bd8;background:rgba(139,123,216,.08)}
+.chemin li:not(:last-child) a::after{content:"→";position:absolute;right:-10px;top:50%;transform:translate(50%,-50%);color:var(--ink3);font-size:13px}
+.chemin b{display:flex;align-items:center;gap:7px;font-size:13.5px;font-weight:600}.chemin b i{font-style:normal;width:20px;height:20px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;background:#8b7bd8;color:#fff;flex:none}
+.chemin small{display:block;margin-top:5px;font-size:11.5px;line-height:1.4;color:var(--ink3)}
+@media(max-width:900px){.chemin ol{grid-template-columns:1fr}.chemin li a::after{display:none}}
 .home-foot{font-size:11px;color:var(--ink3);margin-top:8px}
 
 main{min-height:0;overflow:auto;padding:12px 24px 6px;display:flex;flex-direction:column;gap:10px}
@@ -426,7 +435,7 @@ nav{background:rgba(12,14,20,.96)}
 <script src="composer/draw.js?v=zg20261206"></script>
 <script src="outils/js/charges.js"></script>
 <script src="outils/js/poutres-continues.js"></script>
-<script src="handbag/lib/qsup.js?v=50"></script>
+<script src="handbag/lib/qsup.js?v=51"></script>
 <!--MODULES-->
 <script>
 const { CALCS, fmt, FIGS, CLAIR } = window.HANDBAG;
@@ -491,6 +500,9 @@ const MODS = ((window.BA && BA.catalogue) || []).filter(m => m.code && (TRI || G
 const mcard = m => (TRI ? `<div class="tri-w">${chk("mod:" + m.code)}` : "") + (m.statut === "dev" ? `<div class="mcard dev"><div class="c">${m.code}<i>Bientôt</i></div><div class="n">${m.nom}</div></div>`
   : `<a class="mcard ${m.statut}" href="outils/${m.slug}.html" title="${strip(m.desc || "").replace(/"/g, "")}"><div class="c">${m.code}${m.statut === "beta" ? "<i>Bêta</i>" : ""}</div><div class="n">${m.nom}</div></a>`) + (TRI ? "</div>" : "");
 const modsBlock = l => l.length ? `<section class="mods" aria-label="Outils de calculs des ponts"><div class="mods-h"><h2>Outils de calculs des ponts<span>${l.length} modules</span></h2><a href="outils-ponts.html">Voir comment les outils s’enchaînent →</a></div><div class="mods-grid">${l.map(mcard).join("")}</div></section>` : "";
+const CHEMIN = (() => { const E = [["s", "Structure porteuse", "Poutres ou dalle : section, A, v, v′, I<sub>G</sub>, poids propre g<sub>0</sub> pondéré"], ["c", "Superstructures", "Coupe type, équipements, chape et revêtement → Q<sub>sup</sub>"], ["l", "Largeurs et classe", "Largeur roulable, chargeable, classe du pont et nombre de voies"], ["m", "Schéma statique", "Travées isostatiques, continues ou par modules"], ["r", "Résultats", "Poids des travées, majoration dynamique δ, réactions d'appui"]];
+  return `<div class="chemin"><h3>Cheminement du calcul d'un tablier — Fascicule 61 titre II</h3><ol>${E.map(([k, l, d], i) => `<li><a href="#act-superstructures" data-step="${k}"><b><i>${i + 1}</i>${l}</b><small>${d}</small></a></li>`).join("")}</ol></div>`; })();
+document.addEventListener("click", e => { const a = e.target.closest(".chemin a[data-step]"); if (!a) return; try { const K = "hb:act-superstructures:v3", o = JSON.parse(localStorage.getItem(K) || "null"); if (o) { o.tab = a.dataset.step; localStorage.setItem(K, JSON.stringify(o)); } else localStorage.setItem(K + ":tab", a.dataset.step); } catch (_) {} });
 function renderHome(q = "") {
   document.body.classList.add("home"); cur = null; document.title = "BridgeAI Studios — HandBag";
   const t = norm(q), top = `<div class="h-top"><div><div class="eyebrow">HandBag</div><h1>Calculs usuels d'ouvrages d'art</h1></div><input class="h-find" id="find" type="search" placeholder="Rechercher un calcul…" aria-label="Rechercher un calcul" value="${q.replace(/"/g, "&quot;")}"></div>`;
@@ -503,7 +515,7 @@ function renderHome(q = "") {
     return `<div class="rtile" style="--c:${c}"><a class="rtile-h" href="#r:${slug(cat)}">${catIcon(cat)}<span class="nm">${cat}</span><span class="nb">${l.length}</span></a><ul>${l.slice(0, NMAX).map(x => `<li>${chk(x.id)}<a href="#${x.id}"><span class="dot"></span><span>${tx(x.t)}</span></a></li>`).join("")}</ul>${l.length > NMAX ? `<a class="more" href="#r:${slug(cat)}">Voir les ${l.length} feuilles →</a>` : ""}</div>`; }).join("")}</div>`;
   if (!TRI && !t && !ORDER.length && !MODS.length) body = `<div class="hb-vide"><p>HandBag est en cours de refonte : seules les feuilles validées y seront publiées.</p></div>`;
   if (TRI) body = `<div class="tri-bar"><b>Mode tri</b> — coche ce que tu gardes (<span id="tri-n">${pick.get().size}</span> coché${pick.get().size > 1 ? "s" : ""}) <button id="tri-copy">Copier ma sélection</button><button id="tri-raz">Tout décocher</button></div>` + body;
-  $("#home").innerHTML = top + body + `<div class="home-foot">Calculs vérifiés contre les textes réglementaires et les classeurs de référence ; chaque feuille rappelle ses sources.</div>`;
+  $("#home").innerHTML = top + body + (t || TRI ? "" : CHEMIN);
   const f = $("#find"); f.addEventListener("input", e => { const v = e.target.value, pos = e.target.selectionStart; renderHome(v); const g = $("#find"); g.focus(); g.setSelectionRange(pos, pos); });
   if (q) f.focus();
   if (TRI) triWire();

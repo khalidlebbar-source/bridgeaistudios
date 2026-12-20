@@ -950,7 +950,7 @@ const page = {
   css: CSS,
   reset() { try { localStorage.removeItem(KEY); } catch (e) {} },
   render(el) {
-    let st = load();
+    let st = load(); try { const tk = localStorage.getItem(KEY + ":tab"); if (tk) { localStorage.removeItem(KEY + ":tab"); if (!st.choose) st.tab = tk; } } catch (_) {}
     if (st.choose) {
       el.innerHTML = `<div class="qchoose"><div class="qch-h">Type de tablier</div><p class="qch-p">Choisis le type d'ouvrage : chacun part de sa coupe type d'équipements, modifiable ensuite et dessinée en temps réel. Seul le VIPP demande la répartition par poutre.</p>
         <div class="qcards">${CARDS.map(([k, sub, l, c, svg]) => `<button class="qcard" style="--c:${c}" data-type="${k}" data-sub="${sub}"><span class="qc-st">${k === "vipp" ? "q<sub>sup</sub> + bordereau par poutre" : "q<sub>sup</sub> global"}</span><b>${l}</b><span class="qc-sv">${svg}</span><span class="qc-go">Choisir →</span></button>`).join("")}</div></div>`;
