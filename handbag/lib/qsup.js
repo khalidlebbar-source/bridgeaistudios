@@ -551,7 +551,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
-.qfl3{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.qf3w{flex:0 0 auto;display:flex!important;gap:10px}.qf3w .qf{width:170px}.qchg{display:flex;gap:12px;flex-wrap:wrap}
+.qfl3{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.qf3w{flex:0 0 auto;display:flex!important;gap:10px}.qf3w .qf{width:128px}.qchg{display:flex;gap:12px;flex-wrap:wrap}
 .qgrp{border:1px solid #ece4cf;background:#fbf7ee;border-radius:9px;padding:4px 10px 6px}.qgrp>em{display:block;font-style:normal;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}.qgrp>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .qchk{display:inline-flex;align-items:center;gap:5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--ink);cursor:pointer;white-space:nowrap}.qchk input{position:absolute;opacity:0;pointer-events:none}.qchk i{width:15px;height:15px;border:1.4px solid var(--ink3);border-radius:3px;display:inline-grid;place-items:center;background:#fff}
 .qchk input:checked+i{background:var(--gold);border-color:var(--gold)}.qchk input:checked+i::after{content:"";width:6px;height:3.5px;border:solid #fff;border-width:0 0 1.8px 1.8px;transform:translateY(-1px) rotate(-45deg)}.qchk input:focus-visible+i{outline:2px solid var(--gold-border)}
@@ -927,15 +927,17 @@ function coefTabs(CL) { const cl = CL.cl, n = Math.max(1, CL.nv), c2 = v => v ==
   return `<div class="qcts">${grid(A1, "a<sub>1</sub>", "Voies")}${grid(BC, "b<sub>c</sub>", "Files Bc")}${bt}</div>`; }
 function tabClasse(st, X, R) {
   const CL = classeOf(st, X), lt = LT(st), ag = s => s ? " (auto)" : "";
-  const f = [fbox("lt.eg", "EGAU", "Bande gauche" + ag(CL.egAuto), "m", IN("lt.eg", lt.eg === "" ? String(CL.eg) : lt.eg)), fbox("lt.ed", "EDROI", "Bande droite" + ag(CL.edAuto), "m", IN("lt.ed", lt.ed === "" ? String(CL.ed) : lt.ed)),
-    fbox("lt.cl", "CLASSE", "Classe du pont", "", `<select class="qi qs" data-p="lt.cl">${[["auto", "Automatique (" + CL.clA + ")"], ["1", "1re classe"], ["2", "2e classe"], ["3", "3e classe"]].map(([k, l]) => `<option value="${k}"${String(lt.cl) === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
-  ].join("");
+  const ro = v_ => `<input class="qi qcalc" value="${fmt(v_, 2)}" readonly tabindex="-1">`;
+  const et = sd => { const S = st[sd], c = sd === "g" ? "ETROTG" : "ETROTD", l = "Trottoir / rive " + (sd === "g" ? "gauche" : "droite"); return S.tr === "1" && !(sd === "d" && st.symD) ? fbox(`${sd}.rv`, c, l, "m", IN(`${sd}.rv`, String(+(sd === "g" ? CL.rg : CL.rd).toFixed(3)))) : fbox("", c, l, "m", ro(sd === "g" ? CL.rg : CL.rd)); };
+  const f = [fbox("", "B", "Largeur totale", "m", ro(CL.B)), et("g"), fbox("lt.eg", "EGAU", "Bande gauche" + ag(CL.egAuto), "m", IN("lt.eg", lt.eg === "" ? String(CL.eg) : lt.eg)),
+    fbox("", "ESURCH", "Largeur chargeable", "m", ro(CL.Lch)), fbox("lt.ed", "EDROI", "Bande droite" + ag(CL.edAuto), "m", IN("lt.ed", lt.ed === "" ? String(CL.ed) : lt.ed)), et("d"),
+    fbox("lt.cl", "CLASSE", "Classe du pont", "", `<select class="qi qs" data-p="lt.cl">${[["auto", "Automatique (" + CL.clA + ")"], ["1", "1re classe"], ["2", "2e classe"], ["3", "3e classe"]].map(([k, l]) => `<option value="${k}"${String(lt.cl) === k ? " selected" : ""}>${l}</option>`).join("")}</select>`)].join("");
   const ck = (path, on, l) => `<label class="qchk"><input type="checkbox" data-chk="${path}"${on ? " checked" : ""}><i></i>${l}</label>`;
   const chg = `<div class="qchg"><div class="qgrp"><em>Charges routières</em><div>${CHG.map(([k, l]) => ck("lt.ch." + k, lt.ch[k] === "1", l)).join("")}</div></div>
     <div class="qgrp"><em>Trottoirs</em><div><label class="qps"><code>PSTROT</code> t/m²${IN("lt.ps", lt.ps)}</label>${ck("lt.tg", lt.tg !== "0", "gauche")}${ck("lt.td", lt.td !== "0", "droit")}</div></div></div>`;
   const ex = CL.cl === 1 ? "re" : "e", clR = CL.Lr >= 7 ? "L_r \\ge 7{,}00\\ \\text{m}" : CL.Lr > 5.5 ? "5{,}50 < L_r < 7{,}00\\ \\text{m}" : "L_r \\le 5{,}50\\ \\text{m}";
-  const S_ = [["Largeur roulable", [`L_r = B - \\mathrm{RIVE}_G - \\mathrm{RIVE}_D`, `L_r = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = \\mathbf{${fmt(CL.Lr, 2)}}\\ \\text{m}`]],
-    ["Largeur chargeable", [`L_{ch} = L_r - E_{\\mathrm{GAU}} - E_{\\mathrm{DROI}}`, `L_{ch} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = \\mathbf{${fmt(CL.Lch, 2)}}\\ \\text{m}`]],
+  const S_ = [["Largeur roulable", [`L_r = B - \\mathrm{ETROT}_G - \\mathrm{ETROT}_D`, `L_r = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = \\mathbf{${fmt(CL.Lr, 2)}}\\ \\text{m}`]],
+    ["Largeur chargeable", [`\\mathrm{ESURCH} = L_{ch} = L_r - \\mathrm{EGAU} - \\mathrm{EDROI}`, `L_{ch} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = \\mathbf{${fmt(CL.Lch, 2)}}\\ \\text{m}`]],
     ["Classe du pont", [`${clR} \\;\\Longrightarrow\\; \\text{pont de } \\mathbf{${CL.cl}^{\\text{${ex}}}}\\ \\text{classe}${lt.cl !== "auto" ? "\\ (\\text{imposée})" : ""}`]],
     ["Nombre et largeur des voies", [CL.Lch >= 5 && CL.Lch < 6 ? `5{,}00 \\le L_{ch} < 6{,}00\\ \\text{m} \\;\\Longrightarrow\\; n_v = \\mathbf{2}\\ \\text{voies}` : `n_v = E\\!\\left(\\dfrac{L_{ch}}{3}\\right) = E\\!\\left(\\dfrac{${fmt(CL.Lch, 2)}}{3}\\right) = \\mathbf{${CL.nv}}\\ \\text{voies}`, `V = \\dfrac{L_{ch}}{n_v} = \\dfrac{${fmt(CL.Lch, 2)}}{${CL.nv}} = \\mathbf{${fmt(CL.V, 3)}}\\ \\text{m}`]],
     ["Coefficients de charge", [{ h: coefTabs(CL) }, `a_2 = \\dfrac{V_0}{V} = \\dfrac{${fmt(CL.V0, 2)}}{${fmt(CL.V, 3)}} = \\mathbf{${fmt(CL.a2, 3)}}`]]];
