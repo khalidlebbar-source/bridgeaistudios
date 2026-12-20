@@ -359,12 +359,12 @@ function drawCoupe(st, X, R, opt = {}) {
     const { wc, wcc, wga, wbm, wbd, hbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
     const { pc, pt, hbd: hb_, mb: mb_, bmIn } = sideW(S), me = S.cor === "none" ? 0 : v(S.morE);
     const hIn = hcc - pc * wcc / 2, yT = wcc > 0 ? hIn + pc * wcc : 0.24 + me;   // dessus de contre-corniche : hauteur moyenne, pente pc vers la chaussée
-    if (wc > 0) {                  // corniche préfabriquée arrondie, posée sur un calage de mortier, dessus à pente pc
-      const H = max(v(S.corH), 0.3), ry = H / 2, yc = yT - ry, rx = Math.min(0.27 * ry / 0.30, 0.35), c = [[xi(wc), yT]];
-      for (let k = 0; k <= 14; k++) { const a = (80 - k * 170 / 14) * Math.PI / 180, x = xe + o * (0.05 * ry / 0.30 + rx * Math.cos(a)), y = yc + ry * Math.sin(a);
-        c.push([x, y + (y > yc ? pc * Math.abs(x - xi(wc)) * (y - yc) / ry : 0)]); }
-      c.push([xe, yc - ry], [xe, me], [xi(wc), me]); poly(c, S.cor === "cip" ? "hachD" : "corn"); mk("cor", c);
-      if (me > 0) rect(xe, 0, xi(wc), me, "grisF");
+    if (wc > 0) {                  // corniche préfabriquée : nez chanfreiné, larmier en sous-face, feuillure sur l'hourdis (calage au mortier en dessus, joint vertical vide)
+      const H = max(v(S.corH), 0.3), cip = S.cor === "cip", jv = cip ? 0 : 0.03, X = u => xe + o * u, e = Math.min(0.30, max(0.16, 0.32 * H)), ch_ = 0.03;
+      const yt = u => yT - pc * (wc + u), yb = yT - H, c = [[xi(wc), yT], [X(e - ch_), yt(e - ch_)], [X(e), yt(e) - ch_], [X(e - 0.025), yb + 0.05], [X(e - 0.06), yb]];
+      if (!cip) c.push([X(e * 0.55), yb], [X(e * 0.55), yb + 0.025], [X(e * 0.45), yb + 0.025], [X(e * 0.45), yb]);   // larmier (goutte d'eau)
+      c.push([X(jv), yb], [X(jv), me], [xi(wc), me]); poly(c, cip ? "hachD" : "beton"); mk("cor", c);
+      if (me > 0) rect(X(jv), 0, xi(wc), me, "grisF");   // calage au mortier entre la corniche et le dessus de l'hourdis
     }
     if (wcc > 0) { const q = [[xi(wc), 0], [xi(wc + wcc), 0], [xi(wc + wcc), hIn], [xi(wc), hIn + pc * wcc]]; poly(q, "orH"); mk("cc", q); }   // contre-corniche / bloc d'ancrage (orange hachuré)
     if (tr) {
