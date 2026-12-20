@@ -784,7 +784,7 @@ function resultsOf(st, X, R) {
   if (!E_ || !SG.n) return { so, CL, SG, qs, err: !E_ ? "Moteur de calcul non chargé." : "Saisis au moins une portée." };
   const { PT } = E_, mods = CHG.map(c => c[0]).filter(k => lt.ch[k] === "1" && !(k === "BT" && !(CL.bt > 0)));
   const cfg = { classe: CL.cl, Lch: CL.Lch, g: gP * 10, nCamBc: 2, nmc: 1 };   // δ : G de chaque travée recalculé ci-dessous avec le poids réel
-  const lines = [], spans = []; let k0 = 0;
+  const lines = [], spans = [], GR = []; let k0 = 0;
   for (const ng of SG.groups) {
     const Ls = SG.L.slice(k0, k0 + ng), S = PT.build({ E: 30000, ns: 10, travees: Ls.map(L => ({ L, Ig: 1 })), appuis: Ls.concat([0]).map(() => ({ type: "simple" })) });
     const fx = q => PT.fixe(S, [{ type: "q", a: S.x0, b: S.xn, q: q * 10 }]).appuis.map(a => a.R / 10);
@@ -802,8 +802,26 @@ function resultsOf(st, X, R) {
     Ls.forEach((L, i) => { const ax = [{ d: 0, P: 6 }, { d: 4.5, P: 12 }, { d: 6, P: 12 }, { d: 10.5, P: 6 }, { d: 15, P: 12 }, { d: 16.5, P: 12 }], mx = (a, L) => Math.max(...a.map(x => a.filter(y => y.d >= x.d - 1e-9 && y.d <= x.d + L + 1e-9).reduce((t, y) => t + y.P, 0)));
       const W = spanWeight(PL, L), G = W.g0L + W.ame + W.about + W.ent + qs.p * L, SBc = co.bc * co.nf * mx(ax, L), SBt = co.bt * co.nt * mx([{ d: 0, P: 16 }, { d: 1.35, P: 16 }], L);
       spans.push({ i: k0 + i, L, W, G, SBc, dBc: co.deltas.BC[i], SBt, dBt: co.deltas.BT[i], dMc: co.deltas.MC120[i], d: { MC80: co.deltas.MC80[i], MC120: co.deltas.MC120[i], ME80: co.deltas.ME80 ? co.deltas.ME80[i] : 1, ME120: co.deltas.ME120 ? co.deltas.ME120[i] : 1 } }); });
+    GR.push({ S, LI, gm, Ls, k0, wq, Lg: Ls.reduce((a, b) => a + b, 0), off: SG.L.slice(0, k0).reduce((a, b) => a + b, 0) });
     cfg._co = co; k0 += ng;
   }
+  /* appui à deux lignes d'appareils (travées indépendantes ou modules) : réaction globale g + d, les charges parcourant les deux travées voisines */
+  for (let gi = 0; gi + 1 < GR.length; gi++) { const A = GR[gi], Bq = GR[gi + 1], jL = A.Ls.length, liA = A.LI.app[jL].R, liB = Bq.LI.app[0].R, Xs = [], YL = [], YR = [];
+    const nA = 120 * A.Ls.length, nB = 120 * Bq.Ls.length;
+    for (let t = 0; t <= nA; t++) { const x = A.Lg * t / nA; Xs.push(x); const v = liA.at(x, 0); YL.push(t === nA ? liA.at(x, 1) : v); YR.push(t === nA ? liB.at(0, 1) : v); }
+    for (let t = 1; t <= nB; t++) { const x = Bq.Lg * t / nB, v = liB.at(x, 0); Xs.push(A.Lg + x); YL.push(v); YR.push(v); }
+    const li = PT.makeLI(Float64Array.from(Xs), Float64Array.from(YL), Float64Array.from(YR)), Lt2 = A.Lg + Bq.Lg;
+    const lg = lines.find(l => l.name === apName(Bq.k0, SG.n) + " g"), ld = lines.find(l => l.name === apName(Bq.k0, SG.n) + " d"); if (!lg || !ld) continue;
+    const q = {}, qn = {}, ar = {}, nvG = {}, gmx = (A.gm * A.Lg + Bq.gm * Bq.Lg) / Lt2;
+    mods.forEach(m => { const ns = ["AL", "BC", "BT"].includes(m) ? Array.from({ length: max(1, CL.nv) }, (_, i) => i + 1) : [CL.nv]; let bx = null, bn = null;
+      ns.forEach(n => { const cN = Object.assign({}, cfg, { g: gmx * 10, nv: n }), cA = PT.coefficients(A.S, cN), cB = PT.coefficients(Bq.S, cN), f = Math.max(cA.k[m] ? cA.k[m][A.Ls.length - 1] : 1, cB.k[m] ? cB.k[m][0] : 1);
+        const e = PT.envModele(li, m, Object.assign({}, cN, { a1: cA.a1, a2: cA.a2, largAL: cA.largAL })), vx = f * e.max.v, vn = f * e.min.v;
+        if (!bx || vx > bx.v) bx = { v: vx, a: e.max.arr, n }; if (!bn || vn < bn.v) bn = { v: vn, a: e.min.arr, n }; });
+      q[m] = bx.v / 10; qn[m] = Math.min(0, bn.v / 10); ar[m] = [bn.v < 0 ? bn.a : null, bx.a]; nvG[m] = [bn.n, bx.n]; });
+    const et = A.wq > 0 ? PT.envRepartie(li, A.wq) : null, il = []; for (let t = 0; t <= 300; t++) { const x = Lt2 * t / 300; il.push([x, li.at(x, 0)]); }
+    const full = qq => ({ pts: [], ivs: [[0, Lt2, qq]] }); ar.G = [full(gmx * 10), full(gmx * 10)]; ar.QS = [full(qs.mn * 10), full(qs.mx * 10)]; if (et) ar.TR = [et.min.v < 0 ? et.min.arr : null, et.max.arr];
+    lines.push({ name: apName(Bq.k0, SG.n), x: lg.x, side: "", tot: true, off: A.off, ar, il, Lg: Lt2, nvG, G: lg.G + ld.G, Qp: lg.Qp + ld.Qp, Qn: lg.Qn + ld.Qn, Qx: lg.Qx + ld.Qx, q, qn, tr: et ? et.max.v / 10 : 0, trn: et ? Math.min(0, et.min.v / 10) : 0 });
+    lg.hid = ld.hid = true; }
   return { so, CL, SG, qs, g0, gP, mods, lines, spans, co: cfg._co };
 }
 /* ── rendu des étapes ── */
@@ -966,6 +984,7 @@ function tabStat(st) {
   return `<section class="qpan"><h4>Schéma statique longitudinal</h4><div class="qfig qown qlong" id="qdraw">${drawLong(SG, st)}</div></section>
     <fieldset class="qfs"><legend>Travées et schéma statique</legend><div class="qfields qf3">${f}</div></fieldset>`;
 }
+const ABT = st => (st.type === "vipp" || st.type === "ppba") ? max(nb(BM(st).about) ?? 0.4, 0.1) : 0.5;   // longueur d'about (au-delà de l'axe d'appui)
 function drawLong(SG, st) {
   if (!SG.n) return `<p class="qnote">Saisis les portées.</p>`;
   const Lt = SG.L.reduce((a, b) => a + b, 0), B = max(nb(st.deck.B) ?? 10, 1), gr = Math.min(max(nb(STAT(st).biais) ?? 100, 20), 100), ph = gr * Math.PI / 200, cot = Math.abs(Math.tan(ph)) > 1e3 ? 0 : 1 / Math.tan(ph);
@@ -985,10 +1004,11 @@ function drawLong(SG, st) {
   if (gr < 100) { const c = P_(sx[SG.n], 0); pl += `<text x="${c[0] + 8}" y="${c[1] + 12}" ${ft} fill="#555">biais ${fmt(gr, 1)} gr</text>`; }
   /* élévation */
   let el = ""; const tri = (cx, c) => `<path d="M${cx} ${yE + 5}l-6 10h12z" fill="${c}" stroke="#1a1a1a" stroke-width=".7"/>`, XE = x => X0(x) + (dxB > 0 ? dxB * sc / 2 : -dxB * sc / 2) * 0;
-  SG.L.forEach((L, i) => { const a = XE(sx[i]), b = XE(sx[i + 1]), ga = joints.has(i) ? 3 : i === 0 ? -7 : 0, gb = joints.has(i + 1) ? 3 : i === SG.n - 1 ? -7 : 0;
+  const abP = ABT(st) * sc, jg = max(2, 0.05 * sc);
+  SG.L.forEach((L, i) => { const a = XE(sx[i]), b = XE(sx[i + 1]), ga = joints.has(i) ? jg / 2 : i === 0 ? -abP : 0, gb = joints.has(i + 1) ? jg / 2 : i === SG.n - 1 ? -abP : 0;
     el += `<rect x="${a + ga}" y="${yE - 5}" width="${b - a - ga - gb}" height="10" fill="url(#qlh)" stroke="#1a1a1a" stroke-width=".9"/>`;
     el += `<path d="M${a} ${yE + 30}H${b}M${a} ${yE + 26}v8M${b} ${yE + 26}v8" stroke="#e00000" stroke-width=".7"/><text x="${(a + b) / 2}" y="${yE + 27}" text-anchor="middle" ${ft}>${fmt(L, 2)}</text>`; });
-  sx.forEach((x, k) => { const cx = XE(x); el += joints.has(k) ? tri(cx - 4, "#fff") + tri(cx + 4, "#fff") : tri(cx, "#fff"); });
+  sx.forEach((x, k) => { const cx = XE(x), dj = jg / 2 + abP; el += joints.has(k) ? tri(cx - dj, "#fff") + tri(cx + dj, "#fff") : tri(cx, "#fff"); });
   const lab = SG.mode === "iso" ? "Travées isostatiques indépendantes" : SG.mode === "cont" ? "Tablier continu sur " + SG.n + " travée" + (SG.n > 1 ? "s" : "") : "Modules : " + SG.groups.join(" + "), H = yE + 62;
   return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><defs><pattern id="qlh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#b5b5b5" stroke-width=".7"/></pattern></defs>
     <text x="${pad - 40}" y="14" font-size="10" letter-spacing="1" fill="#8a8478">VUE EN PLAN</text>${pl}<text x="${pad - 40}" y="${yE - 22}" font-size="10" letter-spacing="1" fill="#8a8478">ÉLÉVATION</text>${el}
@@ -1006,9 +1026,10 @@ function tabRes(st, X, R) {
   const co = RS.co, pd = PD(st), Lt = RS.SG.L.reduce((a, b) => a + b, 0), W = 1000, pad = 70, sc = (W - 2 * pad) / Lt, X0 = x => pad + x * sc;
   const joints = new Set(); { let a = 0; RS.SG.groups.forEach(g => { a += g; if (a < RS.SG.n) joints.add(a); }); }
   const sx = [0]; RS.SG.L.forEach(L => sx.push(sx[sx.length - 1] + L));
-  let ev = ""; RS.SG.L.forEach((L, i) => { const a = X0(sx[i]), b = X0(sx[i + 1]), ga = joints.has(i) ? 3 : i === 0 ? -7 : 0, gb = joints.has(i + 1) ? 3 : i === RS.SG.n - 1 ? -7 : 0;
+  const abP = ABT(st) * sc, jg = max(2, 0.05 * sc), dj = jg / 2 + abP;   // abouts : le tablier dépasse l'axe d'appui
+  let ev = ""; RS.SG.L.forEach((L, i) => { const a = X0(sx[i]), b = X0(sx[i + 1]), ga = joints.has(i) ? jg / 2 : i === 0 ? -abP : 0, gb = joints.has(i + 1) ? jg / 2 : i === RS.SG.n - 1 ? -abP : 0;
     ev += `<path d="M${a + ga} 68.5H${b - gb}" stroke="#1f2430" stroke-width="3" stroke-linecap="butt"/><text x="${(a + b) / 2}" y="12" text-anchor="middle" font-size="10.5" fill="#777">T${i + 1} — ${fmt(L, 2)} m</text>`; });
-  sx.forEach((x, k) => { const t = c => `<path d="M${c} 70.5l-5 9h10z" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>`; ev += joints.has(k) ? t(X0(x) - 4) + t(X0(x) + 4) : t(X0(x)); });
+  sx.forEach((x, k) => { const t = c => `<path d="M${c} 70.5l-5 9h10z" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>`; ev += joints.has(k) ? t(X0(x) - dj) + t(X0(x) + dj) : t(X0(x)); });
   const sp = Math.min(...RS.SG.L) * sc;
   const rows = [["G", l => l.G * pd.inf, l => l.G * pd.sup, "G"], ["Q<sub>sup</sub>", l => l.Qn, l => l.Qx, "QS"],
     ...RS.mods.map(k => [CHG.find(c => c[0] === k)[1] + (["AL", "CD", "CE"].includes(k) ? "" : "×δ"), l => l.qn[k], l => l.q[k], k]), ...(RS.lines.some(l => l.tr > 0) ? [["Trottoirs", l => l.trn, l => l.tr, "TR"]] : [])];
@@ -1042,7 +1063,7 @@ function tabRes(st, X, R) {
   if (sl) { const amp = 34, ys = sl.il.map(p => p[1]), ym = Math.max(1e-6, ...ys.map(Math.abs)), yb = 68.5, path = sl.il.map(([x, y], i) => `${i ? "L" : "M"}${PX(x).toFixed(1)} ${(yb - amp * y / ym).toFixed(1)}`).join("");
     const yn = Math.min(...ys), xn_ = sl.il[ys.indexOf(yn)][0];   // ligne d'influence par-dessus le tablier (partie négative visible)
     il = `<path d="M${PX(0).toFixed(1)} ${yb}H${PX(sl.Lg).toFixed(1)}" stroke="rgba(37,99,235,.5)" stroke-width=".6" stroke-dasharray="3 2"/><path d="${path}L${PX(sl.Lg).toFixed(1)} ${yb}L${PX(0).toFixed(1)} ${yb}Z" fill="rgba(37,99,235,.13)" stroke="rgba(37,99,235,.8)" stroke-width="1"/>${yn < -1e-3 ? `<text x="${PX(xn_).toFixed(1)}" y="${(yb - amp * yn / ym + 10).toFixed(1)}" text-anchor="middle" font-size="9" fill="rgba(37,99,235,.95)">${fmt(yn, 3)}</text>` : ""}<text x="${PX(sl.il[ys.indexOf(Math.max(...ys))][0]).toFixed(1)}" y="${(yb - amp - 2).toFixed(1)}" text-anchor="middle" font-size="9" fill="rgba(37,99,235,.95)">${fmt(Math.max(...ys), 3)}</text><text x="${PX(sl.Lg).toFixed(1)}" y="${(yb - amp - 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="rgba(37,99,235,.85)">ligne d'influence de R(${sl.name})</text>`;
-    const xs_ = X0(sl.x) + (sl.side === "g" ? -4 : sl.side === "d" ? 4 : 0); ev += `<circle cx="${xs_}" cy="86" r="3.2" fill="#c0392b"/>`;
+    const xs_ = X0(sl.x) + (sl.side === "g" ? -dj : sl.side === "d" ? dj : 0); ev += `<circle cx="${xs_}" cy="86" r="3.2" fill="#c0392b"/>`;
     let ci = -1; if (/^C\d$/.test(sk)) { ci = +sk.slice(1); const c = CMB[ci], ab = RS.mods.filter(k => AB.includes(k)), mi = RS.mods.filter(k => !AB.includes(k));
       const pick = (ks, f, best) => ks.reduce((r, k) => (r === null || best(f(k), f(r)) ? k : r), null);
       const kA = sm ? pick(ab, k => sl.q[k], (a, b) => a > b) : pick(ab, k => sl.qn[k], (a, b) => a < b), kM = sm ? pick(mi, k => sl.q[k], (a, b) => a > b) : pick(mi, k => sl.qn[k], (a, b) => a < b);
@@ -1054,7 +1075,7 @@ function tabRes(st, X, R) {
       const v_ = sk === "G" ? sl.G * (sm ? pd.sup : pd.inf) : sk === "QS" ? (sm ? sl.Qx : sl.Qn) : sk === "TR" ? (sm ? sl.tr : sl.trn) : (sm ? sl.q[sk] : sl.qn[sk]);
       if (!A || (!A.pts.length && !A.ivs.length)) cap = `${nmOf(sk)} — ${sm ? "max" : "min"} sur ${sl.name} : aucune position défavorable (pas de soulèvement).`;
       else { ev += drawLoad(sk, A); cap = `<b>${nmOf(sk)}</b> — réaction ${sm ? "maximale" : "minimale"} sur <b>${sl.name}</b> : <b>${fmt(v_, 2)} t</b>.`; } } }
-  const grp = []; RS.lines.forEach(l => { const g = grp.find(o => Math.abs(o.x - l.x) < 1e-6); if (g) g.ls.push(l); else grp.push({ x: l.x, ls: [l] }); });   // appui à deux lignes d'appareils (joint) : une seule étiquette, colonnes g / d
+  const grp = []; RS.lines.filter(l => !l.hid).forEach(l => { const g = grp.find(o => Math.abs(o.x - l.x) < 1e-6); if (g) g.ls.push(l); else grp.push({ x: l.x, ls: [l] }); });   // appui à deux lignes d'appareils (joint) : une seule étiquette, colonnes g / d
   const cards = grp.map(g => { const two = g.ls.length > 1, cw = Math.max(two ? 236 : 130, Math.min(two ? 270 : 170, sp - 10)), nm = g.ls[0].name.replace(/ [gd]$/, "");
     const cell = (l, f, k, m) => { const id = `${RS.lines.indexOf(l)}|${k}|${m}`; return `<td class="qld${st._ld === id ? " on" : ""}" data-ld="${id}">${f2_(f(l))}</td>`; }, hd = two ? `<tr><th></th>${g.ls.map(l => `<th colspan="2" class="qrs">${l.side === "g" ? "côté gauche" : "côté droit"}</th>`).join("")}</tr>` : "";
     return `<div class="qrc" style="left:${(X0(g.x) / W * 100).toFixed(3)}%;width:${cw}px"><b>${nm}</b><table><thead>${hd}<tr><th></th>${g.ls.map(() => "<th>min</th><th>max</th>").join("")}</tr></thead><tbody>
