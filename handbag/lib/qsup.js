@@ -331,9 +331,18 @@ function drawCoupe(st, X, R, opt = {}) {
       for (let k = 1; k < yl.length; k++) yl[k] = Math.min(yl[k], yl[k - 1] - gap); const sh_ = (vv.reduce((a, r) => a + (r[0] + r[1]) / 2, 0) - yl.reduce((a, y) => a + y, 0)) / yl.length; yl = yl.map(y => y + sh_);
       [[0, -1, "end"], [B, 1, "start"]].forEach(([x0, sg, an]) => { const xd = x0 + sg * 5 * mm;
         vv.forEach(([y1, y2, l], k) => { dim([x0, y2], [x0, y1], "v", sg * 5, ""); const ym = (y1 + y2) / 2; line([xd, ym], [xd + sg * 2 * mm, yl[k]], "lead"); line([xd + sg * 2 * mm, yl[k]], [xd + sg * 3 * mm, yl[k]], "lead"); text([xd + sg * 3.4 * mm, yl[k]], `${l} = ${f2(abs(y1 - y2))}`, { anchor: an, ht: TH, dy: -0.7 }); }); });
-      dim([xc, yI], [xc, 0], "v", 0, `H = ${f2(G.H)}`);   // épaisseur au centre
+      dim([xc, yI], [xc, 0], "v", -6, `H = ${f2(G.H)}`);   // épaisseur au centre
       if (G.p > 0) { const pc = fmt(G.p * 100, 2) + " %", xl = B * 0.27, xr = B * 0.73, yt = x => -G.p * Math.abs(x - xc) + 0.9 * mm;
         text([xl, yt(xl)], "← " + pc, { ht: TH, dy: 0 }); text([xr, yt(xr)], pc + " →", { ht: TH, dy: 0 }); } }
+    { const so = structOf(st), mm = B * 1.3 / 133;   // centre de gravité G, v et v'
+      let Sa = 0, Sy = 0; const acc = (pts, sg) => { const n = pts.length; let a2 = 0, cx = 0; for (let i = 0; i < n; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % n], c = x1 * y2 - x2 * y1; a2 += c; cx += (x1 + x2) * c; } Sa += sg * Math.abs(a2 / 2); Sy += sg * Math.sign(a2) * cx / 6; };
+      DK.polys.forEach(q => acc(q, 1)); DK.holes.forEach(q => acc(q, -1)); const xG = Sa ? Sy / Sa : B / 2;
+      const ys = st.type !== "psid" && yo_ ? yo_.f(xG) : 0, yT = ys, yG = ys - so.v, yB = ys - so.h, r = 1.1 * mm, ci = [];
+      for (let k = 0; k <= 24; k++) { const t = k * Math.PI / 12; ci.push([xG + r * Math.cos(t), yG + r * Math.sin(t)]); }
+      poly(ci, "lead"); line([xG - 1.8 * r, yG], [xG + 1.8 * r, yG], "lead"); line([xG, yG - 1.8 * r], [xG, yG + 1.8 * r], "lead");
+      text([xG - 2.2 * r, yG + 0.35 * r], "G", { ht: st.type === "psid" ? 2.1 : 2.6, anchor: "end", dy: 0 });
+      const off = 6, xl = xG + (off + 1.5) * mm, th = st.type === "psid" ? 2.1 : 2.6; dim([xG, yG], [xG, yT], "v", off, ""); dim([xG, yB], [xG, yG], "v", off, "");
+      text([xl, (yT + yG) / 2], `v = ${f2(so.v)}`, { ht: th, anchor: "start", dy: -0.8 }); text([xl, (yG + yB) / 2], `v' = ${f2(so.h - so.v)}`, { ht: th, anchor: "start", dy: -0.8 }); }
     return C.toSVG({ P }, Object.assign({ width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }, st.type === "psid" ? { txt: { n: 2.1, t: 5 } } : {})); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
@@ -860,7 +869,7 @@ function tabStruct(st, X, R) {
     <section class="qpan qres1">${sel ? `<div class="qinsp">${edPanel(st)}</div>` : `<h4>Poids propre de la structure</h4><p class="qhint">${hint}</p>`}<div id="qsum" class="${sel ? "qsumc" : ""}">${sumStruct(st)}</div></section></div>
     <fieldset class="qfs"><legend>${st.type === "psid" ? "Poids volumique et pondérations" : "Profil du tablier"}</legend><div class="qfields">${f}</div></fieldset>`;
 }
-const sumStruct = st => { const so = structOf(st), PL = ppLoads(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}${(() => { const pd = PD(st); return KX(`g_{max} = ${fmt(pd.sup, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.sup * so.g, 3)}}\\ \\text{t/ml} \\qquad g_{min} = ${fmt(pd.inf, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.inf * so.g, 3)}}\\ \\text{t/ml}`, 1); })()}</div>
+const sumStruct = st => { const so = structOf(st), PL = ppLoads(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad v' = ${fmt(so.h - so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}${(() => { const pd = PD(st); return KX(`g_{max} = ${fmt(pd.sup, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.sup * so.g, 3)}}\\ \\text{t/ml} \\qquad g_{min} = ${fmt(pd.inf, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.inf * so.g, 3)}}\\ \\text{t/ml}`, 1); })()}</div>
   <p class="qnote">v : distance du centre de gravité à la fibre supérieure ; I<sub>G</sub> : inertie de flexion. Section béton${st.type === "draw" ? " de la section dessinée (évidements déduits)." : st.type === "dxf" ? " de la coupe importée (évidements et conduits déduits)." : st.type === "vipp" || st.type === "ppba" ? " : hourdis + " + so.n + " poutres, section courante (prédalles non comprises)." : st.sub === "p" ? " : dalle, conduits déduits." : " : dalle."}</p>${PL.beams ? `<div class="qmath qsm">${KX(`A_{appui} = ${fmt(PL.Ab, 3)}\\ \\text{m}^2 \\Rightarrow \\Delta g = (A_{appui} - A)\\,\\gamma_b = ${fmt(PL.dq, 3)}\\ \\text{t/ml}`, 1)}${KX(`P_{about} = A_{appui}\\,\\gamma_b \\cdot \\text{ABOUT} = ${fmt(PL.Wab, 2)}\\ \\text{t} \\qquad P_{ent.\\,about} = ${fmt(PL.Wa, 2)}\\ \\text{t} \\qquad P_{ent.\\,int} = ${fmt(PL.Wi, 2)}\\ \\text{t}`, 1)}</div>
   <p class="qnote">Δg : sur LONGOUS depuis chaque appui (${PL.lin ? "plein sur EPAM/2 puis linéaire" : "brusque"}) ; P<sub>about</sub> et entretoises d'about : à l'aplomb des appuis ; ${PL.nInt} entretoise(s) intermédiaire(s) par travée, également réparties. Pris en compte à l'étape 5.</p>` : ""}`; };
 function tabClasse(st, X, R) {
