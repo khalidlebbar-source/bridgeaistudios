@@ -58,9 +58,9 @@ function expand(st) {
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
   const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep", gp: "gg.c_sep", Sp: "sepS" }, (st.gg || {}).c_sep != null ? { g: st.gg.c_sep } : {})];
   const sf = st.surf, kk = k => st.kk[k] || {};
-  const su = [Object.assign(E("Chape d'étanchéité", "", "", String(B), sf.chE, sf.chG, kk("s_ch").km ?? "0.80", kk("s_ch").kM ?? "1.20", { x: "0" }), { gen: "s_ch", gp: "surf.chG" }),
-    Object.assign(E("Revêtement + Rechargement", "min", "", String(+Lc.toFixed(4)), sf.reMin, sf.reG, kk("s_rm").km ?? "0.80", "", { x: String(G.lc) }), { gen: "s_rm", gp: "surf.reG" }),
-    Object.assign(E("", "max", "", String(+Lc.toFixed(4)), sf.reMax, sf.reG, "", kk("s_rM").kM ?? "1.20", { x: String(G.lc) }), { gen: "s_rM" })];
+  const su = [Object.assign(E("Chape d'étanchéité", "", "", String(B), sf.chE, sf.chG, kk("s_ch").km ?? "0.80", kk("s_ch").kM ?? "1.20", { x: "0" }), { gen: "s_ch", gp: "surf.chG", bp: "surf.chE" }),
+    Object.assign(E("Revêtement + Rechargement", "min", "", String(+Lc.toFixed(4)), sf.reMin, sf.reG, kk("s_rm").km ?? "0.80", "", { x: String(G.lc) }), { gen: "s_rm", gp: "surf.reG", bp: "surf.reMin" }),
+    Object.assign(E("", "max", "", String(+Lc.toFixed(4)), sf.reMax, sf.reG, "", kk("s_rM").kM ?? "1.20", { x: String(G.lc) }), { gen: "s_rM", bp: "surf.reMax" })];
   const dg = BM.xs[0];
   return { geo: { B: String(B), n: String(n), e: String(e), dg: String(dg), lg: String(G.lc), ld: String(Dd.lc) }, Lc, G, D: Dd,
     rg: [...G.rows, ...st.xg], rd: [...Dd.rows, ...st.xd], ce: [...ce, ...st.xc], su: [...su, ...st.xs] };
@@ -180,7 +180,7 @@ const FR = [ // [clé, code, libellé, unité, élément (surbrillance), type, o
   ["ccH", "CCH", "Contre-corniche : haut.", "m", "cc"], ["ccL", "CCL", "Contre-corniche : larg.", "m", "cc"],
   ["bmE", "BME", "Béton maigre : ép.", "m", "bm"], ["bmL", "BML", "Béton maigre : larg.", "m", "bm"],
   ["bdH", "BDH", "Bordure : hauteur", "m", "bd"], ["bdL", "BDL", "Bordure : largeur", "m", "bd"], ["mbE", "EMB", "Mortier sous bordure", "m", "bd"]];
-const ICO = (k, d) => `<svg viewBox="0 0 74 48" aria-hidden="true"${d ? ' style="transform:scaleX(-1)"' : ""}><path class="i-slab" d="M10 30 H72 V38 H26 L18 44 H10 Z"/>${
+const ICO = (k, d) => `<svg viewBox="0 0 74 48" aria-hidden="true"${d ? ' style="transform:scaleX(-1)"' : ""}><path class="i-slab" d="M10 30 H72 V38 H10 Z"/>${
   k === "COR" ? '<path class="i-cor" d="M18 24 H11 Q3 24 3 33 Q3 44 10 45 H12 V30 H18 Z"/><rect class="i-lon" x="18" y="24" width="10" height="6"/>'
   : k === "BN4" ? '<rect class="i-lon" x="10" y="25" width="16" height="5"/><path class="i-steel" d="M12 25 H19 V4 H16 Z"/><rect class="i-rail" x="19" y="17.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="10.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="3.4" width="5" height="3.2" rx=".8"/>'
   : k === "CC" ? '<rect class="i-cc" x="10" y="21" width="16" height="9"/><path class="i-rev" d="M26 30 H72 V28.6 H26 Z"/>'
@@ -206,8 +206,8 @@ function fieldsCoupe(st) {
   return [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)), rv("g"), lc(), rv("d"),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`), fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))]
       : st.type === "ppba" ? [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))] : [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))]),
-    fbox("surf.chE", "ECH", "Chape : épaisseur", "m", IN("surf.chE", sf.chE)), 
-    fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax))].join("");
+    
+].join("");
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m && m[2] === "rv") return m[1] + ":bm"; if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
@@ -290,8 +290,8 @@ function drawCoupe(st, X, R, opt = {}) {
   };
   const ch = []; side(st.g, -1); side(st.d, 1);
   if (["dba", "gba", "mvl"].includes(st.sep)) { const xp = B / 2, yb = eM; mark("sep", [[xp - 0.35, yb], [xp + 0.35, yb], [xp + 0.35, yb + 0.85], [xp - 0.35, yb + 0.85]]); poly(st.sep === "mvl" ? [[xp - 0.25, yb], [xp + 0.25, yb], [xp + 0.25, yb + 0.6], [xp - 0.25, yb + 0.6]] : [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); }
-  lead([Lg + (B - Lg - Ld) * 0.30, eM], [Lg + (B - Lg - Ld) * 0.30 + 0.5, eM + 0.6], SCH ? "Revêtement EREV" : `Revêtement ${fmt(em * 100, 0)} à ${fmt(eM * 100, 0)} cm`, "start");
-  lead([Lg + (B - Lg - Ld) * 0.70, 0.003], [Lg + (B - Lg - Ld) * 0.70 + 0.5, eM + 0.4], SCH ? "Chape ECH" : `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
+  lead([Lg + (B - Lg - Ld) * 0.30, eM], [Lg + (B - Lg - Ld) * 0.30 + 0.5, eM + 0.6], "Revêtement", "start");
+  lead([Lg + (B - Lg - Ld) * 0.70, 0.003], [Lg + (B - Lg - Ld) * 0.70 + 0.5, eM + 0.4], "Chape", "start");
   /* ── cotes : rives, chaussée Lc, largeur totale ── */
   /* repères : étiquettes remontées tant qu'elles touchent une autre étiquette ou un équipement (aucun chevauchement) */
   const kp0 = opt.kp || 7.5, sc0 = (1000 - 16) / (B + 1.6), th = 2.4 * kp0 / sc0, tw = t => String(t).length * 2.4 * kp0 * 0.56 / sc0;
