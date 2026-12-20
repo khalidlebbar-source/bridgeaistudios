@@ -474,7 +474,7 @@ const CSS = `
 .qcardk{border:1px solid var(--border);background:#fff;border-radius:9px;padding:5px 4px 4px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.qcardk:hover{border-color:#9cc3ea}
 .qcardk.on{border-color:#1c7ed6;background:#f3f8fe}.qcardk svg{width:100%;max-height:30px}.qcardk span{font-size:11px;color:var(--ink2);text-align:center;line-height:1.15}
 .qcardk .ih{fill:#e9e6de;stroke:#1a1a1a;stroke-width:.8}.qcardk .ic circle{fill:#555}.qcardk .iw circle{fill:#fff;stroke:#1a1a1a;stroke-width:.6}
-.qfe{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px 8px}.qsubp{margin:0 0 6px;padding-bottom:5px;flex-wrap:wrap}.qsubp button{padding:3px 10px;font-size:12px}
+.qfields.qfe4{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:5px 8px;margin-bottom:4px}.qfe{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px 8px}.qsubp{margin:0 0 6px;padding-bottom:5px;flex-wrap:wrap}.qsubp button{padding:3px 10px;font-size:12px}
 .qedfig{border:1px solid #f0ebe0;border-radius:8px;padding:4px;margin-bottom:6px;display:flex;justify-content:center}.qedfig svg{width:100%;height:auto;max-height:calc(100vh - 560px);min-height:120px}
 .qsumc{margin-top:8px;padding-top:6px;border-top:1px solid #f0ebe0;font-size:11px}.qsumc .qnote{display:none}.qsumc .qmath{font-size:11.5px}
 .qfields.qf3{grid-template-columns:minmax(300px,2fr) minmax(240px,1.4fr) minmax(200px,1.2fr);max-width:980px}
@@ -873,12 +873,13 @@ function edPanel(st) {
   if (sel === "dalle") { const c = DRV(st), G = drGeom(st), f = c.FORME, enc = f <= 2, bomb = f === 1 || f === 3;
     const TH = (e, b) => `<path d="${b ? "M2 6 L32 4.4 L62 6" : "M2 5 L62 5"} ${e ? "L62 9 L48 10 L44 17 L20 17 L16 10 L2 9" : "L62 9 L46 17 L18 17 L2 9"} Z" class="ih"/>`;
     const I = (k, code, l, u) => fbox("dr." + k, code, l, u, IN("dr." + k, String(c[k])));
-    const fl = [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", st.deck.B)), I("H1", "H1", "Épaisseur au bord", "m"), ...(enc ? [I("H2", "H2", "Surépaisseur sous l'encorbellement", "m")] : []), I("H3", "H3", "Hauteur du flanc", "m"),
-      ...(bomb ? [I("PENTE", "Pente", "Dévers en toit de l'extrados", "%")] : []), ...(enc ? [I("E1", "E1", "Largeur de l'encorbellement", "m")] : []), I("E2", "E2", "Projection du flanc", "m"),
+    const fw = [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", st.deck.B)), ...(enc ? [I("E1", "E1", "Largeur de l'encorbellement", "m")] : []), I("E2", "E2", "Projection du flanc", "m"),
       fbox("", "N", "Largeur de l'intrados (B − 2(E1+E2))", "m", `<input class="qi qcalc" data-calc="drN" value="${fmt(G.N, 3)}" readonly tabindex="-1">`)].join("");
+    const fh = [...(bomb ? [I("PENTE", "Pente", "Dévers en toit de l'extrados", "%")] : []), I("H1", "H1", "Épaisseur au bord", "m"), ...(enc ? [I("H2", "H2", "Surépaisseur sous l'encorbellement", "m")] : []), I("H3", "H3", "Hauteur du flanc", "m")].join("");
+    const fl = `<div class="qfields qfe4">${fw}</div><div class="qfields qfe4">${fh}</div>`;
     const A = G.A7, eq = `<div class="qmath qsm" id="qdreq">${KX(`\\text{HDALLE}_1 = ${fmt(A.HDALLE1, 3)} \\quad \\text{HDALLE}_2 = ${fmt(A.HDALLE2, 3)} \\quad \\text{HDALLE}_3 = ${fmt(A.HDALLE3, 3)}`, 1)}${KX(`\\text{EDALLE}_1 = ${fmt(A.EDALLE1, 3)} \\quad \\text{EDALLE}_2 = ${fmt(A.EDALLE2, 3)} \\quad \\text{EDALLE}_3 = ${fmt(A.EDALLE3, 3)}`, 1)}</div>`;
     return `${head("Dalle — " + (st.sub === "p" ? "précontrainte (PSIDP)" : "armée (PSIDA)"))}<div class="qcards2 q4">${[[1, "Encorb. larges, bombée", 1, 1], [2, "Encorb. larges, plate", 1, 0], [3, "Encorb. réduit, bombée", 0, 1], [4, "Encorb. réduit, plate", 0, 0]].map(([k, l, e, b]) => card("data-drf", k, TH(e, b), l, f === k)).join("")}</div>
-      <div class="qfields qfe">${fl}</div>`; }
+      ${fl}`; }
   return "";
 }
 const edFig = st => { const pt = st.pt || "m", bp = BM(st); return pt === "m" ? drawBeam(st, 0, "COUPE MINCE (SECTION COURANTE)") : pt === "e" ? drawBeam(st, nb(bp.epam) || 0, "COUPE ÉPAISSE (SUR APPUI)") : pt === "l" ? drawElev(st) : drawEnt(st); };
