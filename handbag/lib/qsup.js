@@ -372,7 +372,7 @@ function drawCoupe(st, X, R, opt = {}) {
       if (wbm > 0 && eb > 0) { const q = [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb + pt * wbm]]; poly(q, "vuB"); mk("bm", q);
         const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
       if (wbd > 0) { if (mb > 0) rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + hbd, "lr"); mk("bd", [[xi(x1 + wbm), 0], [xi(x1 + wbm + wbd), 0], [xi(x1 + wbm + wbd), mb + hbd], [xi(x1 + wbm), mb + hbd]]);
-        lead([xi(x1 + wbm + wbd / 2), mb + hbd * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + hbd + 0.55], BORD[S.bdT] ? "Bordure " + S.bdT : "Bordure", o < 0 ? "start" : "end"); }
+        lead([xi(x1 + wbm + wbd / 2), mb + hbd * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + hbd + 0.55], "Bordure", o < 0 ? "start" : "end"); }
     }
     const yb = wcc > 0 ? hIn + pc * wcc * 0.5 : yT;
     if (S.ret === "gba") mk("ret", [[xi(wc + wcc), 0], [xi(wc + wcc + GBA_B), 0], [xi(wc + wcc + GBA_B), 0.85], [xi(wc + wcc), 0.85]]);
