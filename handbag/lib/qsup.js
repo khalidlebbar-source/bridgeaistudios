@@ -69,7 +69,8 @@ function yoOf(st) { if (st.type === "psid") { const G = drGeom(st); return G.p >
 function shearScene(P, yo) {   // le tablier et ses équipements suivent le profil (les cotes restent horizontales)
   if (!yo) return; const cut = (q, r, o) => { if (yo.xf != null && (q[0] - yo.xf) * (r[0] - yo.xf) < 0) { const t = (yo.xf - q[0]) / (r[0] - q[0]); o.push([yo.xf, q[1] + t * (r[1] - q[1])]); } };
   const sub = (pts, closed) => { if (yo.xf == null) return pts; const o = []; pts.forEach((q, k) => { o.push(q); if (k < pts.length - 1) cut(q, pts[k + 1], o); }); if (closed && pts.length > 2) cut(pts[pts.length - 1], pts[0], o); return o; };
-  P.forEach(q => { if (q.k === "poly" && yo.skip && q.tag === yo.skip) return; if (q.k === "poly") { const pts = q.lay === "axe" ? q.pts : sub(q.pts, q.closed); q.pts = pts.map(([x, y]) => [x, y + yo.f(x)]); } else if (q.k === "text") q.p = [q.p[0], q.p[1] + yo.f(q.p[0])]; }); }
+  P.forEach(q => { if (q.k === "poly" && yo.skip && q.tag === yo.skip) return; if (q.k === "poly" && q.rx != null) { const fr = yo.f(q.rx); q.pts = q.pts.map(([x, y]) => [x, y + (y <= 0.002 ? yo.f(x) : fr)]); }   // rive : la face d'appui suit l'hourdis, le reste garde ses pentes (4 % et 2 % vers la chaussée)
+    else if (q.k === "poly") { const pts = q.lay === "axe" ? q.pts : sub(q.pts, q.closed); q.pts = pts.map(([x, y]) => [x, y + yo.f(x)]); } else if (q.k === "text") q.p = [q.p[0], q.p[1] + yo.f(q.rx != null ? q.rx : q.p[0])]; }); }
 /* section de la structure porteuse (repère : x de 0 à B, y = 0 au dessus du hourdis, vers le haut) ; ew : épaississement d'âme */
 function deckPolys(st, ew = 0) {
   const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, polys = [], holes = [];
@@ -405,7 +406,7 @@ function drawCoupe(st, X, R, opt = {}) {
     if (S.ecr === "1" && BNG(S.ret)) { const xg = xi(0.14); [0, 0.035].forEach(d => poly([[xg - o * d, yT], [xg - o * d, yT + 1.95], [xg - o * (0.13 + d), yT + 2.18]], "ble", false)); lead([xg - o * 0.02, yT + 1.55], [xg + o * 0.55, yT + 1.95], "Écran grillagé", an); yTop = max(yTop, yT + 2.3); }
     if (wc > 0) lead([xe + o * 0.05, yT - max(v(S.corH), 0.3) * 0.45], [xe + o * 0.55, yT - max(v(S.corH), 0.3) - 0.15], S.cor === "cip" ? "Corniche C.I.P" : "Corniche", an);
   };
-  const ch = []; side(st.g, -1); side(st.d, 1);
+  const ch = []; { const n0 = P.length; side(st.g, -1); const n1 = P.length; side(st.d, 1); P.slice(n0, n1).forEach(q => { q.rx = sideW(st.g).rv; }); P.slice(n1).forEach(q => { q.rx = B - sideW(st.d).rv; }); }   // équipements de rive : pentes propres (vers la chaussée), assise sur l'hourdis
   if (["dba", "gba", "mvl"].includes(st.sep)) { const xp = B / 2, yb = eM; mark("sep", [[xp - 0.35, yb], [xp + 0.35, yb], [xp + 0.35, yb + 0.85], [xp - 0.35, yb + 0.85]]); poly(st.sep === "mvl" ? [[xp - 0.25, yb], [xp + 0.25, yb], [xp + 0.25, yb + 0.6], [xp - 0.25, yb + 0.6]] : [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); }
   lead([Lg + (B - Lg - Ld) * 0.30, eM], [Lg + (B - Lg - Ld) * 0.30 + 0.5, eM + 0.6], "Revêtement", "start");
   lead([Lg + (B - Lg - Ld) * 0.70, 0.003], [Lg + (B - Lg - Ld) * 0.70 + 0.5, eM + 0.4], "Chape", "start");
