@@ -386,7 +386,16 @@ function drawCoupe(st, X, R, opt = {}) {
       rect(xp + o * 0.02, yt - 0.02, xp - o * 0.07, yt + 0.04, "bn4");
       lead([xp - o * 0.03, yb + 0.7 * hr], [xp - o * 0.65, yb + hr + 0.25], "BN4", an === "end" ? "start" : "end");
       yTop = max(yTop, yt + 0.4);
-    } else if (S.ret === "gc") { const xg = xi(wc + max(wcc, 0.3) * 0.6); poly([[xg, yb], [xg, yb + 1.0], [xg - o * 0.35, yb + 1.0]], "gc", false); lead([xg, yb + 0.7], [xg + o * 0.45, yb + 1.15], "Garde-corps", an); yTop = max(yTop, yb + 1.4); }
+    } else if (S.ret === "gc") {      // garde-corps (coupe) : platine scellée, montant, main courante, lisse basse et barreaudage
+      const dP = wc + max(wcc, 0.3) * 0.5, X_ = d => xi(dP + d), H = 1.0, ep = 0.02, yP = yb + ep;
+      rect(X_(-0.10), yb, X_(0.10), yP, "gc");                                          // platine
+      [-0.065, 0.065].forEach(d => line([X_(d), yb], [X_(d), yb - 0.16], "gc"));          // tiges de scellement
+      rect(X_(-0.03), yP, X_(0.03), yb + H - 0.05, "gc");                                // montant (tube 60)
+      { const c = [X_(0), yb + H - 0.005], r = 0.045, pts = []; for (let k = 0; k < 20; k++) { const t = k * Math.PI / 10; pts.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); } poly(pts, "gc"); }   // main courante Ø 90
+      rect(X_(0.03), yb + 0.10, X_(0.09), yb + 0.16, "gc");                              // lisse basse
+      rect(X_(0.03), yb + H - 0.16, X_(0.09), yb + H - 0.10, "gc");                     // lisse haute
+      rect(X_(0.05), yb + 0.16, X_(0.07), yb + H - 0.16, "gc");                          // barreaudage (barreau Ø 20 vu en bout de lisse)
+      lead([X_(0), yb + 0.72 * H], [X_(0) + o * 0.5, yb + H + 0.2], "Garde-corps", an); yTop = max(yTop, yb + H + 0.4); }
     else if (S.ret === "gba") { const J = wc + wcc, G_ = [[J, 0], [J, 0.80], [J + 0.19, 0.80], [J + 0.24, 0.33], [J + 0.42, 0.075], [J + GBA_B, 0]].map(([d, y]) => [xi(d), y]);
       poly(G_, "beton"); lead([xi(J + 0.10), 0.7], [xi(J - 0.35), 1.15], "GBA", an); yTop = max(yTop, 1.3); }
     if (S.ecr === "1" && BNG(S.ret)) { const xg = xi(0.14); [0, 0.035].forEach(d => poly([[xg - o * d, yT], [xg - o * d, yT + 1.95], [xg - o * (0.13 + d), yT + 2.18]], "ble", false)); lead([xg - o * 0.02, yT + 1.55], [xg + o * 0.55, yT + 1.95], "Écran grillagé", an); yTop = max(yTop, yT + 2.3); }
