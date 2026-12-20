@@ -647,6 +647,7 @@
       if (sys === 'Bc') { const cam = CH.CONVOIS.BcCamion, ax = cam.concat(cam.map((a) => ({ d: a.d + 10.5, P: a.P }))); Sv = cfg.bc * cfg.nf * maxSurL(ax, L); }
       else if (sys === 'Bt') Sv = cfg.bt * cfg.nt * maxSurL(CH.CONVOIS.Bt, L);
       else if (sys === 'Br') Sv = 100;
+      else if (sys === 'Me80' || sys === 'Me120') Sv = sys === 'Me80' ? 440 : 660;
       else if (sys === 'Mc80' || sys === 'Mc120') { const c = CH.CHENILLES[sys], D = sys === 'Mc80' ? 30.5 : 36.6; Sv = c.P * Math.max(1, 1 + Math.floor(Math.max(0, L - c.l) / D)) * (cfg.nmc || 1); }
       if (!(Sv > 0)) return 1;
       return CH.deltaF61(L, g * L, Sv);
@@ -657,7 +658,7 @@
 
   const MODELES = {
     UIC71: 'UIC 71 (LM71)', SW0: 'SW/0', SW2: 'SW/2', LM1: 'LM1 (TS + UDL)', AL: 'A(l)', BC: 'Bc', BT: 'Bt', BR: 'Br',
-    MC80: 'Mc 80', MC120: 'Mc 120', CU: 'Convoi utilisateur',
+    MC80: 'Mc 80', MC120: 'Mc 120', ME80: 'Me 80', ME120: 'Me 120', CD: 'Convoi D', CE: 'Convoi E', CU: 'Convoi utilisateur',
   };
   /* catégories de ligne EN 15528 : charge à l'essieu P (t) et charge linéique p (t/m) ;
    * wagon de référence à 4 essieux, a = 1,50 m (tampon–essieu), b = 1,80 m (empattement de bogie), longueur 4P/p
@@ -699,6 +700,12 @@
       case 'BT': return envEssieux(li, CH.CONVOIS.Bt, { sym: true });
       case 'BR': return envEssieux(li, CH.CONVOIS.Br, { sym: true });
       case 'MC80': case 'MC120': { const c = CH.CHENILLES[mod === 'MC80' ? 'Mc80' : 'Mc120']; return envBlocs(li, [{ o: 0, l: c.l, q: c.P / c.l }], { D: cfg.mcFile ? (mod === 'MC80' ? 30.5 : 36.6) : 0, grid: 0.25 }); }
+      /* Fasc. 61 titre II : Me80 = 2 essieux de 22 t à 1,50 m ; Me120 = 2 essieux de 33 t à 1,80 m ;
+       * convoi D = 2 remorques de 140 t sur 11 m, entraxe 19 m ; convoi E = 2 remorques de 200 t sur 15 m, entraxe 33 m (sans majoration dynamique) */
+      case 'ME80': return envEssieux(li, [{ d: 0, P: 220 }, { d: 1.5, P: 220 }], { sym: true });
+      case 'ME120': return envEssieux(li, [{ d: 0, P: 330 }, { d: 1.8, P: 330 }], { sym: true });
+      case 'CD': return envBlocs(li, [{ o: 0, l: 11, q: 1400 / 11 }, { o: 19, l: 11, q: 1400 / 11 }], { grid: 0.25 });
+      case 'CE': return envBlocs(li, [{ o: 0, l: 15, q: 2000 / 15 }, { o: 33, l: 15, q: 2000 / 15 }], { grid: 0.25 });
       case 'CU': {
         const ax = (cfg.cu && cfg.cu.ax || []).filter((a) => a.P > 0 && a.d >= 0);
         const q = +(cfg.cu && cfg.cu.q) || 0, e = +(cfg.cu && cfg.cu.e) || 0;
@@ -721,12 +728,13 @@
     const a1 = CH.a1F61(classe, nv), a2 = CH.v0F61(classe) / vlarg;
     const nf = nv, bc = CH.bcF61(classe, nf), nt = Math.max(1, Math.min(2, +cfg.nt || Math.min(2, nv))), bt = CH.btF61(classe);
     const fRoute = +cfg.fRoute || 1;
-    const dB = { BC: deltaTravees(S, Object.assign({}, cfg, { bc, nf }), 'Bc'), BT: deltaTravees(S, Object.assign({}, cfg, { bt, nt }), 'Bt'), BR: deltaTravees(S, cfg, 'Br'), MC80: deltaTravees(S, cfg, 'Mc80'), MC120: deltaTravees(S, cfg, 'Mc120') };
+    const dB = { BC: deltaTravees(S, Object.assign({}, cfg, { bc, nf }), 'Bc'), BT: deltaTravees(S, Object.assign({}, cfg, { bt, nt }), 'Bt'), BR: deltaTravees(S, cfg, 'Br'), MC80: deltaTravees(S, cfg, 'Mc80'), MC120: deltaTravees(S, cfg, 'Mc120'), ME80: deltaTravees(S, cfg, 'Me80'), ME120: deltaTravees(S, cfg, 'Me120') };
     const k = {
       UIC71: one.map(() => alpha * phi * fr), SW0: one.map(() => alpha * phi * fr), SW2: one.map(() => phi * fr),
       LM1: one.map(() => fRoute), AL: one.map(() => fRoute),
       BC: dB.BC.map((d) => d * bc * nf * fRoute), BT: dB.BT.map((d) => d * bt * nt * fRoute), BR: dB.BR.map((d) => d * fRoute),
       MC80: dB.MC80.map((d) => d * (cfg.nmc || 1) * fRoute), MC120: dB.MC120.map((d) => d * (cfg.nmc || 1) * fRoute),
+      ME80: dB.ME80.map((d) => d * fRoute), ME120: dB.ME120.map((d) => d * fRoute), CD: one.slice(), CE: one.slice(),
       CU: one.map(() => +(cfg.cu && cfg.cu.f) || 1),
     };
     if (bt === 0) k.BT = one.map(() => 0);

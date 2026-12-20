@@ -551,6 +551,11 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
+.qfl3{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap}.qf3w{flex:0 0 auto;display:flex!important;gap:10px}.qf3w .qf{width:170px}.qchg{display:flex;gap:12px;flex-wrap:wrap}
+.qgrp{border:1px solid #ece4cf;background:#fbf7ee;border-radius:9px;padding:4px 10px 6px}.qgrp>em{display:block;font-style:normal;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3);margin-bottom:3px}.qgrp>div{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.qchk{display:inline-flex;align-items:center;gap:5px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;color:var(--ink);cursor:pointer;white-space:nowrap}.qchk input{position:absolute;opacity:0;pointer-events:none}.qchk i{width:15px;height:15px;border:1.4px solid var(--ink3);border-radius:3px;display:inline-grid;place-items:center;background:#fff}
+.qchk input:checked+i{background:var(--gold);border-color:var(--gold)}.qchk input:checked+i::after{content:"";width:6px;height:3.5px;border:solid #fff;border-width:0 0 1.8px 1.8px;transform:translateY(-1px) rotate(-45deg)}.qchk input:focus-visible+i{outline:2px solid var(--gold-border)}
+.qps{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--ink3)}.qps code{font-size:11.5px;color:var(--ink)}.qps .qi{width:70px;border:1px solid #e3dccb;border-radius:6px;padding:3px 6px;background:#fff}
 .qair{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:4px 2px}.qstep3{padding:6px 0 8px;border-bottom:1px dashed #ece4cf}.qstep3:nth-last-child(-n+1){border-bottom:0}
 .qsl{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:2px}.qsl i{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--gold);color:#fff;display:inline-grid;place-items:center;font-size:10.5px;letter-spacing:0}
 .qair .katex-display{margin:.35em 0 .35em 26px;text-align:left}.qair .katex-display>.katex{text-align:left}.qair .katex{font-size:1.06em}
@@ -741,7 +746,10 @@ function bindEditor(el, st, save_, rerender) {
    moteur : outils/js/poutres-continues.js (BA.poutre) et outils/js/charges.js (BA.charges) du site — kN, m */
 const ENG = () => (root.BA && root.BA.poutre && root.BA.charges) ? { PT: root.BA.poutre, CH: root.BA.charges } : null;
 const KX = (tex, d) => root.katex ? root.katex.renderToString(tex, { throwOnError: false, displayMode: !!d }) : tex;
-const LT = st => Object.assign({ eg: "", ed: "", cl: "auto", mc: "0", qtr: "1.5" }, st.lt || {});
+const CHG = [["AL", "A(l)"], ["BC", "Bc"], ["BT", "Bt"], ["MC80", "Mc80"], ["MC120", "Mc120"], ["ME80", "Me80"], ["ME120", "Me120"], ["CD", "Convoi D"], ["CE", "Convoi E"]];
+const LT = st => { const o = Object.assign({ eg: "", ed: "", cl: "auto", mc: "0", qtr: "1.5" }, st.lt || {});
+  o.ch = Object.assign({ AL: "1", BC: "1", BT: "1", MC80: "0", MC120: o.mc === "1" ? "1" : "0", ME80: "0", ME120: "0", CD: "0", CE: "0" }, (st.lt || {}).ch || {});
+  if (o.ps == null) o.ps = String(+((nb(o.qtr) ?? 1.5) / 10).toFixed(3)); if (o.tg == null) o.tg = "1"; if (o.td == null) o.td = "1"; return o; };
 function classeOf(st, X) {
   const v = t => nb(t) ?? 0, lt = LT(st), B = v(st.deck.B), rg = X.G.lc, rd = X.D.lc, Lr = max(B - rg - rd, 0);
   const band = S => S.tr !== "1" && S.ret !== "none" ? 0.5 : 0;   // bande de 0,50 m le long d'un dispositif de retenue bordant la chaussée
@@ -749,7 +757,7 @@ function classeOf(st, X) {
   const clA = Lr >= 7 ? 1 : Lr > 5.5 ? 2 : 3, cl = lt.cl === "auto" ? clA : +lt.cl;
   const nv = Lch >= 5 && Lch < 6 ? 2 : max(1, Math.floor(Lch / 3)), V = nv ? Lch / nv : 0, V0 = { 1: 3.5, 2: 3.0, 3: 2.75 }[cl], a2 = V > 0 ? V0 / V : 1;
   const E_ = ENG(), a1 = E_ ? E_.CH.a1F61(cl, nv) : 1, bc = E_ ? E_.CH.bcF61(cl, nv) : 1, bt = E_ ? E_.CH.btF61(cl) : 0;
-  const trW = (S, w) => S.tr === "1" ? w : 0, wtr = trW(st.g, rg) + trW(st.d, rd);
+  const trW = (S, w, on) => S.tr === "1" && on !== "0" ? w : 0, wtr = trW(st.g, rg, lt.tg) + trW(st.d, rd, lt.td);
   return { B, rg, rd, Lr, eg, ed, Lch, clA, cl, nv, V, V0, a2, a1, bc, bt, wtr, egAuto: nb(lt.eg) === null, edAuto: nb(lt.ed) === null };
 }
 const STAT = st => Object.assign({ L: "20", mode: "iso", mods: "" }, st.stat || {});
@@ -766,20 +774,20 @@ function resultsOf(st, X, R) {
   const E_ = ENG(), so = structOf(st), CL = classeOf(st, X), SG = statOf(st), lt = LT(st);
   const PL = ppLoads(st), qs = { p: R.tD.p, mn: R.tD.mn, mx: R.tD.mx }, g0 = PL.q0, gP = g0 + qs.p;   // t/ml (section courante)
   if (!E_ || !SG.n) return { so, CL, SG, qs, err: !E_ ? "Moteur de calcul non chargé." : "Saisis au moins une portée." };
-  const { PT } = E_, mods = ["AL", "BC", ...(CL.bt > 0 ? ["BT"] : []), ...(lt.mc === "1" ? ["MC120"] : [])];
+  const { PT } = E_, mods = CHG.map(c => c[0]).filter(k => lt.ch[k] === "1" && !(k === "BT" && !(CL.bt > 0)));
   const cfg = { classe: CL.cl, Lch: CL.Lch, g: gP * 10, nCamBc: 2, nmc: 1 };   // δ : G de chaque travée recalculé ci-dessous avec le poids réel
   const lines = [], spans = []; let k0 = 0;
   for (const ng of SG.groups) {
     const Ls = SG.L.slice(k0, k0 + ng), S = PT.build({ E: 30000, ns: 10, travees: Ls.map(L => ({ L, Ig: 1 })), appuis: Ls.concat([0]).map(() => ({ type: "simple" })) });
     const fx = q => PT.fixe(S, [{ type: "q", a: S.x0, b: S.xn, q: q * 10 }]).appuis.map(a => a.R / 10);
     const RG = PT.fixe(S, Ls.flatMap((L, i) => spanLoads(PL, L, Ls.slice(0, i).reduce((a, b) => a + b, 0)))).appuis.map(a => a.R / 10), RQp = fx(qs.p), RQn = fx(qs.mn), RQx = fx(qs.mx), gm = Ls.reduce((t, L) => { const W = spanWeight(PL, L); return t + W.g0L + W.ame + W.about + W.ent + qs.p * L; }, 0) / Ls.reduce((a, b) => a + b, 0), MB = PT.mobile(S, Object.assign({}, cfg, { g: gm * 10 }), mods), LI = PT.lignes(S);
-    const co = MB.co, wq = (+(nb(lt.qtr) ?? 1.5)) * CL.wtr;
+    const co = MB.co, wq = (+(nb(lt.ps) ?? 0.15)) * 10 * CL.wtr;
     S.app.forEach((a, j) => { const gk = k0 + j, side = SG.groups.length > 1 && gk > 0 && gk < SG.n ? (j === 0 ? " d" : j === Ls.length ? " g" : "") : "";
       const trv = wq > 0 ? PT.envRepartie(LI.app[j].R, wq).max.v / 10 : 0, q = {}; mods.forEach(m => q[m] = MB.res[m].app[j].R.max / 10);
       lines.push({ name: apName(gk, SG.n) + side, G: RG[j], Qp: RQp[j], Qn: RQn[j], Qx: RQx[j], q, tr: trv }); });
     Ls.forEach((L, i) => { const ax = [{ d: 0, P: 6 }, { d: 4.5, P: 12 }, { d: 6, P: 12 }, { d: 10.5, P: 6 }, { d: 15, P: 12 }, { d: 16.5, P: 12 }], mx = (a, L) => Math.max(...a.map(x => a.filter(y => y.d >= x.d - 1e-9 && y.d <= x.d + L + 1e-9).reduce((t, y) => t + y.P, 0)));
       const W = spanWeight(PL, L), G = W.g0L + W.ame + W.about + W.ent + qs.p * L, SBc = co.bc * co.nf * mx(ax, L), SBt = co.bt * co.nt * mx([{ d: 0, P: 16 }, { d: 1.35, P: 16 }], L);
-      spans.push({ i: k0 + i, L, W, G, SBc, dBc: co.deltas.BC[i], SBt, dBt: co.deltas.BT[i], dMc: co.deltas.MC120[i] }); });
+      spans.push({ i: k0 + i, L, W, G, SBc, dBc: co.deltas.BC[i], SBt, dBt: co.deltas.BT[i], dMc: co.deltas.MC120[i], d: { MC80: co.deltas.MC80[i], MC120: co.deltas.MC120[i], ME80: co.deltas.ME80 ? co.deltas.ME80[i] : 1, ME120: co.deltas.ME120 ? co.deltas.ME120[i] : 1 } }); });
     cfg._co = co; k0 += ng;
   }
   return { so, CL, SG, qs, g0, gP, mods, lines, spans, co: cfg._co };
@@ -909,8 +917,10 @@ function tabClasse(st, X, R) {
   const CL = classeOf(st, X), lt = LT(st), ag = s => s ? " (auto)" : "";
   const f = [fbox("lt.eg", "EGAU", "Bande gauche" + ag(CL.egAuto), "m", IN("lt.eg", lt.eg === "" ? String(CL.eg) : lt.eg)), fbox("lt.ed", "EDROI", "Bande droite" + ag(CL.edAuto), "m", IN("lt.ed", lt.ed === "" ? String(CL.ed) : lt.ed)),
     fbox("lt.cl", "CLASSE", "Classe du pont", "", `<select class="qi qs" data-p="lt.cl">${[["auto", "Automatique (" + CL.clA + ")"], ["1", "1re classe"], ["2", "2e classe"], ["3", "3e classe"]].map(([k, l]) => `<option value="${k}"${String(lt.cl) === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
-    fbox("lt.qtr", "QTR", "Trottoirs (charge générale)", "kN/m²", IN("lt.qtr", lt.qtr)),
-    fbox("lt.mc", "MC120", "Charge militaire Mc120", "", `<select class="qi qs" data-p="lt.mc"><option value="0"${lt.mc !== "1" ? " selected" : ""}>Non</option><option value="1"${lt.mc === "1" ? " selected" : ""}>Oui</option></select>`)].join("");
+  ].join("");
+  const ck = (path, on, l) => `<label class="qchk"><input type="checkbox" data-chk="${path}"${on ? " checked" : ""}><i></i>${l}</label>`;
+  const chg = `<div class="qchg"><div class="qgrp"><em>Charges routières</em><div>${CHG.map(([k, l]) => ck("lt.ch." + k, lt.ch[k] === "1", l)).join("")}</div></div>
+    <div class="qgrp"><em>Trottoirs</em><div><label class="qps"><code>PSTROT</code> t/m²${IN("lt.ps", lt.ps)}</label>${ck("lt.tg", lt.tg !== "0", "gauche")}${ck("lt.td", lt.td !== "0", "droit")}</div></div></div>`;
   const ex = CL.cl === 1 ? "re" : "e", clR = CL.Lr >= 7 ? "L_r \\ge 7{,}00\\ \\text{m}" : CL.Lr > 5.5 ? "5{,}50 < L_r < 7{,}00\\ \\text{m}" : "L_r \\le 5{,}50\\ \\text{m}";
   const S_ = [["Largeur roulable", [`L_r = B - \\mathrm{RIVE}_G - \\mathrm{RIVE}_D`, `L_r = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = \\mathbf{${fmt(CL.Lr, 2)}}\\ \\text{m}`]],
     ["Largeur chargeable", [`L_{ch} = L_r - E_{\\mathrm{GAU}} - E_{\\mathrm{DROI}}`, `L_{ch} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = \\mathbf{${fmt(CL.Lch, 2)}}\\ \\text{m}`]],
@@ -921,7 +931,7 @@ function tabClasse(st, X, R) {
   return `<div class="qs3"><section class="qpan"><h4>Profil en travers — voies de circulation</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { lanes: CL })}</div></section>
     <section class="qpan"><h4>Largeurs et classe du pont — Fascicule 61 titre II</h4><div class="qmath qair" id="qsum">${m}</div>
     <p class="qnote">Bande de 0,50 m le long d'un dispositif de retenue bordant la chaussée (sans trottoir) ; valeurs modifiables ci-dessous.</p></section></div>
-    <fieldset class="qfs"><legend>Largeurs, classe et charges</legend><div class="qfields">${f}</div></fieldset>`;
+    <fieldset class="qfs"><legend>Largeurs, classe et charges</legend><div class="qfl3"><div class="qfields qf3w">${f}</div>${chg}</div></fieldset>`;
 }
 function tabStat(st) {
   const S0 = STAT(st), SG = statOf(st);
@@ -948,9 +958,9 @@ function tabRes(st, X, R) {
   const RS = resultsOf(st, X, R);
   if (RS.err) return `<p class="qnote" style="padding:20px">${RS.err}</p>`;
   const f3_ = v => fmt(v, 3), f2_ = v => fmt(v, 2), mc = RS.mods.includes("MC120"), bt = RS.mods.includes("BT");
-  const t1 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Travée</th><th>L (m)</th><th>g<sub>0</sub> (t/ml)</th><th>q<sub>sup</sub> (t/ml)</th><th>Âme épaissie (t)</th><th>Abouts (t)</th><th>Entretoises (t)</th><th>G travée (t)</th><th>S<sub>Bc</sub> (t)</th><th>δ<sub>Bc</sub></th>${bt ? "<th>S<sub>Bt</sub> (t)</th><th>δ<sub>Bt</sub></th>" : ""}${mc ? "<th>δ<sub>Mc120</sub></th>" : ""}</tr></thead><tbody>
-    ${RS.spans.map(t => `<tr><td class="qtx">T${t.i + 1}</td><td class="qo">${f2_(t.L)}</td><td class="qo">${f3_(RS.g0)}</td><td class="qo">${f3_(RS.qs.p)}</td><td class="qo">${f2_(t.W.ame)}</td><td class="qo">${f2_(t.W.about)}</td><td class="qo">${f2_(t.W.ent)}</td><td class="qo"><b>${f2_(t.G)}</b></td><td class="qo">${f2_(t.SBc)}</td><td class="qo"><b>${f3_(t.dBc)}</b></td>${bt ? `<td class="qo">${f2_(t.SBt)}</td><td class="qo"><b>${f3_(t.dBt)}</b></td>` : ""}${mc ? `<td class="qo"><b>${f3_(t.dMc)}</b></td>` : ""}</tr>`).join("")}</tbody></table>`;
-  const cols = [["AL", "A(l)"], ["BC", "Bc×δ"], ...(bt ? [["BT", "Bt×δ"]] : []), ...(mc ? [["MC120", "Mc120×δ"]] : [])];
+  const t1 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Travée</th><th>L (m)</th><th>g<sub>0</sub> (t/ml)</th><th>q<sub>sup</sub> (t/ml)</th><th>Âme épaissie (t)</th><th>Abouts (t)</th><th>Entretoises (t)</th><th>G travée (t)</th><th>S<sub>Bc</sub> (t)</th><th>δ<sub>Bc</sub></th>${bt ? "<th>S<sub>Bt</sub> (t)</th><th>δ<sub>Bt</sub></th>" : ""}${RS.mods.filter(k => /^M[CE]/.test(k)).map(k => `<th>δ<sub>${CHG.find(c => c[0] === k)[1]}</sub></th>`).join("")}</tr></thead><tbody>
+    ${RS.spans.map(t => `<tr><td class="qtx">T${t.i + 1}</td><td class="qo">${f2_(t.L)}</td><td class="qo">${f3_(RS.g0)}</td><td class="qo">${f3_(RS.qs.p)}</td><td class="qo">${f2_(t.W.ame)}</td><td class="qo">${f2_(t.W.about)}</td><td class="qo">${f2_(t.W.ent)}</td><td class="qo"><b>${f2_(t.G)}</b></td><td class="qo">${f2_(t.SBc)}</td><td class="qo"><b>${f3_(t.dBc)}</b></td>${bt ? `<td class="qo">${f2_(t.SBt)}</td><td class="qo"><b>${f3_(t.dBt)}</b></td>` : ""}${RS.mods.filter(k => /^M[CE]/.test(k)).map(k => `<td class="qo"><b>${f3_(t.d[k])}</b></td>`).join("")}</tr>`).join("")}</tbody></table>`;
+  const cols = RS.mods.map(k => [k, CHG.find(c => c[0] === k)[1] + (["AL", "CD", "CE"].includes(k) ? "" : "×δ")]);
   const t2 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Appui</th><th>G<sub>0</sub></th><th>Q<sub>sup</sub> min</th><th>Q<sub>sup</sub> max</th><th>G max</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}<th>Trottoirs</th><th>Q max</th></tr></thead><tbody>
     ${RS.lines.map(l => { const qm = Math.max(...cols.map(c => l.q[c[0]])); return `<tr><td class="qtx"><b>${l.name}</b></td><td class="qo">${f2_(l.G)}</td><td class="qo">${f2_(l.Qn)}</td><td class="qo">${f2_(l.Qx)}</td><td class="qo"><b>${f2_(l.G + l.Qx)}</b></td>${cols.map(c => `<td class="qo${l.q[c[0]] === qm ? " qmx" : ""}">${f2_(l.q[c[0]])}</td>`).join("")}<td class="qo">${f2_(l.tr)}</td><td class="qo"><b>${f2_(qm + l.tr)}</b></td></tr>`; }).join("")}</tbody></table>`;
   const co = RS.co;
@@ -1018,6 +1028,7 @@ const page = {
           c.textContent = f3(v); }); }
       else { clearTimeout(this._t); this._t = setTimeout(rerender, 350); } };
     el.onchange = e => { const t = e.target;
+      if (t.dataset.chk) { setP(st, t.dataset.chk, t.checked ? "1" : "0"); save(st); rerender(); return; }
       if (t.dataset.retsel) { const sd = t.dataset.retsel, S = st[sd], [r, g] = t.value.split("+"); if (!r) return; if (sd === "d") st.symD = false; S.ret = r; S.ecr = g ? "1" : "0"; S.retP = RET[r][1]; syncD(st); save(st); rerender(); return; }
       if (t.id === "qdxf" && t.files && t.files[0]) { const fl = t.files[0]; fl.text().then(txt => { const raw = readDXF(txt);
           if (!raw.polys.length) { alert("Aucune polyligne fermée trouvée dans ce DXF. Dessine la section en polylignes fermées (contour béton, évidements)."); return; }
