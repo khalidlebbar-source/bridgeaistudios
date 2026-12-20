@@ -436,8 +436,7 @@ function drawCoupe(st, X, R, opt = {}) {
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
 const RTAB = [["t", "Chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
-const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d", st.symD)}</div></section>
-  <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
+const tabCoupe = (st, X, R) => `<section class="qpan qsup1"><h4>Superstructures — habillage de la section du tablier</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div>${sepTile(st)}</div>${tilesOf(st.d, "d", st.symD)}</div></section>
   <div class="qqbar"><div class="qfields qqf">${fieldsCoupe(Object.assign({}, st, { ct: "t" }))}</div><button type="button" class="qqbtn" data-tab="g">Calcul de Q<sub>sup</sub> — ouvrir la fenêtre</button><span>Q<sub>sup</sub> probable <b data-qt="p">${f3(R.tD.p)}</b> t/ml</span><span>minimal <b data-qt="mn">${f3(R.tD.mn)}</b> t/ml</span><span>maximal <b data-qt="mx">${f3(R.tD.mx)}</b> t/ml</span></div>`;
 const qWin = (st, X, R) => { const S = sd => st[sd], tr = sd => S(sd).tr === "1", ro = sd => sd === "d" && st.symD;
   const rv = sd => { const sw = sideW(S(sd)), c = "RIVE" + (sd === "g" ? "G" : "D"); return tr(sd) && !ro(sd) ? fbox(`${sd}.rv`, c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", IN(`${sd}.rv`, String(+sw.rv.toFixed(3)))) : fbox("", c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", `<input class="qi qcalc" value="${fmt(sw.rv, 3)}" readonly tabindex="-1">`); };
@@ -1047,7 +1046,7 @@ const page = {
       if (t.dataset.c) { setP(st, t.dataset.c, t.checked); rerender(); } };
     if (!el._fiB) { el.addEventListener("focusin", e => el._fi && el._fi(e)); el._fiB = 1; }
     el._fi = e => { const p = e.target.dataset?.p; if (st.tab !== "c" || !p) return; const h = hlOf(p); if (h === st._hl) return; st._hl = h; const m = model(st);
-      el.querySelector("#qschema").innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
+      const qs_ = el.querySelector("#qschema"); if (qs_) qs_.innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
     if (!this._esc) { this._esc = 1; document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.querySelector(".qmodal")) { const c = document.querySelector('.qmx'); if (c) c.click(); } }); }
     el.onclick = e => { if (e.target.classList && e.target.classList.contains("qmodal")) { st.tab = "c"; rerender(); return; } const tg = e.target.closest && e.target.closest("#qdraw path[data-tag]");
       if (tg && st.tab === "s" && tg.dataset.tag) { st.sel1 = tg.dataset.tag; rerender(); return; }
