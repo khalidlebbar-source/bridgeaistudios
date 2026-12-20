@@ -109,7 +109,7 @@ main{min-height:0;overflow:auto;padding:12px 24px 6px;display:flex;flex-directio
 .eyebrow{font-size:10px;color:var(--gold);letter-spacing:.2em;text-transform:uppercase;margin-bottom:2px}
 h1{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:400;line-height:1.15}
 .ref{display:inline-block;margin-left:6px;padding:2px 10px;border-radius:99px;background:var(--gold-bg);border:1px solid var(--gold-border);font-size:10.5px;color:var(--gold)}
-.desc{font-size:12.5px;color:var(--ink3);margin-top:4px}
+.desc{font-size:12.5px;color:var(--ink3);margin-top:4px}.ref:empty,.rcard .d:empty,.rcard .r:empty{display:none}
 .actions{display:flex;gap:8px;flex-shrink:0;align-items:center}
 .legend{display:flex;gap:12px;font-size:11px;color:var(--ink3);margin-right:6px}
 .legend span{display:inline-flex;align-items:center;gap:5px}
@@ -424,7 +424,7 @@ nav{background:rgba(12,14,20,.96)}
 <script src="handbag/lib/pc2.js"></script>
 <script src="composer/calc.js?v=59"></script>
 <script src="composer/draw.js?v=zg20261206"></script>
-<script src="handbag/lib/qsup.js?v=2"></script>
+<script src="handbag/lib/qsup.js?v=6"></script>
 <!--MODULES-->
 <script>
 const { CALCS, fmt, FIGS, CLAIR } = window.HANDBAG;
@@ -712,7 +712,7 @@ function printPage() {
       <div class="p-title"><div class="p-k">${e(cur.cat)}</div><div class="p-n">${tx(cur.t)}</div></div>
       <div class="p-meta"><b>Projet :</b> ${e(h.projet)}<br><b>Ouvrage :</b> ${e(h.ouvrage)}<br><b>Rédacteur :</b> ${e(h.redac)} · <b>Vérif. :</b> ${e(h.verif)}<br><b>Indice :</b> ${e(h.indice)} · <b>Date :</b> ${d}</div>
     </div>
-    <div class="p-ref"><b style="font-weight:500">Objet :</b> ${tx(cur.desc)} — <b style="font-weight:500">Référence :</b> ${tx(cur.ref)}</div>
+    ${cur.desc || cur.ref ? `<div class="p-ref"><b style="font-weight:500">Objet :</b> ${tx(cur.desc)} — <b style="font-weight:500">Référence :</b> ${tx(cur.ref)}</div>` : ""}
     ${long ? `<div class="p-h">1. Données</div><div class="p-cols"><table class="p-t p-in"><colgroup><col style="width:58%"><col style="width:27%"><col style="width:15%"></colgroup><tbody>${inRows.slice(0, half).join("")}</tbody></table><table class="p-t p-in"><colgroup><col style="width:58%"><col style="width:27%"><col style="width:15%"></colgroup><tbody>${inRows.slice(half).join("")}</tbody></table></div>
       ${r.fig || checks || notes ? `<div class="p-cols"><div>${r.fig ? `<div class="p-h">Schéma</div><div class="p-fig">${r.fig}</div>` : ""}</div><div>${checks ? `<div class="p-h">Vérifications</div>${checks}` : ""}${notes ? `<div class="p-h">Remarques</div><div class="p-notes">${notes}</div>` : ""}</div></div>` : ""}` :
     `<div class="p-cols" style="margin-top:4pt">
