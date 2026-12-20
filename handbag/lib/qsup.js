@@ -316,18 +316,18 @@ function drawCoupe(st, X, R, opt = {}) {
   const poly = (pts, lay, closed) => P.push({ k: "poly", pts, lay, closed: closed !== false });
   const rect = (x0, y0, x1, y1, lay) => abs(x1 - x0) > 1e-4 && abs(y1 - y0) > 1e-4 && poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], lay);
   const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
-  const text = (p, s_, o) => P.push(Object.assign({ k: "text", p, s: s_, ht: 2.6, anchor: "middle", lay: "texte", dy: 0 }, o || {}));
+  const text = (p, s_, o) => P.push(Object.assign({ k: "text", p, s: s_, ht: 2.0, anchor: "middle", lay: "texte", dy: 0 }, o || {}));
   const LDR = [], lead = (a, b, s_, anc) => LDR.push({ a, b: [b[0], b[1]], s: s_, anc: anc === "end" ? "end" : "start" });
   const dim = (a, b, dir, off, s_, side) => P.push({ k: "dim", a, b, dir, off, s: s_, side });
   const f2 = x => fmt(x, 2);
   /* ── tablier (structure porteuse) ── */
   const DK = deckPolys(st), bm_ = st.type === "vipp" || st.type === "ppba";
   DK.polys.forEach((pg, k) => P.push({ k: "poly", pts: pg, lay: "hachD", closed: true, tag: bm_ ? (k === 0 ? "hourdis" : "poutre") : st.type === "psid" ? "dalle" : "" })); DK.holes.forEach(pg => poly(pg, "four"));
-  if (st.type === "vipp") { const xs = DK.xs; xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
+  if (st.type === "vipp") { const xs = DK.xs; xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.0 }));
     const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
-  if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
-    const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); if (st.type !== "psid") { const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.4, dy: 0 }); } }
-    if (st.type === "psid") { const G = drGeom(st), b = G.bomb, yI = -G.H, yE = -b - G.H1, xc = B / 2, mm = B * 1.3 / 133, TH = 2.1;   // cotations de la dalle réelle (gauche et droite)
+  if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.0 }));
+    const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); if (st.type !== "psid") { const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.0, dy: 0 }); } }
+    if (st.type === "psid") { const G = drGeom(st), b = G.bomb, yI = -G.H, yE = -b - G.H1, xc = B / 2, mm = B * 1.3 / 133, TH = 2.0;   // cotations de la dalle réelle (gauche et droite)
       const ch = G.enc ? [0, G.E1, G.E1 + G.E2] : [0, G.E2], lb = G.enc ? ["E1", "E2"] : ["E2"];
       for (let k = 0; k < ch.length - 1; k++) if (ch[k + 1] - ch[k] > 1e-3) { const t = `${lb[k]} = ${f2(ch[k + 1] - ch[k])}`; dim([ch[k], yI], [ch[k + 1], yI], "h", -6, t); dim([B - ch[k + 1], yI], [B - ch[k], yI], "h", -6, t, "l"); }   // cote trop courte : texte rejeté vers l'intérieur
       if (G.N > 1e-3) dim([G.E1 + G.E2, yI], [B - G.E1 - G.E2, yI], "h", -12, `N = ${f2(G.N)}`);
@@ -345,10 +345,10 @@ function drawCoupe(st, X, R, opt = {}) {
       const ys = st.type !== "psid" && yo_ ? yo_.f(xG) : 0, yT = ys, yG = ys - so.v, yB = ys - so.h, r = 1.1 * mm, ci = [];
       for (let k = 0; k <= 24; k++) { const t = k * Math.PI / 12; ci.push([xG + r * Math.cos(t), yG + r * Math.sin(t)]); }
       poly(ci, "lead"); line([xG - 1.8 * r, yG], [xG + 1.8 * r, yG], "lead"); line([xG, yG - 1.8 * r], [xG, yG + 1.8 * r], "lead");
-      text([xG - 2.2 * r, yG + 0.35 * r], "G", { ht: st.type === "psid" ? 2.1 : 2.6, anchor: "end", dy: 0 });
-      const off = 6, xl = xG + (off + 1.5) * mm, th = st.type === "psid" ? 2.1 : 2.6; dim([xG, yG], [xG, yT], "v", off, ""); dim([xG, yB], [xG, yG], "v", off, "");
+      text([xG - 2.2 * r, yG + 0.35 * r], "G", { ht: 2.0, anchor: "end", dy: 0 });
+      const off = 6, xl = xG + (off + 1.5) * mm, th = st.type === "psid" ? 2.1 : 2.0; dim([xG, yG], [xG, yT], "v", off, ""); dim([xG, yB], [xG, yG], "v", off, "");
       text([xl, (yT + yG) / 2], `v = ${f2(so.v)}`, { ht: th, anchor: "start", dy: -0.8 }); text([xl, (yG + yB) / 2], `v' = ${f2(so.h - so.v)}`, { ht: th, anchor: "start", dy: -0.8 }); }
-    return C.toSVG({ P }, Object.assign({ width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }, st.type === "psid" ? { txt: { n: 2.1, t: 5 } } : {})); }
+    return C.toSVG({ P }, Object.assign({ width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }, { txt: { n: st.type === "psid" ? 2.0 : 1.9, t: 5 } })); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
   const Lg = X.G.lc, Ld = X.D.lc, eM = v(st.surf.reMax), em = v(st.surf.reMin);
@@ -412,7 +412,7 @@ function drawCoupe(st, X, R, opt = {}) {
   lead([Lg + (B - Lg - Ld) * 0.70, 0.003], [Lg + (B - Lg - Ld) * 0.70 + 0.5, eM + 0.4], "Chape", "start");
   /* ── cotes : rives, chaussée Lc, largeur totale ── */
   /* repères : étiquettes remontées tant qu'elles touchent une autre étiquette ou un équipement (aucun chevauchement) */
-  const kp0 = opt.kp || 7.5, sc0 = (1000 - 16) / (B + 1.6), th = 2.4 * kp0 / sc0, tw = t => String(t).length * 2.4 * kp0 * 0.8 / sc0;
+  const kp0 = opt.kp || 7.5, sc0 = (1000 - 16) / (B + 1.6), th = 1.9 * kp0 / sc0, tw = t => String(t).length * 1.9 * kp0 * 0.8 / sc0;
   const boxes = [], hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   P.forEach(q => { if (q.k === "poly" && ["beton", "bn4", "ble", "gc"].includes(q.lay) && q.pts.length > 2) { const xs_ = q.pts.map(p => p[0]), ys_ = q.pts.map(p => p[1]); if (max(...ys_) > 0.05) boxes.push([Math.min(...xs_), Math.min(...ys_), max(...xs_), max(...ys_)]); } });
   if (opt.lanes) LDR.length = 0;   // profil en travers des voies : pas de repères d'équipements
@@ -420,7 +420,7 @@ function drawCoupe(st, X, R, opt = {}) {
     let bx = [x0 - 0.05, L.b[1] - th * 0.1, x0 + w + 0.05, L.b[1] + th * 1.45];
     for (let k = 0; k < 30 && boxes.some(o => hit(o, bx)); k++) { L.b[1] += th * 0.6; bx = [bx[0], L.b[1] - th * 0.1, bx[2], L.b[1] + th * 1.45]; }
     boxes.push(bx); yTop = max(yTop, bx[3] + 0.05);
-    line(L.a, L.b, "lead"); line(L.b, [L.b[0] + (L.anc === "end" ? -0.25 : 0.25), L.b[1]], "lead"); text([L.b[0] + (L.anc === "end" ? -0.28 : 0.28), L.b[1]], L.s, { anchor: L.anc, dy: 0.7, ht: 2.4 }); });
+    line(L.a, L.b, "lead"); line(L.b, [L.b[0] + (L.anc === "end" ? -0.25 : 0.25), L.b[1]], "lead"); text([L.b[0] + (L.anc === "end" ? -0.28 : 0.28), L.b[1]], L.s, { anchor: L.anc, dy: 0.6, ht: 1.9 }); });
   const yd = max(yTop, eM + 1.2);   // cotes au-dessus des repères (revêtement, chape, bordures)
   if (opt.lanes) { const L_ = opt.lanes, x0 = L_.rg + L_.eg;
     for (let i = 0; i < L_.nv; i++) { const a = x0 + i * L_.V, b = a + L_.V; poly([[a, eM + 0.02], [b, eM + 0.02], [b, eM + 0.32], [a, eM + 0.32]], "lilas"); line([a, eM], [a, eM + 0.4], "vu"); line([b, eM], [b, eM + 0.4], "vu"); text([(a + b) / 2, eM + 0.12], "Voie " + (i + 1), { ht: 2.5 }); }
@@ -431,7 +431,7 @@ function drawCoupe(st, X, R, opt = {}) {
   dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
   line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
-  if (!SCH) shearScene(P, yoOf(st)); return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: SCH ? "qs" : "qc", dims: true });
+  if (!SCH) shearScene(P, yoOf(st)); return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: SCH ? "qs" : "qc", dims: true, txt: { n: 1.9, t: 5 } });
 }
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
