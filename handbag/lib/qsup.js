@@ -211,8 +211,8 @@ function fieldsCoupe(st) {
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m && m[2] === "rv") return m[1] + ":bm"; if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
-const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.sep = st.sep; d.g = Object.assign({}, d.g, { cor: st.g.cor, ret: st.g.ret, tr: st.g.tr, cc: st.g.cc }); d.d = Object.assign({}, d.d, { cor: st.d.cor, ret: st.d.ret, tr: st.d.tr, cc: st.d.cc });
-  ["g", "d"].forEach(sd => { const S = d[sd]; if (S.tr === "1" && !(sideW(S).wbm > 0)) Object.assign(S, { bmE: "0.26", bmL: "1.0", rv: null }); if (S.cor !== "none" && !(nb(S.corL) > 0)) S.corL = "0.24"; });
+const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.sep = st.sep; d.deck = Object.assign({}, d.deck, { n: st.deck.n });
+  ["g", "d"].forEach(sd => { const S = st[sd]; d[sd] = SIDE({ cor: S.cor, ret: S.ret, tr: S.tr, cc: S.cc, retP: S.ret === "gba" ? "0.25" : "0.165" }); });
   const m = model(d); return drawCoupe(d, m.X, m.R, { schema: true, hl }); };
 /* coupe type : dessinée par le moteur du Bridge Composer (composer/draw.js : mêmes calques, hachures et formes que les plans KLE) */
 function drawCoupe(st, X, R, opt = {}) {
@@ -313,7 +313,7 @@ const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> pro
 const RTAB = [["t", "Tablier et chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d")}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
-  <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
+  <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<button data-sym="1" class="qsym" title="Recopier toute la rive gauche sur la rive droite">Droite = Gauche</button><span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
   <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "t"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
 
 const CSS = `
@@ -389,7 +389,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button{display:flex;align-items:center;gap:7px;border:1px solid var(--border);background:#fff;border-radius:8px;padding:4px 12px 4px 6px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
-.qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
+.qsubt .qsym{margin-left:10px;padding:4px 12px;border-style:dashed;color:var(--gold)}.qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
 .qbot{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
 .qfs{border:1px solid #ece4cf;border-radius:12px;padding:4px 12px 10px;margin:0;min-width:0}.qfs legend{font-size:10.5px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;padding:0 6px;font-weight:600}
 .qres{background:#fdf8ee}.qres .qtiles{margin-top:2px}.qres .qtiles div{padding:4px 10px}.qres .qtiles b{font-size:16px}
@@ -448,14 +448,17 @@ const page = {
     el._fi = e => { const p = e.target.dataset?.p; if (st.tab !== "c" || !p) return; const h = hlOf(p); if (h === st._hl) return; st._hl = h; const m = model(st);
       el.querySelector("#qschema").innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
     el.onclick = e => { const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.tile) { const [sd, k] = b.dataset.tile.split(":"), S = st[sd], BN = ["bn4", "bn4a", "bn1", "gc"];
-        if (k === "COR") { if (S.cor === "none") S.cor = S._cor || "pre"; else { S._cor = S.cor; S.cor = "none"; } }
-        else if (k === "CC") S.cc = S.cc === "0" ? "1" : "0";
-        else if (k === "TR") S.tr = S.tr === "1" ? "0" : "1";
+      if (b.dataset.tile) { const [sd, k] = b.dataset.tile.split(":"), S = st[sd], BN = ["bn4", "bn4a", "bn1", "gc"], D0 = SIDE();
+        const fill = ks => ks.forEach(x => { if (!(nb(S[x]) > 0)) S[x] = D0[x]; });
+        if (k === "COR") { if (S.cor === "none") { S.cor = S._cor || "pre"; fill(["corS", "corL", "corH", "morE"]); } else { S._cor = S.cor; S.cor = "none"; } }
+        else if (k === "CC") { S.cc = S.cc === "0" ? "1" : "0"; if (S.cc === "1") fill(["ccH", "ccL"]); }
+        else if (k === "TR") { S.tr = S.tr === "1" ? "0" : "1"; if (S.tr === "1") { fill(["bmE", "bdH", "bdL", "mbE"]); if (!(sideW(S).wbm > 0)) S.rv = String(+(sideW(Object.assign({}, S, { rv: null, bmL: D0.bmL })).rv).toFixed(3)); } }
         else if (k === "BN4") { if (BN.includes(S.ret)) { S._ret = S.ret; S.ret = "none"; } else S.ret = BN.includes(S._ret) ? S._ret : "bn4"; S.retP = S.ret === "none" ? "0" : RET[S.ret][1]; }
         else if (k === "GBA") { S.ret = S.ret === "gba" ? "none" : "gba"; S.retP = S.ret === "gba" ? "0.25" : "0"; }
         st.ct = sd; rerender(); return; }
       if (b.dataset.sep) { if (st.sep === "none") st.sep = st._sep && st._sep !== "none" ? st._sep : "gba"; else { st._sep = st.sep; st.sep = "none"; } st._hl = st.sep === "none" ? null : "sep"; rerender(); return; }
+      if (b.dataset.sym) { st.d = JSON.parse(JSON.stringify(st.g)); ["mor", "cc", "bd", "mb", "bm", "ret", "cor"].forEach(k => { if (st.kk["g_" + k]) st.kk["d_" + k] = Object.assign({}, st.kk["g_" + k]); if (st.gg && st.gg["g_" + k] != null) st.gg["d_" + k] = st.gg["g_" + k]; });
+        st._hl = null; rerender(); return; }
       if (b.dataset.ct) { st.ct = b.dataset.ct; st._hl = null; rerender(); return; }
       if (b.dataset.retype) { if (confirm("Changer de type d'ouvrage ? La saisie actuelle sera remplacée par la coupe type du nouveau type.")) { save({ choose: true }); this.render(el); } return; }
       if (b.dataset.tab) { st.tab = b.dataset.tab; rerender(); }
