@@ -425,8 +425,9 @@ function drawCoupe(st, X, R, opt = {}) {
   if (opt.lanes) { const L_ = opt.lanes, x0 = L_.rg + L_.eg;
     for (let i = 0; i < L_.nv; i++) { const a = x0 + i * L_.V, b = a + L_.V; poly([[a, eM + 0.02], [b, eM + 0.02], [b, eM + 0.32], [a, eM + 0.32]], "lilas"); line([a, eM], [a, eM + 0.4], "vu"); line([b, eM], [b, eM + 0.4], "vu"); text([(a + b) / 2, eM + 0.12], "Voie " + (i + 1), { ht: 2.5 }); }
     const ch_ = [[0, L_.rg, "ETROTG"], [L_.rg, L_.rg + L_.eg, "EGAU"], [L_.rg + L_.eg, L_.rg + L_.eg + L_.Lch, "ESURCH"], [L_.rg + L_.eg + L_.Lch, B - L_.rd, "EDROI"], [B - L_.rd, B, "ETROTD"]];
-    ch_.forEach(([a, b, c], k) => { if (b - a > 1e-4) dim([a, yd], [b, yd], "h", 3, c + " " + f2(b - a), k === 0 ? "l" : undefined); });
-    dim([0, yd], [B, yd], "h", 10, "B = " + f2(B)); line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
+    const two = L_.eg > 1e-4 || L_.ed > 1e-4;   // bandes EGAU / EDROI sur une 2e ligne, textes rejetés vers l'extérieur (aucun chevauchement)
+    ch_.forEach(([a, b, c], k) => { if (b - a > 1e-4) { const bd = k === 1 || k === 3; dim([a, yd], [b, yd], "h", bd ? 8 : 3, c + " " + f2(b - a), k <= 1 ? "l" : undefined); } });
+    dim([0, yd], [B, yd], "h", two ? 13 : 8, "B = " + f2(B)); line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
     shearScene(P, yoOf(st)); return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "ql", dims: true, txt: { n: 2.5, t: 5 } }); }
   dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
