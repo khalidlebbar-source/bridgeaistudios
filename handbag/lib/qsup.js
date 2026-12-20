@@ -828,7 +828,7 @@ function edPanel(st) {
       fbox("", "N", "Largeur de l'intrados (B − 2(E1+E2))", "m", `<input class="qi qcalc" data-calc="drN" value="${fmt(G.N, 3)}" readonly tabindex="-1">`)].join("");
     const A = G.A7, eq = `<div class="qmath qsm" id="qdreq">${KX(`\\text{HDALLE}_1 = ${fmt(A.HDALLE1, 3)} \\quad \\text{HDALLE}_2 = ${fmt(A.HDALLE2, 3)} \\quad \\text{HDALLE}_3 = ${fmt(A.HDALLE3, 3)}`, 1)}${KX(`\\text{EDALLE}_1 = ${fmt(A.EDALLE1, 3)} \\quad \\text{EDALLE}_2 = ${fmt(A.EDALLE2, 3)} \\quad \\text{EDALLE}_3 = ${fmt(A.EDALLE3, 3)}`, 1)}</div>`;
     return `${head("Dalle — " + (st.sub === "p" ? "précontrainte (PSIDP)" : "armée (PSIDA)"))}<div class="qcards2 q4">${[[1, "Encorb. larges, bombée", 1, 1], [2, "Encorb. larges, plate", 1, 0], [3, "Encorb. réduit, bombée", 0, 1], [4, "Encorb. réduit, plate", 0, 0]].map(([k, l, e, b]) => card("data-drf", k, TH(e, b), l, f === k)).join("")}</div>
-      <div class="qfields qfe">${fl}</div><p class="qnote">Dalle réelle du programme PSIDA ; équivalents SETRA (extrados plat à sa hauteur moyenne, sous-face des encorbellements à sa hauteur moyenne) :</p>${eq}`; }
+      <div class="qfields qfe">${fl}</div>`; }
   return "";
 }
 const edFig = st => { const pt = st.pt || "m", bp = BM(st); return pt === "m" ? drawBeam(st, 0, "COUPE MINCE (SECTION COURANTE)") : pt === "e" ? drawBeam(st, nb(bp.epam) || 0, "COUPE ÉPAISSE (SUR APPUI)") : pt === "l" ? drawElev(st) : drawEnt(st); };
@@ -960,7 +960,7 @@ const page = {
       const m = model(st);
       if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         const fg = el.querySelector("#qedfig"); if (fg) fg.innerHTML = edFig(st);
-        if (st.sel1 === "dalle") { const nN = el.querySelector('[data-calc="drN"]'), eqd = el.querySelector("#qdreq"); if (nN || eqd) { const pn = document.createElement("div"); pn.innerHTML = edPanel(st); if (nN) nN.value = pn.querySelector('[data-calc="drN"]').value; if (eqd) eqd.innerHTML = pn.querySelector("#qdreq").innerHTML; } } const am = el.querySelector('[data-calc="ame"]'); if (am) { const bp = BM(st); am.value = fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3); } el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
+        if (st.sel1 === "dalle") { const nN = el.querySelector('[data-calc="drN"]'), eqd = el.querySelector("#qdreq"); if (nN || eqd) { const pn = document.createElement("div"); pn.innerHTML = edPanel(st); if (nN) nN.value = pn.querySelector('[data-calc="drN"]').value; if (eqd && pn.querySelector("#qdreq")) eqd.innerHTML = pn.querySelector("#qdreq").innerHTML; } } const am = el.querySelector('[data-calc="ame"]'); if (am) { const bp = BM(st); am.value = fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3); } el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
       if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
