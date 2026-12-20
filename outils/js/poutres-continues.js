@@ -762,7 +762,7 @@
       const app = S.app.map((a, j) => {
         const L = LI.app[j], f = Math.max(kT[Math.min(j, S.nTrav - 1)], kT[Math.max(0, j - 1)]);
         const e = envModele(L.R, mod, c2);
-        return { k: a.k, x: a.x, R: { max: f * e.max.v, min: f * e.min.v, cMax: f * effet(L.th, e.max.arr), cMin: f * effet(L.th, e.min.arr) } };
+        return { k: a.k, x: a.x, R: { max: f * e.max.v, min: f * e.min.v, cMax: f * effet(L.th, e.max.arr), cMin: f * effet(L.th, e.min.arr), aMax: e.max.arr, aMin: e.min.arr, f } };
       });
       res[mod] = { sec, app, coef: kT };
     }
