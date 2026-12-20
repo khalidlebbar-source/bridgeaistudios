@@ -177,7 +177,7 @@ const offF = (S, k) => (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.t
 const sel = (path, v, o) => `<select class="qi qs" data-p="${path}">${Object.entries(o).map(([k, l]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${l[0]}</option>`).join("")}</select>`;
 const fbox = (path, code, lbl, u, inner, off) => `<label class="qf${off ? " off" : ""}" data-f="${path}"><span><code>${code}</code>${lbl}${u ? `<em>${u}</em>` : ""}</span>${inner}</label>`;
 function fieldsCoupe(st) {
-  const ct = st.ct || "g";
+  const ct = st.ct || "t";
   if (ct === "g" || ct === "d") { const S = st[ct]; return FR.map(([k, c, l, u, , t, o]) => fbox(`${ct}.${k}`, c + (ct === "g" ? "G" : "D"), l, u, t === "sel" ? sel(`${ct}.${k}`, S[k], o) : IN(`${ct}.${k}`, S[k]), offF(S, k))).join(""); }
   const D = st.deck, sf = st.surf, vipp = st.type === "vipp";
   return [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
@@ -277,11 +277,11 @@ function drawCoupe(st, X, R, opt = {}) {
 }
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
-const RTAB = [["g", "Rive gauche"], ["d", "Rive droite"], ["t", "Tablier et chaussée"]];
+const RTAB = [["t", "Tablier et chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${tilesOf(st.d, "d")}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
-  <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "g") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "g")) + 1} / 3</span></div>
-  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "g"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
+  <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
+  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "t"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
 
 const CSS = `
 #custom{display:none}#custom.on{display:block}
