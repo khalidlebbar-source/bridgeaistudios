@@ -28,7 +28,7 @@ const DEF = (type = "vipp") => {
   return Object.assign(base, { deck: { B: "10.5", n: "4", eg: "0.75", ed: "0.75", hh: "0.25", hp: "1.80" },
     g: SIDE({ bdT: "autre" }), d: SIDE({ bdT: "autre", bdT: "autre", ret: "none", retP: "0", cor: "none", ccH: "0.28", ccL: "0.29", bmE: "0", bmL: "0", bdH: "0.28", bdL: "0.21", mbE: "0.01" }) });
 };
-const tlab = st => st.type === "psid" ? (st.sub === "p" ? "PSIDP" : st.sub === "a" ? "PSIDA" : "PSIDA / PSIDP") : TYPES[st.type];
+const tlab = st => st.type === "dxf" ? "Section DXF" : st.type === "psid" ? (st.sub === "p" ? "PSIDP" : st.sub === "a" ? "PSIDA" : "PSIDA / PSIDP") : TYPES[st.type];
 const SEP = { none: "Aucun", dba: "Séparateur DBA", gba: "Séparateur GBA", mvl: "Séparateur MVL", pred: "Débord inf. prédalle (3 cm)" };
 /* rive : largeur RIVE saisie ; le béton maigre comble RIVE − corniche − contre-corniche − bordure (sans trottoir : RIVE = corniche + contre-corniche) */
 const GBA_B = 0.42;   // GBA de rive (profil VIPP-EL) : base 0,42, tête 0,19, hauteur 0,80, face extérieure verticale
@@ -42,6 +42,7 @@ function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.c
 /* section de la structure porteuse (repère : x de 0 à B, y = 0 au dessus du hourdis, vers le haut) */
 function deckPolys(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, polys = [], holes = [];
+  if (st.type === "dxf" && st.dxf && st.dxf.sec) { const S = st.dxf.sec; return { polys: S.polys, holes: S.holes, xs: [], h: S.h, B: S.B }; }
   if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
     const lc = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = 0.20, er = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h), dn = lc > 0 ? 0.25 * (h - er) + 0.02 : 0;
     polys.push(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]]);
@@ -60,8 +61,8 @@ function deckPolys(st) {
   return { polys, holes, xs, h, B };
 }
 const areaOf = pts => abs(pts.reduce((t, p, i) => { const q = pts[(i + 1) % pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
-function structOf(st) { const DK = deckPolys(st), A = DK.polys.reduce((t, p) => t + areaOf(p), 0) - DK.holes.reduce((t, p) => t + areaOf(p), 0), gb = nb(st.deck.gb) ?? 2.5;
-  return { A, gb, g: A * gb, h: DK.h, n: DK.xs.length }; }
+function structOf(st) { const DK = deckPolys(st), A = DK.polys.reduce((t, p) => t + areaOf(p), 0) - DK.holes.reduce((t, p) => t + areaOf(p), 0), gb = nb(st.deck.gb) ?? 2.5, SP = sectProps(DK.polys, DK.holes);
+  return { A, gb, g: A * gb, h: DK.h, n: DK.xs.length, v: SP.v, IG: SP.IG }; }
 /* poutres : largeur, nombre et encorbellements (bord → axe de la poutre de rive) fixés, entraxe calculé — aucune poutre ne déborde */
 function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, Math.round(v(D.n)));
   let eg = nb(D.eg), ed = nb(D.ed);
@@ -240,14 +241,14 @@ function fieldsCoupe(st) {
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m && m[2] === "rv") return m[1] + ":bm"; if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
-const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.sep = st.sep; d.deck = Object.assign({}, d.deck, { n: st.deck.n });
+const schemaOf = (st, hl) => { const d = DEF(st.type === "dxf" ? "vipp" : st.type); if (st.type === "dxf") { d.type = "dxf"; d.dxf = st.dxf; d.deck.B = st.deck.B; } d.sub = st.sub; d.sep = st.sep; d.deck = Object.assign({}, d.deck, { n: st.deck.n });
   ["g", "d"].forEach(sd => { const S = st[sd]; d[sd] = SIDE({ cor: S.cor, ret: S.ret, tr: S.tr, cc: S.cc, ecr: S.ecr, retP: S.ret === "gba" ? "0.25" : RET[S.ret][1] }); });
   const m = model(d); return drawCoupe(d, m.X, m.R, { schema: true, hl }); };
 /* coupe type : dessinée par le moteur du Bridge Composer (composer/draw.js : mêmes calques, hachures et formes que les plans KLE) */
 function drawCoupe(st, X, R, opt = {}) {
   const C = root.COMP; if (!C || !C.toSVG) return ""; const SCH = !!opt.schema, HL = opt.hl || "";
   const mark = (k, pts) => { if (HL === k) P.push({ k: "poly", pts, lay: "rep", closed: true }); };
-  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, P = [];
+  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = st.type === "dxf" && st.dxf && st.dxf.sec ? st.dxf.sec.h : hh + hp, P = [];
   const poly = (pts, lay, closed) => P.push({ k: "poly", pts, lay, closed: closed !== false });
   const rect = (x0, y0, x1, y1, lay) => abs(x1 - x0) > 1e-4 && abs(y1 - y0) > 1e-4 && poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], lay);
   const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
@@ -350,6 +351,7 @@ const CSS = `
 .qs1 .qfig svg,.qs3 .qfig svg{max-height:calc(100vh - 430px)}.qlong{min-height:170px}.qlong svg{max-height:220px}
 .qmath{font-size:13px;line-height:1.2}.qmath .katex-display{margin:6px 0;text-align:left}.qmath .katex-display>.katex{text-align:left}.qsm{font-size:12px}
 .qres5 td,.qres5 th{text-align:right;white-space:nowrap}.qres5 th.ql,.qres5 td.qtx{text-align:left}.qres5 td.qmx{background:#fdf3dc}
+.qhd .qh{fill:#1c7ed6;stroke:#fff;stroke-width:2;cursor:grab;opacity:.9}.qhd .qh:hover{fill:#1864ab;r:10}.qhd .qh-x{cursor:ew-resize}.qhd .qh-y{cursor:ns-resize}.qdxb{text-align:left;cursor:pointer;color:var(--ink2)!important;background:#fffdf7!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qfields.qf3{grid-template-columns:minmax(300px,2fr) minmax(240px,1.4fr) minmax(200px,1.2fr);max-width:980px}
 main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{display:none}main:has(#custom.on) .head h1{font-size:22px}main:has(#custom.on) .head .btn{padding-top:6px;padding-bottom:6px}
 .qbar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
@@ -437,6 +439,98 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 @media(max-width:760px){.qsheet{padding:8px;overflow-x:auto}.qg{min-width:720px}}
 @media print{#print .qtab{font-size:8.2pt}#print .qtab td,#print .qtab th{height:auto;padding:1pt 3pt}#print .qv{grid-template-columns:1fr 1fr;gap:8pt}#print .qv3{grid-column:1/-1}#print .qx,#print .qadd,#print .qnote{display:none}#print .qbreak{page-break-before:always}#print .qdraw{border:0;padding:0}#print .qdraw svg{max-height:62mm}}`;
 
+/* ── coupe importée (DXF) : polylignes fermées (LWPOLYLINE, POLYLINE R12, arcs par bulge) et cercles ; évidements détectés par inclusion ── */
+function readDXF(txt) {
+  const L = txt.split(/\r?\n/), ents = []; let ins = 0, inEnt = false, e = null, poly = null;
+  for (let i = 0; i + 1 < L.length; i += 2) {
+    const c = +L[i].trim(), v = L[i + 1].trim();
+    if (c === 9 && v === "$INSUNITS") { for (let k = i + 2; k + 1 < L.length && k < i + 8; k += 2) if (+L[k].trim() === 70) { ins = +L[k + 1]; break; } }
+    if (c === 2 && v === "ENTITIES") inEnt = true;
+    if (!inEnt) continue;
+    if (c === 0) {
+      if (e && e.t === "LWPOLYLINE") ents.push(e);
+      if (e && e.t === "CIRCLE") ents.push(e);
+      if (v === "VERTEX" && poly) { e = { t: "VERTEX", p: poly }; continue; }
+      if (v === "SEQEND" && poly) { ents.push(poly); poly = null; e = null; continue; }
+      e = { t: v, layer: "0", pts: [], closed: false };
+      if (v === "POLYLINE") { poly = e; e = { t: "POLYHEAD", p: poly }; }
+      if (v === "ENDSEC") inEnt = false;
+      continue;
+    }
+    if (!e) continue;
+    if (e.t === "LWPOLYLINE") { if (c === 8) e.layer = v; if (c === 70) e.closed = !!(+v & 1); if (c === 10) e.pts.push([+v, 0, 0]); if (c === 20 && e.pts.length) e.pts[e.pts.length - 1][1] = +v; if (c === 42 && e.pts.length) e.pts[e.pts.length - 1][2] = +v; }
+    else if (e.t === "POLYHEAD") { if (c === 8) e.p.layer = v; if (c === 70) e.p.closed = !!(+v & 1); }
+    else if (e.t === "VERTEX") { if (c === 10) e.p.pts.push([+v, 0, 0]); if (c === 20) e.p.pts[e.p.pts.length - 1][1] = +v; if (c === 42) e.p.pts[e.p.pts.length - 1][2] = +v; }
+    else if (e.t === "CIRCLE") { if (c === 8) e.layer = v; if (c === 10) e.cx = +v; if (c === 20) e.cy = +v; if (c === 40) e.r = +v; }
+  }
+  const out = [];
+  for (const en of ents) {
+    if (en.t === "CIRCLE" && en.r > 0) { const p = []; for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; p.push([en.cx + en.r * Math.cos(a), en.cy + en.r * Math.sin(a)]); } out.push({ layer: en.layer, pts: p }); continue; }
+    const P = en.pts; if (!P || P.length < 3) continue;
+    const first = P[0], last = P[P.length - 1], closed = en.closed || Math.hypot(first[0] - last[0], first[1] - last[1]) < 1e-6;
+    if (!closed) continue;
+    const pts = [];
+    P.forEach((a, k) => { const b = P[(k + 1) % P.length]; pts.push([a[0], a[1]]); const bu = a[2];
+      if (bu && Math.hypot(b[0] - a[0], b[1] - a[1]) > 1e-9) { const th = 4 * Math.atan(bu), d = Math.hypot(b[0] - a[0], b[1] - a[1]), r = d / (2 * Math.sin(th / 2)), mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, h = r * Math.cos(th / 2), nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d, cx = mx + nx * h, cy = my + ny * h, a0 = Math.atan2(a[1] - cy, a[0] - cx), n = 12;
+        for (let s = 1; s < n; s++) { const t = a0 + th * s / n; pts.push([cx + Math.abs(r) * Math.cos(t) * Math.sign(r) * Math.sign(r), cy + Math.abs(r) * Math.sin(t)]); } } });
+    if (Math.hypot(pts[0][0] - pts[pts.length - 1][0], pts[0][1] - pts[pts.length - 1][1]) < 1e-9) pts.pop();
+    out.push({ layer: en.layer, pts });
+  }
+  return { polys: out, ins };
+}
+const inPoly = (p, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > p[1]) !== (yj > p[1]) && p[0] < (xj - xi) * (p[1] - yi) / (yj - yi) + xi) c = !c; } return c; };
+function dxfSection(raw, layer, unit) {
+  const k = { m: 1, cm: 0.01, mm: 0.001 }[unit] || 1, ps = raw.polys.filter(p => !layer || layer === "*" || p.layer === layer).map(p => p.pts.map(([x, y]) => [x * k, y * k]));
+  if (!ps.length) return null;
+  ps.sort((a, b) => areaOf(b) - areaOf(a));
+  const outer = [], holes = [];
+  ps.forEach(p => { const host = outer.find(o => inPoly(p[0], o) && areaOf(o) > areaOf(p)); (host ? holes : outer).push(p); });
+  const all = outer.flat(), x0 = Math.min(...all.map(p => p[0])), y1 = Math.max(...all.map(p => p[1]));
+  const sh = p => p.map(([x, y]) => [x - x0, y - y1]);
+  return { polys: outer.map(sh), holes: holes.map(sh), B: Math.max(...all.map(p => p[0])) - x0, h: y1 - Math.min(...all.map(p => p[1])) };
+}
+const guessUnit = (raw) => { const u = { 4: "mm", 5: "cm", 6: "m" }[raw.ins]; if (u) return u; const xs = raw.polys.flatMap(p => p.pts.map(q => q[0])), w = Math.max(...xs) - Math.min(...xs); return w > 2000 ? "mm" : w > 60 ? "cm" : "m"; };
+/* caractéristiques de section (repère : y = 0 au dessus, vers le haut) */
+function sectProps(polys, holes) {
+  let A = 0, Sx = 0, Ix = 0;
+  const acc = (pts, sg) => { for (let i = 0; i < pts.length; i++) { const [x1, y1] = pts[i], [x2, y2] = pts[(i + 1) % pts.length], c = x1 * y2 - x2 * y1, s = sg * Math.sign(areaSigned(pts)) ;
+      A += s * c / 2; Sx += s * (y1 + y2) * c / 6; Ix += s * (y1 * y1 + y1 * y2 + y2 * y2) * c / 12; } };
+  polys.forEach(p => acc(p, 1)); holes.forEach(p => acc(p, -1));
+  const yG = A ? Sx / A : 0; return { A, v: -yG, IG: Ix - A * yG * yG };
+}
+const areaSigned = pts => pts.reduce((t, p, i) => { const q = pts[(i + 1) % pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0) / 2;
+/* ── poignées de saisie sur le dessin de la structure porteuse ── */
+function handlesOf(st) {
+  const D = st.deck, v = t => nb(t) ?? 0, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = max(v(D.hp), 0), h = hh + (st.type === "psid" ? 0 : hp), H = [];
+  if (st.type === "dxf") return H;
+  H.push({ k: "B", c: "B", x: B, y: -hh / 2, dir: "x", set: (x) => D.B = String(+max(x, 2).toFixed(2)) });
+  if (st.type === "psid") { H.push({ k: "hh", c: "EDAL", x: B / 2, y: -h, dir: "y", set: (x, y) => D.hh = String(+max(-y, 0.2).toFixed(2)) }); return H; }
+  const xs = deckPolys(st).xs, gx = xs.length > 1 ? (xs[0] + xs[1]) / 2 : B / 2;
+  H.push({ k: "hh", c: "HHOUR", x: gx, y: -hh, dir: "y", set: (x, y) => D.hh = String(+Math.min(max(-y, 0.12), 0.6).toFixed(2)) });
+  H.push({ k: "hp", c: "HPOUT", x: xs[0], y: -h, dir: "y", set: (x, y) => D.hp = String(+max(-y - v(D.hh), 0.3).toFixed(2)) });
+  if (st.type === "vipp" && xs.length) {
+    H.push({ k: "eg", c: "EEXTG", x: xs[0], y: -(hh + hp * 0.45), dir: "x", set: (x) => D.eg = String(+Math.min(max(x, 0.3), B / 2).toFixed(2)) });
+    H.push({ k: "ed", c: "EEXTD", x: xs[xs.length - 1], y: -(hh + hp * 0.45), dir: "x", set: (x) => D.ed = String(+Math.min(max(B - x, 0.3), B / 2).toFixed(2)) }); }
+  return H;
+}
+function attachHandles(box, st, onMove, onEnd) {
+  const svg = box.querySelector("svg"); if (!svg) return;
+  const p0 = svg.querySelector('path[data-l="hachD"]'); if (!p0) return;
+  const n = (p0.getAttribute("d").match(/-?\d+(\.\d+)?/g) || []).map(Number); if (n.length < 4) return;
+  const B = max(nb(st.deck.B) ?? 1, 1), ox = n[0], oy = n[1], sx = (n[2] - n[0]) / B;
+  const g = document.createElementNS("http://www.w3.org/2000/svg", "g"); g.setAttribute("class", "qhd");
+  handlesOf(st).forEach(hd => { const c = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    c.setAttribute("cx", ox + hd.x * sx); c.setAttribute("cy", oy - hd.y * sx); c.setAttribute("r", 8); c.dataset.h = hd.k; c.setAttribute("class", "qh qh-" + hd.dir);
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "title"); t.textContent = hd.c + " — glisser pour modifier"; c.appendChild(t); g.appendChild(c); });
+  svg.appendChild(g);
+  g.addEventListener("pointerdown", e => { const c = e.target.closest("circle[data-h]"); if (!c) return; e.preventDefault(); const key = c.dataset.h;
+    const mv = ev => { const s2 = box.querySelector("svg"), q = s2 && s2.querySelector('path[data-l="hachD"]'); if (!q) return;
+        const m = (q.getAttribute("d").match(/-?\d+(\.\d+)?/g) || []).map(Number), B2 = max(nb(st.deck.B) ?? 1, 1), sx2 = (m[2] - m[0]) / B2, pt = s2.createSVGPoint(); pt.x = ev.clientX; pt.y = ev.clientY;
+        const loc = pt.matrixTransform(s2.getScreenCTM().inverse()), x = (loc.x - m[0]) / sx2, y = -(loc.y - m[1]) / sx2, hd = handlesOf(st).find(h => h.k === key); if (!hd) return;
+        hd.set(x, y); onMove(); },
+      up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); onEnd(); };
+    addEventListener("pointermove", mv); addEventListener("pointerup", up); });
+}
 /* ════════ Étapes 1, 3, 4, 5 : structure, largeurs et classe, schéma statique, résultats (Fascicule 61 titre II) ════════
    moteur : outils/js/poutres-continues.js (BA.poutre) et outils/js/charges.js (BA.charges) du site — kN, m */
 const ENG = () => (root.BA && root.BA.poutre && root.BA.charges) ? { PT: root.BA.poutre, CH: root.BA.charges } : null;
@@ -486,7 +580,17 @@ function resultsOf(st, X, R) {
 /* ── rendu des étapes ── */
 function tabStruct(st, X, R) {
   const so = structOf(st), D = st.deck, vipp = st.type === "vipp", ppba = st.type === "ppba";
-  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
+  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", dxf: "Section importée (DXF)" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
+  const dx = st.dxf, layers = dx ? [...new Set(dx.raw.polys.map(q => q.layer))] : [];
+  if (st.type === "dxf" && dx) { const f2 = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
+      fbox("", "DXF", "Fichier", "", `<button type="button" class="qi qdxb" data-dxfbtn="1" title="Importer une autre coupe">${esc(dx.file)}</button>`),
+      fbox("", "UNITÉ", "Unité du dessin", "", `<select class="qi qs" data-dxu="1">${["m", "cm", "mm"].map(u => `<option${u === dx.unit ? " selected" : ""}>${u}</option>`).join("")}</select>`),
+      fbox("", "CALQUE", "Calque du béton", "", `<select class="qi qs" data-dxl="1"><option value="*"${dx.layer === "*" ? " selected" : ""}>Tous les calques</option>${layers.map(l => `<option${l === dx.layer ? " selected" : ""}>${esc(l)}</option>`).join("")}</select>`),
+      fbox("", "B", "Largeur (du dessin)", "m", `<input class="qi qcalc" value="${fmt(dx.sec ? dx.sec.B : 0, 3)}" readonly tabindex="-1">`), fbox("", "H", "Hauteur (du dessin)", "m", `<input class="qi qcalc" value="${fmt(dx.sec ? dx.sec.h : 0, 3)}" readonly tabindex="-1">`),
+      fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb)))].join("");
+    return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — coupe importée</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
+      <section class="qpan qres1"><h4>Caractéristiques de la section</h4><div id="qsum">${sumStruct(st)}</div></section></div>
+      <fieldset class="qfs"><legend>Coupe DXF de la structure porteuse</legend><div class="qfields">${f2}</div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`; }
   const f = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
     fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`)] : []),
@@ -494,10 +598,10 @@ function tabStruct(st, X, R) {
     fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb)))].join("");
   return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — coupe transversale</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
     <section class="qpan qres1"><h4>Poids propre de la structure</h4><div id="qsum">${sumStruct(st)}</div></section></div>
-    <fieldset class="qfs"><legend>Structure porteuse du tablier</legend><div class="qfields">${f}</div></fieldset>`;
+    <fieldset class="qfs"><legend>Structure porteuse du tablier — saisis les cotes ou fais glisser les poignées du dessin</legend><div class="qfields">${f}<label class="qf"><span><code>DXF</code>Ou importer ta coupe AutoCAD</span><button type="button" class="qi qdxb" data-dxfbtn="1">Importer un DXF…</button></label></div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`;
 }
-const sumStruct = st => { const so = structOf(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}</div>
-  <p class="qnote">Section béton de la structure porteuse${st.type === "vipp" || st.type === "ppba" ? " (hourdis + " + so.n + " poutres, entretoises et prédalles non comprises)" : st.sub === "p" ? " (dalle, conduits déduits)" : " (dalle)"}.</p>`; };
+const sumStruct = st => { const so = structOf(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}</div>
+  <p class="qnote">v : distance du centre de gravité à la fibre supérieure ; I<sub>G</sub> : inertie de flexion. Section béton${st.type === "dxf" ? " de la coupe importée (évidements et conduits déduits)." : st.type === "vipp" || st.type === "ppba" ? " : hourdis + " + so.n + " poutres (entretoises et prédalles non comprises)." : st.sub === "p" ? " : dalle, conduits déduits." : " : dalle."}</p>`; };
 function tabClasse(st, X, R) {
   const CL = classeOf(st, X), lt = LT(st), ag = s => s ? " (auto)" : "";
   const f = [fbox("lt.eg", "EGAU", "Bande gauche" + ag(CL.egAuto), "m", IN("lt.eg", lt.eg === "" ? String(CL.eg) : lt.eg)), fbox("lt.ed", "EDROI", "Bande droite" + ag(CL.edAuto), "m", IN("lt.ed", lt.ed === "" ? String(CL.ed) : lt.ed)),
@@ -589,10 +693,13 @@ const page = {
     el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${STEPS.map(([k, l], i) => `<button data-tab="${k}" class="qstp${step === i + 1 ? " on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}${sub2}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
       <div class="qsheet">${st.tab === "s" ? tabStruct(st, X, R) : st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : st.tab === "v" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}` : st.tab === "l" ? tabClasse(st, X, R) : st.tab === "m" ? tabStat(st) : tabRes(st, X, R)}</div>`;
     fit(el);
+    const reH = () => { if (st.tab !== "s") return; const box = el.querySelector("#qdraw"); if (!box) return;
+      attachHandles(box, st, () => { cancelAnimationFrame(this._raf); this._raf = requestAnimationFrame(() => { const m = model(st); box.innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); }); }, () => rerender()); };
+    reH();
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
-      if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); fit(el); return; }
+      if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
       if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
@@ -602,8 +709,13 @@ const page = {
           c.textContent = f3(v); }); }
       else { clearTimeout(this._t); this._t = setTimeout(rerender, 350); } };
     el.onchange = e => { const t = e.target;
+      if (t.id === "qdxf" && t.files && t.files[0]) { const fl = t.files[0]; fl.text().then(txt => { const raw = readDXF(txt);
+          if (!raw.polys.length) { alert("Aucune polyligne fermée trouvée dans ce DXF. Dessine la section en polylignes fermées (contour béton, évidements)."); return; }
+          const unit = guessUnit(raw); st.dxf = { raw, file: fl.name, unit, layer: "*", sec: dxfSection(raw, "*", unit) }; st.type = "dxf"; st.deck.B = String(+st.dxf.sec.B.toFixed(3)); rerender(); }); return; }
+      if (t.dataset.dxu || t.dataset.dxl) { if (t.dataset.dxu) st.dxf.unit = t.value; else st.dxf.layer = t.value; st.dxf.sec = dxfSection(st.dxf.raw, st.dxf.layer, st.dxf.unit) || st.dxf.sec; st.deck.B = String(+st.dxf.sec.B.toFixed(3)); rerender(); return; }
+      if (t.dataset.ty && t.value === "dxf") { if (!st.dxf) { t.value = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type; el.querySelector("#qdxf").click(); return; } st.type = "dxf"; st.deck.B = String(+st.dxf.sec.B.toFixed(3)); rerender(); return; }
       if (t.dataset.ty) { const ty = t.value.startsWith("psid") ? "psid" : t.value, n = DEF(ty);
-        n.sub = ty === "psid" ? (t.value === "psidp" ? "p" : "a") : undefined; ["g", "d", "symD", "kk", "gg", "cr", "surf", "ouvrage", "sep", "sepS"].forEach(k => { if (st[k] !== undefined) n[k] = st[k]; });
+        n.sub = ty === "psid" ? (t.value === "psidp" ? "p" : "a") : undefined; ["g", "d", "symD", "kk", "gg", "cr", "surf", "ouvrage", "sep", "sepS", "dxf"].forEach(k => { if (st[k] !== undefined) n[k] = st[k]; });
         n.deck.B = st.deck.B; n.tab = "s"; n.ct = "t"; ["lt", "stat"].forEach(k => { if (st[k]) n[k] = st[k]; }); st = n; rerender(); return; }
       if (t.matches("select[data-p]")) { setP(st, t.dataset.p, t.value); const mt = t.dataset.p.match(/^([gd])\.ret$/); if (mt) st[mt[1]].retP = t.value === "gba" ? "0.25" : RET[t.value][1]; rerender(); }
       if (t.dataset.c) { setP(st, t.dataset.c, t.checked); rerender(); } };
@@ -611,6 +723,7 @@ const page = {
     el._fi = e => { const p = e.target.dataset?.p; if (st.tab !== "c" || !p) return; const h = hlOf(p); if (h === st._hl) return; st._hl = h; const m = model(st);
       el.querySelector("#qschema").innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
     el.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.dxfbtn) { el.querySelector("#qdxf").click(); return; }
       if (b.dataset.tile && b.dataset.tile[0] === "d") st.symD = false;
       if (b.dataset.tile) { const [sd, k] = b.dataset.tile.split(":"), S = st[sd], BN = ["bn4", "gc"], D0 = SIDE();
         const fill = ks => ks.forEach(x => { if (!(nb(S[x]) > 0)) S[x] = D0[x]; });
