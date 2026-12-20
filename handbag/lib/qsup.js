@@ -1007,8 +1007,8 @@ function tabRes(st, X, R) {
   const joints = new Set(); { let a = 0; RS.SG.groups.forEach(g => { a += g; if (a < RS.SG.n) joints.add(a); }); }
   const sx = [0]; RS.SG.L.forEach(L => sx.push(sx[sx.length - 1] + L));
   let ev = ""; RS.SG.L.forEach((L, i) => { const a = X0(sx[i]), b = X0(sx[i + 1]), ga = joints.has(i) ? 3 : i === 0 ? -7 : 0, gb = joints.has(i + 1) ? 3 : i === RS.SG.n - 1 ? -7 : 0;
-    ev += `<rect x="${a + ga}" y="64" width="${b - a - ga - gb}" height="9" fill="url(#qrh)" stroke="#1a1a1a" stroke-width=".8"/><text x="${(a + b) / 2}" y="12" text-anchor="middle" font-size="10.5" fill="#777">T${i + 1} — ${fmt(L, 2)} m</text>`; });
-  sx.forEach((x, k) => { const t = c => `<path d="M${c} 73l-5 9h10z" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>`; ev += joints.has(k) ? t(X0(x) - 4) + t(X0(x) + 4) : t(X0(x)); });
+    ev += `<path d="M${a + ga} 68.5H${b - gb}" stroke="#1f2430" stroke-width="3" stroke-linecap="butt"/><text x="${(a + b) / 2}" y="12" text-anchor="middle" font-size="10.5" fill="#777">T${i + 1} — ${fmt(L, 2)} m</text>`; });
+  sx.forEach((x, k) => { const t = c => `<path d="M${c} 70.5l-5 9h10z" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>`; ev += joints.has(k) ? t(X0(x) - 4) + t(X0(x) + 4) : t(X0(x)); });
   const sp = Math.min(...RS.SG.L) * sc;
   const rows = [["G", l => l.G * pd.inf, l => l.G * pd.sup, "G"], ["Q<sub>sup</sub>", l => l.Qn, l => l.Qx, "QS"],
     ...RS.mods.map(k => [CHG.find(c => c[0] === k)[1] + (["AL", "CD", "CE"].includes(k) ? "" : "×δ"), l => l.qn[k], l => l.q[k], k]), ...(RS.lines.some(l => l.tr > 0) ? [["Trottoirs", l => l.trn, l => l.tr, "TR"]] : [])];
