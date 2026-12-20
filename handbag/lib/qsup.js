@@ -26,6 +26,7 @@ const DEF = (type = "vipp") => {
   return Object.assign(base, { deck: { B: "10.5", n: "4", e: "3", hh: "0.25", hp: "1.80" },
     g: SIDE(), d: SIDE({ ret: "none", retP: "0", cor: "none", ccH: "0.28", ccL: "0.29", bmE: "0", bmL: "0", bdH: "0.28", bdL: "0.21", mbE: "0.01" }) });
 };
+const tlab = st => st.type === "psid" ? (st.sub === "p" ? "PSIDP" : st.sub === "a" ? "PSIDA" : "PSIDA / PSIDP") : TYPES[st.type];
 const SEP = { none: "Aucun", dba: "Séparateur DBA", gba: "Séparateur GBA", mvl: "Séparateur MVL", pred: "Débord inf. prédalle (3 cm)" };
 /* coupe type → lignes du tableau (même forme que les classeurs) */
 function expand(st) {
@@ -49,12 +50,13 @@ function expand(st) {
   return { geo: { B: String(B), n: String(n), e: String(e), dg: String(dg), lg: String(G.lc), ld: String(Dd.lc) }, Lc, G, D: Dd,
     rg: [...G.rows, ...st.xg], rd: [...Dd.rows, ...st.xd], ce: [...ce, ...st.xc], su: [...su, ...st.xs] };
 }
-/* coupes types (croquis du choix) */
-const COUPE = {
-  vipp: `<path d="M8 22H152" stroke="#3c3f4d" stroke-width="5"/>${[30, 63, 97, 130].map(x => `<path d="M${x - 9} 25h18M${x - 3} 25v30M${x + 3} 25v30M${x - 11} 55h22v8h-22z" stroke="#3c3f4d" stroke-width="1.4" fill="#e4e1da"/>`).join("")}`,
-  ppba: `<path d="M8 20H152" stroke="#3c3f4d" stroke-width="4"/>${[18, 34, 50, 66, 82, 98, 114, 130, 146].map(x => `<rect x="${x - 6}" y="23" width="12" height="26" fill="#e4e1da" stroke="#3c3f4d" stroke-width="1.2"/>`).join("")}<path d="M12 49H148" stroke="#3c3f4d" stroke-width="1.2"/>`,
-  psid: `<path d="M8 22H152l-4 6L124 40H36L12 28z" fill="#e4e1da" stroke="#3c3f4d" stroke-width="1.4"/>`
-};
+/* croquis du choix : ceux des « Tabliers de ponts types » (même dessin, même teinte par type) */
+const CARDS = [
+  ["vipp", "", "VIPP", "74,134,232", `<svg viewBox="0 0 440 96" xmlns="http://www.w3.org/2000/svg"><rect x="22" y="28" width="396" height="7" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1"/><rect x="44" y="25.5" width="352" height="2.5" fill="#4a4d57"/><polygon points="22,22 40,22 42,25 42,30 25,30 22,26" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M26 22V9" stroke="#8a8478" stroke-width="1.6"/><circle cx="26" cy="8" r="1.6" fill="#8a8478"/><polygon points="418,22 400,22 398,25 398,30 415,30 418,26" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M414 22V9" stroke="#8a8478" stroke-width="1.6"/><circle cx="414" cy="8" r="1.6" fill="#8a8478"/><polygon points="55,35 115,35 115,39 92,44 89,45 89,70 99,77 99,86 71,86 71,77 81,70 81,45 78,44 55,39" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="145,35 205,35 205,39 182,44 179,45 179,70 189,77 189,86 161,86 161,77 171,70 171,45 168,44 145,39" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="235,35 295,35 295,39 272,44 269,45 269,70 279,77 279,86 251,86 251,77 261,70 261,45 258,44 235,39" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="325,35 385,35 385,39 362,44 359,45 359,70 369,77 369,86 341,86 341,77 351,70 351,45 348,44 325,39" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/></svg>`],
+  ["ppba", "", "PPBA", "214,128,72", `<svg viewBox="0 0 300 96" xmlns="http://www.w3.org/2000/svg"><rect x="18" y="30" width="264" height="7" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1"/><rect x="40" y="27.5" width="220" height="2.5" fill="#4a4d57"/><polygon points="18,24 36,24 38,27 38,32 21,32 18,28" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M22 24V11" stroke="#8a8478" stroke-width="1.6"/><circle cx="22" cy="10" r="1.6" fill="#8a8478"/><polygon points="282,24 264,24 262,27 262,32 279,32 282,28" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M278 24V11" stroke="#8a8478" stroke-width="1.6"/><circle cx="278" cy="10" r="1.6" fill="#8a8478"/><polygon points="40,37 80,37 80,40 68,43 64.5,46 64.5,73 71,78 71,84 49,84 49,78 55.5,73 55.5,46 52,43 40,40" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="100,37 140,37 140,40 128,43 124.5,46 124.5,73 131,78 131,84 109,84 109,78 115.5,73 115.5,46 112,43 100,40" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="160,37 200,37 200,40 188,43 184.5,46 184.5,73 191,78 191,84 169,84 169,78 175.5,73 175.5,46 172,43 160,40" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><polygon points="220,37 260,37 260,40 248,43 244.5,46 244.5,73 251,78 251,84 229,84 229,78 235.5,73 235.5,46 232,43 220,40" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/></svg>`],
+  ["psid", "a", "PSIDA", "46,182,150", `<svg viewBox="0 0 300 96" xmlns="http://www.w3.org/2000/svg"><polygon points="14,34 286,34 286,39 238,42 228,56 72,56 62,42 14,39" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><rect x="40" y="31.5" width="220" height="2.5" fill="#4a4d57"/><polygon points="14,28 32,28 34,31 34,36 17,36 14,32" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M18 28V15" stroke="#8a8478" stroke-width="1.6"/><circle cx="18" cy="14" r="1.6" fill="#8a8478"/><polygon points="286,28 268,28 266,31 266,36 283,36 286,32" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M282 28V15" stroke="#8a8478" stroke-width="1.6"/><circle cx="282" cy="14" r="1.6" fill="#8a8478"/></svg>`],
+  ["psid", "p", "PSIDP", "150,110,220", `<svg viewBox="0 0 300 96" xmlns="http://www.w3.org/2000/svg"><polygon points="14,34 286,34 286,40 224,46 208,66 92,66 76,46 14,40" fill="#ddd6c1" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><rect x="40" y="31.5" width="220" height="2.5" fill="#4a4d57"/><polygon points="14,28 32,28 34,31 34,36 17,36 14,32" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M18 28V15" stroke="#8a8478" stroke-width="1.6"/><circle cx="18" cy="14" r="1.6" fill="#8a8478"/><polygon points="286,28 268,28 266,31 266,36 283,36 286,32" fill="#c6bda4" stroke="#5b5446" stroke-width="1.1" stroke-linejoin="round"/><path d="M282 28V15" stroke="#8a8478" stroke-width="1.6"/><circle cx="282" cy="14" r="1.6" fill="#8a8478"/><circle cx="104" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="117" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="130" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="143" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="156" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="169" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="182" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/><circle cx="195" cy="58" r="2.7" fill="#f4f0e5" stroke="#5b5446" stroke-width="1"/></svg>`]
+];
 /* ── calcul ── */
 function lineW(r) { const P = nb(r.P), S = nb(r.S), a = nb(r.a), b = nb(r.b), g = nb(r.g);
   if (P !== null && String(r.P) !== "min" && String(r.P) !== "max") return P; if (S !== null) return S * (g ?? 0); if (a !== null && b !== null) return a * b * (g ?? 0); return 0; }
@@ -175,45 +177,85 @@ function formCoupe(st) {
     <tr><td>Revêtement : ép. min / max (m)</td><td class="q2">${IN("surf.reMin", sf.reMin)}${IN("surf.reMax", sf.reMax)}</td></tr>
     <tr><td>Revêtement : γ (t/m³)</td><td>${IN("surf.reG", sf.reG)}</td></tr></tbody></table>`;
 }
+/* coupe type : dessinée par le moteur du Bridge Composer (composer/draw.js : mêmes calques, hachures et formes que les plans KLE) */
 function drawCoupe(st, X, R) {
-  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), W = 820, pad = 34, sc = (W - 2 * pad) / B, hp = st.type === "psid" ? 0 : v(D.hp), hh = max(v(D.hh), 0.05);
-  const top = 1.35, Hm = top + hh + hp + 0.75, H = Hm * sc + 40, X0 = x => pad + x * sc, Y = y => 26 + (top + y) * sc;  // y vers le bas, 0 = dessus du tablier
-  const poly = (pts, f, c = "#3c3f4d", w = 0.9) => `<path d="M${pts.map(([x, y]) => `${X0(x).toFixed(1)} ${Y(y).toFixed(1)}`).join("L")}Z" fill="${f}" stroke="${c}" stroke-width="${w}"/>`;
-  const rect = (x, y, w, h, f, c) => w > 0 && h > 0 ? poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], f, c) : "";
-  const CON = "#e4e1da", EQ = "#cfd8e6", PRE = "#d9cfe2";
-  let s = "";
-  /* tablier */
-  if (st.type === "psid") { const enc = min(1.6, B / 5), he = min(0.3, hh); s += poly([[0, 0], [B, 0], [B, he], [B - enc, hh], [enc, hh], [0, he]], CON); }
-  else s += rect(0, 0, B, hh, CON);
-  if (st.type === "vipp") { const n = max(1, Math.round(v(D.n))), e = v(D.e), dg = n > 1 ? (B - (n - 1) * e) / 2 : B / 2;
-    for (let i = 0; i < n; i++) { const x = dg + i * e, ta = 0.6, ame = 0.2, tl = 0.6; s += poly([[x - ame / 2, hh], [x + ame / 2, hh], [x + ame / 2, hh + hp - 0.25], [x + tl / 2, hh + hp - 0.15], [x + tl / 2, hh + hp], [x - tl / 2, hh + hp], [x - tl / 2, hh + hp - 0.15], [x - ame / 2, hh + hp - 0.25]], CON); } }
-  if (st.type === "ppba") { const nb_ = max(2, Math.round(B / 0.75)), w = B / nb_; for (let i = 0; i < nb_; i++) s += rect(i * w + 0.08, hh, w - 0.16, hp, CON); }
-  /* chape et revêtement */
+  const C = root.COMP; if (!C || !C.toSVG) return "";
+  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, P = [];
+  const poly = (pts, lay, closed) => P.push({ k: "poly", pts, lay, closed: closed !== false });
+  const rect = (x0, y0, x1, y1, lay) => abs(x1 - x0) > 1e-4 && abs(y1 - y0) > 1e-4 && poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], lay);
+  const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
+  const text = (p, s_, o) => P.push(Object.assign({ k: "text", p, s: s_, ht: 2.6, anchor: "middle", lay: "texte", dy: 0 }, o || {}));
+  const lead = (a, b, s_, anc) => { line(a, b, "lead"); line(b, [b[0] + (anc === "end" ? -0.25 : 0.25), b[1]], "lead"); text([b[0] + (anc === "end" ? -0.28 : 0.28), b[1]], s_, { anchor: anc === "end" ? "end" : "start", dy: 0.7, ht: 2.4 }); };
+  const dim = (a, b, dir, off, s_) => P.push({ k: "dim", a, b, dir, off, s: s_ });
+  const f2 = x => fmt(x, 2);
+  /* ── tablier ── */
+  if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
+    const lc = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = 0.20, er = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h), dn = lc > 0 ? 0.25 * (h - er) + 0.02 : 0;
+    poly(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]], "hachD");
+    if (st.sub === "p") { const a = lc + dn + 0.35, b = B - lc - dn - 0.35, n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) { const x = a + (b - a) * i / (n - 1), pts = []; for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push([x + 0.055 * Math.cos(t), -h + 0.16 + 0.055 * Math.sin(t)]); } poly(pts, "four"); } }
+  } else {                         // hourdis + poutres (formes KLE du Composer : VIPP PRO2334, PPBA)
+    const vipp = st.type === "vipp";
+    let xs;
+    if (vipp) { const n = max(1, Math.round(v(D.n))), e = v(D.e), dg = n > 1 ? (B - (n - 1) * e) / 2 : B / 2; xs = Array.from({ length: n }, (_, i) => dg + i * e); }
+    else { const n = max(2, Math.round((B - 1.2) / 2.2) + 1), e = (B - 1.2) / (n - 1); xs = Array.from({ length: n }, (_, i) => 0.6 + i * e); }
+    const ent = xs.length > 1 ? xs[1] - xs[0] : B, K = vipp ? { tab: 1.5, etab: 0.12, gtab: 0.17, b0: 0.23, bt: 0.80, ht: 0.21, gs: 0.35 } : { tab: 1.2, etab: 0.12, gtab: 0.05, b0: 0.40, bt: 0.65, ht: 0.40, gs: 0.10 };
+    const sk = Math.min(1, hp / (K.etab + K.gtab + K.ht + K.gs + 0.4)), btab = Math.min(K.tab, ent - 0.30);
+    rect(0, 0, B, -hh, "hachD");
+    xs.forEach(x => { const y0 = -hh, ya = y0 - K.etab * sk, yb = ya - K.gtab * sk, y1 = -(h - (K.ht + K.gs) * sk), y2 = -(h - K.ht * sk), y3 = -h;
+      poly([[x - btab / 2, y0], [x + btab / 2, y0], [x + btab / 2, ya], [x + K.b0 / 2, yb], [x + K.b0 / 2, y1], [x + K.bt / 2, y2], [x + K.bt / 2, y3], [x - K.bt / 2, y3], [x - K.bt / 2, y2], [x - K.b0 / 2, y1], [x - K.b0 / 2, yb], [x - btab / 2, ya]], "hachD"); });
+    if (vipp) { xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
+      const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, f2(ch[k + 1] - ch[k])); }
+  }
+  /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
   const Lg = X.G.lc, Ld = X.D.lc, eM = v(st.surf.reMax), em = v(st.surf.reMin);
-  s += `<path d="M${X0(0)} ${Y(0)}H${X0(B)}" stroke="#18191f" stroke-width="1.6"/>`;
-  s += rect(Lg, -eM, B - Lg - Ld, eM, "#8a8d96", "#55585f") + `<path d="M${X0(Lg)} ${Y(-em)}H${X0(B - Ld)}" stroke="#fff" stroke-width=".8" stroke-dasharray="4 3"/>`;
-  /* équipements de rive (le côté droit est dessiné en miroir) */
-  const sideDraw = (S, m) => { const x = d => m ? B - d : d, R2 = (a, y, w, h, f) => { const x1 = x(a), x2 = x(a + w); return rect(min(x1, x2), y, abs(x2 - x1), h, f); };
-    let t = "", wc = S.cor === "none" ? 0 : v(S.corL), wcc = v(S.ccL), hcc = v(S.ccH), tr = S.tr === "1", wbm = tr ? v(S.bmL) : 0, wbd = tr ? v(S.bdL) : 0;
-    if (wc > 0) { const ch = v(S.corH) || 0.8, cw = v(S.corS) > 0 ? min(0.4, v(S.corS) / ch * 1.3) : 0.2; t += R2(-cw * 0.25, -hcc - 0.1, cw, ch, PRE) + R2(0, -v(S.morE), wc, v(S.morE), "#9a9daa"); }
-    if (wcc > 0) t += R2(wc, -hcc, wcc, hcc, CON);
-    if (tr) { const mb = v(S.mbE); if (wbm > 0) t += R2(wc + wcc, -v(S.bmE), wbm, v(S.bmE), "#d6d2c8"); if (wbd > 0) t += R2(wc + wcc + wbm, -v(S.bdH) - mb, wbd, v(S.bdH), EQ) + R2(wc + wcc + wbm, -mb, wbd, mb, "#9a9daa"); }
-    if (S.ret !== "none") { const xr = x(max(0.08, wc * 0.55)), yb = -max(hcc, 0.1) - 0.1, hr = S.ret === "gc" ? 1.0 : S.ret === "gba" ? 0.8 : 0.75;
-      if (S.ret === "gba") t += R2(0.02, yb - hr, 0.45, hr, CON); else t += `<path d="M${X0(xr)} ${Y(yb)}V${Y(yb - hr)}M${X0(xr) + (m ? -10 : 10)} ${Y(yb - hr + 0.08)}H${X0(xr)}M${X0(xr)} ${Y(yb - hr * 0.55)}H${X0(xr) + (m ? -9 : 9)}" stroke="#1a4fd6" stroke-width="2"/>`; }
-    return t; };
-  s += sideDraw(st.g, false) + sideDraw(st.d, true);
-  if (st.sep !== "none" && st.sep !== "pred") { const w = 0.5, h = st.sep === "dba" ? 0.8 : st.sep === "gba" ? 0.8 : 0.6; s += rect(B / 2 - w / 2, -eM - h, w, h, CON); }
-  /* cotes */
-  const dimH = (a, b, y, l, c = "#55585f") => b - a > 1e-6 ? `<path d="M${X0(a)} ${y}H${X0(b)}M${X0(a)} ${y - 4}v8M${X0(b)} ${y - 4}v8" stroke="${c}" stroke-width=".8"/><text x="${((X0(a) + X0(b)) / 2).toFixed(1)}" y="${y - 3}" text-anchor="middle" font-size="10.5" fill="${c}">${l}</text>` : "";
-  const yd = 14;
-  s += dimH(0, Lg, yd, fmt(Lg, 2)) + dimH(Lg, B - Ld, yd, `Lc = ${fmt(B - Lg - Ld, 2)} m`, "#1a4fd6") + dimH(B - Ld, B, yd, fmt(Ld, 2));
-  const yb = Y(hh + hp) + 22; s += dimH(0, B, yb, `B = ${fmt(B, 2)} m`);
-  if (st.type === "vipp") R.beams.forEach(b => { s += `<text x="${X0(b.x).toFixed(1)}" y="${(Y(hh + hp) + 12).toFixed(1)}" text-anchor="middle" font-size="10" fill="#3c3f4d">P${b.i + 1}</text>`; });
-  return `<svg viewBox="0 0 ${W} ${(yb + 8).toFixed(0)}" xmlns="http://www.w3.org/2000/svg" font-family="Outfit,Arial,sans-serif" fill="none">${s}</svg>`;
+  line([0, 0.003], [B, 0.003], "etan");
+  rect(Lg, 0.006, B - Ld, eM, "rev"); if (em > 0 && em < eM) line([Lg, em], [B - Ld, em], "vu");
+  /* ── équipements de rive : o = -1 rive gauche (x = 0), o = +1 rive droite (x = B) ── */
+  let yTop = eM + 0.3;
+  const side = (S, o) => {
+    const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start";
+    const wc = S.cor === "none" ? 0 : v(S.corL), wcc = v(S.ccL), hcc = v(S.ccH), tr = S.tr === "1", wbm = tr ? v(S.bmL) : 0, wbd = tr ? v(S.bdL) : 0;
+    const yT = hcc > 0 ? hcc : 0.24;
+    if (wc > 0) {                  // corniche préfabriquée arrondie, enveloppant la rive du hourdis (plans KLE)
+      const H = max(v(S.corH), 0.3), yB = yT - H, ry = H / 2, yc = yT - ry, rx = Math.min(0.27 * ry / 0.30, 0.35), c = [[xi(wc), yT]];
+      for (let k = 0; k <= 14; k++) { const a = (80 - k * 170 / 14) * Math.PI / 180; c.push([xe + o * (0.05 * ry / 0.30 + rx * Math.cos(a)), yc + ry * Math.sin(a)]); }
+      c.push([xe, yc - ry], [xe, 0], [xi(wc), 0]); poly(c, S.cor === "cip" ? "hachD" : "corn");
+    }
+    if (wcc > 0) rect(xi(wc), 0, xi(wc + wcc), hcc, "orH");          // contre-corniche / bloc d'ancrage (orange hachuré)
+    if (tr) {
+      const x1 = wc + wcc, mb = v(S.mbE), eb = v(S.bmE);
+      if (wbm > 0 && eb > 0) { rect(xi(x1), 0, xi(x1 + wbm), eb, "vuB");
+        const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
+      if (wbd > 0) { rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + v(S.bdH), "lr");
+        lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.55], "Bordure", o < 0 ? "start" : "end"); }
+    }
+    const yb = wcc > 0 ? hcc : yT;
+    if (S.ret === "bn4" || S.ret === "bn4a" || S.ret === "bn1") {      // barrière : poteau sur le bloc d'ancrage, lisses côté chaussée
+      const hr = S.ret === "bn1" ? 0.75 : 1.0, xb0 = xi(wc + max(wcc, 0.3) * 0.10), xp = xi(wc + max(wcc, 0.3) * 0.70), yt = yb + hr;
+      poly([[xb0, yb], [xp, yb], [xp, yt], [xp + o * 0.12, yt]], "bn4");
+      (S.ret === "bn1" ? [0.35, 0.60] : [0.30, 0.55, 0.80]).forEach(z => rect(xp, yb + z - 0.035, xp - o * 0.07, yb + z + 0.035, "bn4"));
+      rect(xp + o * 0.02, yt - 0.02, xp - o * 0.07, yt + 0.04, "bn4");
+      lead([xp - o * 0.03, yb + 0.7 * hr], [xp - o * 0.65, yb + hr + 0.25], S.ret === "bn1" ? "BN1/BN2" : "BN4", an === "end" ? "start" : "end");
+      if (S.ret === "bn4") { const xg = xi(0.14); [0, 0.035].forEach(d => poly([[xg - o * d, yT], [xg - o * d, yT + 1.95], [xg - o * (0.13 + d), yT + 2.18]], "ble", false)); lead([xg - o * 0.02, yT + 1.55], [xg + o * 0.55, yT + 1.95], "BLE", an); yTop = max(yTop, yT + 2.3); }
+      else if (S.ret === "bn4a") { poly([[xp, yt + 0.04], [xi(-0.12), yt - 0.18]], "ble", false); lead([xi(0.05), yt - 0.06], [xi(-0.55), yt + 0.35], "Auvent", an); yTop = max(yTop, yt + 0.5); }
+      yTop = max(yTop, yt + 0.4);
+    } else if (S.ret === "gc") { const xg = xi(max(wc * 0.5, 0.10)); poly([[xg, yb], [xg, yb + 1.0], [xg - o * 0.35, yb + 1.0]], "gc", false); lead([xg, yb + 0.7], [xg + o * 0.45, yb + 1.15], "Garde-corps", an); yTop = max(yTop, yb + 1.4); }
+    else if (S.ret === "gba") { const xp = xi(wc + max(wcc, 0.6) / 2); poly([[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); lead([xp, yb + 0.6], [xp + o * 0.6, yb + 1.1], "GBA", an); yTop = max(yTop, yb + 1.3); }
+    if (wc > 0) lead([xe + o * 0.05, yT - max(v(S.corH), 0.3) * 0.45], [xe + o * 0.55, yT - max(v(S.corH), 0.3) - 0.15], S.cor === "cip" ? "Corniche C.I.P" : "Corniche", an);
+  };
+  side(st.g, -1); side(st.d, 1);
+  if (["dba", "gba", "mvl"].includes(st.sep)) { const xp = B / 2, yb = eM; poly(st.sep === "mvl" ? [[xp - 0.25, yb], [xp + 0.25, yb], [xp + 0.25, yb + 0.6], [xp - 0.25, yb + 0.6]] : [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); }
+  lead([Lg + (B - Lg - Ld) * 0.22, eM], [Lg + (B - Lg - Ld) * 0.22 + 0.5, eM + 0.75], `Revêtement ${fmt(em * 100, 0)} à ${fmt(eM * 100, 0)} cm`, "start");
+  lead([Lg + (B - Lg - Ld) * 0.62, 0.003], [Lg + (B - Lg - Ld) * 0.62 + 0.5, eM + 0.5], `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
+  /* ── cotes : rives, chaussée Lc, largeur totale ── */
+  const yd = yTop;
+  dim([0, yd], [Lg, yd], "h", 3, f2(Lg)); dim([Lg, yd], [B - Ld, yd], "h", 3, "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, f2(Ld)); dim([0, yd], [B, yd], "h", 10, "B = " + f2(B));
+  line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
+  return C.toSVG({ P }, { width: 1000, kp: 4.4, pad: 8, id: "qc", dims: true });
 }
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div>
-  <p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m. Gris foncé : revêtement (ép. max, tirets : ép. min) ; trait noir : chape ; bleu : dispositifs de retenue.</p>`;
+  <p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m. Dessin du Bridge Composer : béton hachuré, contre-corniche / bloc d'ancrage en orange, revêtement en gris (ép. max ; tirets : ép. min), BLE et garde-corps en bleu.</p>`;
 const tabCoupe = (st, X, R) => `<div class="qcp"><div class="qcp1">${formCoupe(st)}</div><div class="qcp2"><div class="qdraw" id="qdraw">${drawCoupe(st, X, R)}</div><div id="qsum">${sumCoupe(st, R)}</div></div></div>`;
 
 const CSS = `
@@ -222,9 +264,18 @@ const CSS = `
 .qbar button{border:1px solid var(--border);background:var(--white);border-radius:8px;padding:5px 14px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
 .qbar button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qbar .qtype{font-weight:600;font-size:13px;margin-right:4px}.qbar button.qlink{border:0;background:none;color:var(--ink3);text-decoration:underline;padding:0 4px}
-.qcards{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:6px 0 10px}
-.qcard{width:220px;border:1px solid var(--border);background:var(--bg);border-radius:12px;padding:14px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font:inherit;color:var(--ink)}
-.qcard:hover{border-color:var(--ink2);background:var(--white)}.qcard svg{width:170px}.qcard b{font-size:15px;font-weight:600}.qcard span{font-size:11.5px;color:var(--ink3)}
+.qchoose{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(45,107,228,.14),transparent 70%),#0c0e14;border-radius:16px;padding:22px 24px 24px;color:#fff}
+.qch-h{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;line-height:1.1}.qch-p{font-size:12.5px;color:#8892a4;margin:6px 0 16px;max-width:640px;line-height:1.55}
+.qcards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.qcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:16px 18px 14px;border-radius:16px;cursor:pointer;font:inherit;text-align:left;color:#fff;min-height:210px;
+  background:linear-gradient(160deg,rgba(var(--c),.20) 0%,rgba(var(--c),.07) 55%,rgba(255,255,255,.015) 100%);border:1px solid rgba(var(--c),.32);transition:border-color .25s,transform .25s,background .25s}
+.qcard:hover{border-color:rgba(var(--c),.7);transform:translateY(-3px);background:linear-gradient(160deg,rgba(var(--c),.28) 0%,rgba(var(--c),.10) 55%,rgba(255,255,255,.02) 100%)}
+.qcard b{font-family:'Cormorant Garamond',Georgia,serif;font-weight:400;font-size:40px;line-height:1}
+.qc-st{font-size:9.5px;letter-spacing:.12em;text-transform:uppercase;color:rgb(var(--c))}.qc-st sub{text-transform:none}
+.qc-sv{flex:1;width:100%;display:flex;align-items:center;justify-content:center}.qc-sv svg{width:100%;max-height:84px;overflow:visible}
+.qc-go{font-size:13px;color:#c9a84c;letter-spacing:.04em}.qcard:hover .qc-go{letter-spacing:.1em}
+.qcard [fill="#ddd6c1"]{fill:rgba(var(--c),.22)}.qcard [fill="#c6bda4"]{fill:rgba(var(--c),.42)}.qcard [fill="#8a8478"]{fill:rgba(var(--c),.5)}
+.qcard [fill="#f4f0e5"]{fill:rgba(255,255,255,.06)}.qcard [fill="#4a4d57"]{fill:#c9ced8}.qcard [stroke="#5b5446"]{stroke:rgb(var(--c))}.qcard [stroke="#8a8478"]{stroke:rgba(var(--c),.8)}
 .qbar .qouv{margin-left:auto;font-size:12px;color:var(--ink3)}.qbar .qouv input{width:140px;margin-left:6px;border-bottom:1px solid var(--border)}
 .qsheet{background:var(--white);border:1px solid var(--border);border-radius:12px;padding:10px 14px;box-shadow:var(--shadow)}
 .qtitle{text-align:center;font-weight:500;font-size:13px;letter-spacing:.04em;margin:2px 0 6px;text-decoration:underline}
@@ -252,10 +303,10 @@ const CSS = `
 .qcp{display:grid;grid-template-columns:minmax(440px,480px) 1fr;gap:16px;align-items:start}
 .qform{margin-bottom:8px}.qform td{height:22px}.qform td:first-child{white-space:nowrap}.qform td:not(:first-child){border-left:1px solid #f1ede6}.qform td.qdis .qi{color:#c9c3b6}
 .qform td.q2{display:flex;gap:6px}
-.qdraw{border:1px solid #ece8e0;border-radius:10px;padding:6px;background:#fcfbf8}.qdraw svg{width:100%;height:auto;max-height:430px}
+.qdraw{border:1px solid #ece8e0;border-radius:10px;padding:6px;background:#fff;display:flex;justify-content:center}.qdraw svg{width:100%;height:auto;max-height:470px}
 .qtiles{display:flex;gap:10px;margin-top:10px;flex-wrap:wrap}.qtiles div{border:1px solid var(--border);border-radius:9px;padding:5px 12px;font-size:11px;color:var(--ink3);background:var(--white)}
 .qtiles small{display:block;font-size:10.5px}.qtiles b{font-size:17px;color:var(--ink);font-weight:600;margin-right:3px}
-@media(max-width:1200px){.qv,.qcp{grid-template-columns:1fr}}
+@media(max-width:1200px){.qv,.qcp{grid-template-columns:1fr}.qcards{grid-template-columns:1fr 1fr}}
 @media(max-width:760px){.qsheet{padding:8px;overflow-x:auto}.qg{min-width:720px}}
 @media print{#print .qtab{font-size:8.2pt}#print .qtab td,#print .qtab th{height:auto;padding:1pt 3pt}#print .qv{grid-template-columns:1fr 1fr;gap:8pt}#print .qv3{grid-column:1/-1}#print .qx,#print .qadd,#print .qnote{display:none}#print .qbreak{page-break-before:always}#print .qdraw{border:0;padding:0}#print .qdraw svg{max-height:62mm}}`;
 
@@ -273,14 +324,14 @@ const page = {
   render(el) {
     let st = load();
     if (st.choose) {
-      el.innerHTML = `<div class="qsheet qchoose"><div class="qtitle">TYPE D'OUVRAGE</div><p class="qnote" style="text-align:center;margin-bottom:12px">Choisis le type de tablier : chacun part de sa coupe type d'équipements (modifiable ensuite, dessin en temps réel). Seul le VIPP demande la répartition par poutre.</p>
-        <div class="qcards">${Object.entries(TYPES).map(([k, l]) => `<button class="qcard" data-type="${k}"><svg viewBox="0 0 160 70" xmlns="http://www.w3.org/2000/svg" fill="none">${COUPE[k]}</svg><b>${l}</b><span>${k === "vipp" ? "q<sub>sup</sub> global + bordereau VIPP par poutre" : "q<sub>sup</sub> global"}</span></button>`).join("")}</div></div>`;
-      el.onclick = e => { const b = e.target.closest("[data-type]"); if (!b) return; save(DEF(b.dataset.type)); this.render(el); }; el.oninput = el.onchange = null; return;
+      el.innerHTML = `<div class="qchoose"><div class="qch-h">Type de tablier</div><p class="qch-p">Choisis le type d'ouvrage : chacun part de sa coupe type d'équipements, modifiable ensuite et dessinée en temps réel. Seul le VIPP demande la répartition par poutre.</p>
+        <div class="qcards">${CARDS.map(([k, sub, l, c, svg]) => `<button class="qcard" style="--c:${c}" data-type="${k}" data-sub="${sub}"><span class="qc-st">${k === "vipp" ? "q<sub>sup</sub> + bordereau par poutre" : "q<sub>sup</sub> global"}</span><b>${l}</b><span class="qc-sv">${svg}</span><span class="qc-go">Choisir →</span></button>`).join("")}</div></div>`;
+      el.onclick = e => { const b = e.target.closest("[data-type]"); if (!b) return; const d = DEF(b.dataset.type); if (b.dataset.sub) d.sub = b.dataset.sub; save(d); this.render(el); }; el.oninput = el.onchange = null; return;
     }
     const vipp = st.type === "vipp"; if (!vipp && st.tab === "v") st.tab = "c";
     const { X, R } = model(st);
     const tabs = [["c", "Coupe type"], ["g", "Global"], ...(vipp ? [["v", "VIPP"]] : [])];
-    el.innerHTML = `<div class="qbar"><span class="qtype">${TYPES[st.type]}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}
+    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}
       <button data-retype="1" class="qlink">Changer de type</button><span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
       <div class="qsheet">${st.tab === "c" ? `<div class="qtitle">COUPE TYPE DU TABLIER — ÉQUIPEMENTS</div>${tabCoupe(st, X, R)}` : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}`}</div>`;
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
@@ -301,7 +352,7 @@ const page = {
       else if (b.dataset.del) { const [k, i] = b.dataset.del.split("."); st[k].splice(+i, 1); rerender(); } };
   },
   print() { const st = load(); if (st.choose) return ""; const { X, R } = model(st);
-    return `<div class="p-h">1. Coupe type du tablier — ${TYPES[st.type]}${st.ouvrage ? " — " + esc(st.ouvrage) : ""}</div><div class="qdraw">${drawCoupe(st, X, R)}</div>
+    return `<div class="p-h">1. Coupe type du tablier — ${tlab(st)}${st.ouvrage ? " — " + esc(st.ouvrage) : ""}</div><div class="qdraw">${drawCoupe(st, X, R)}</div>
       <div class="p-h">2. Détail de calcul des superstructures</div>${stripIn(tabGlobal(X, R))}` +
       (st.type === "vipp" ? `<div class="p-h qbreak">3. Superstructures à rentrer au bordereau VIPP</div>${stripIn(tabVipp(st, X, R))}` : ""); },
   clair() { const st = load(); if (st.choose) return ""; const { R } = model(st); return `Superstructures : ${fmt(R.tD.p, 3)} t/ml (min ${fmt(R.tD.mn, 3)}, max ${fmt(R.tD.mx, 3)}).`; },
