@@ -37,8 +37,9 @@ function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.c
   const bt = BORD[S.bdT], hbd = bt ? bt[0] : v(S.bdH), wbd = tr ? (bt ? bt[1] : v(S.bdL)) : 0, pc = (nb(S.pc) ?? 4) / 100, pt = (nb(S.pt) ?? 2) / 100;
   if (!tr) return { wc, wcc, wga, wbm: 0, wbd: 0, hbd, mb: 0, cal: false, pc, pt, bmIn: 0, rv: wc + wcc + wga, tr };
   const r0 = nb(S.rv), rv = r0 ?? (wc + wcc + wga + v(S.bmL) + wbd), wbm = max(rv - wc - wcc - wga - wbd, 0);
-  const bmIn = v(S.bmE) - pt * wbm / 2, cal = wbm > 0 && v(S.bmE) > 0, mb = cal ? max(bmIn - hbd, 0) : v(S.mbE);   // dessus de bordure au nu intérieur du trottoir : le mortier s'en déduit
-  return { wc, wcc, wga, wbm, wbd, hbd, mb, cal, pc, pt, bmIn, rv: wc + wcc + wga + wbm + wbd, tr }; }
+  const bmE = wcc > 0 ? max(v(S.ccH) - pc * wcc / 2 - pt * wbm / 2, 0) : v(S.bmE);   // le dessus du trottoir part du coin de la contre-corniche (pente PTR vers la chaussée)
+  const bmIn = bmE - pt * wbm / 2, cal = wbm > 0 && bmE > 0, mb = cal ? max(bmIn - hbd, 0) : v(S.mbE);   // dessus de bordure au nu intérieur du trottoir : le mortier s'en déduit
+  return { wc, wcc, wga, wbm, wbd, hbd, mb, cal, pc, pt, bmIn, bmE, rv: wc + wcc + wga + wbm + wbd, tr }; }
 /* poutre (paramètres du bordereau VIPP-EL) : section courante + épaississement d'âme vers les abouts ; entretoises */
 const BDEF = type => type === "ppba" ? { etab: "1.20", htab: "0.12", h3: "0.05", e1: "0.40", etal: "0.65", hpied: "0.20", h1: "0.10", epam: "0", longous: "0", lin: "1", about: "0.30" }
   : { etab: "1.50", htab: "0.12", h3: "0.17", e1: "0.23", etal: "0.80", hpied: "0.21", h1: "0.35", epam: "0.17", longous: "9.30", lin: "1", about: "0.40" };
@@ -132,17 +133,17 @@ function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, 
 /* coupe type → lignes du tableau (même forme que les classeurs) */
 function expand(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = v(D.B), BM = beamsOf(D), n = BM.n, e = BM.e;
-  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wga, wbm, wbd, hbd, mb } = sideW(S), x1 = wc + wcc + wga;
+  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wga, wbm, wbd, hbd, mb, bmE } = sideW(S), x1 = wc + wcc + wga;
     const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
       if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
-      Object.assign(ex, { cor: { Sp: sd + ".corS" }, mor: { ap: sd + ".morE", bp: sd + ".corL" }, cc: { ap: sd + ".ccH", bp: sd + ".ccL" }, bm: { ap: sd + ".bmE" } }[k] || {});   // cotes saisies dans la fenêtre Q_sup
+      Object.assign(ex, { cor: { Sp: sd + ".corS" }, mor: { ap: sd + ".morE", bp: sd + ".corL" }, cc: { ap: sd + ".ccH", bp: sd + ".ccL" }, bm: wcc > 0 ? {} : { ap: sd + ".bmE" } }[k] || {});   // cotes saisies dans la fenêtre Q_sup
       rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
     if (S.ecr === "1" && BNG(S.ret)) { R("ecr", "Écran grillagé", S.ecrP ?? ECR_P, "", "", "", "", true, 0.14); rows[rows.length - 1].Pp = sd + ".ecrP"; }
     if (S.ret !== "none") R("ret", RET[S.ret][0], S.ret === "gba" ? "" : S.retP, S.ret === "gba" ? S.retP : "", "", "", S.ret === "gba" ? "2.5" : "", true, S.ret === "gba" ? wc + wcc + 0.18 : 0);
     if (S.cor !== "none") { R("cor", S.cor === "pre" ? "Corniche préfabriquée" : "Corniche coulée en place", "", S.corS, "", "", "2.5", true, 0); if (v(S.morE) > 0) R("mor", "Mortier de pose", "", "", S.morE, S.corL, "2.4", true, wc / 2); }
     if (wcc > 0) R("cc", S.cor === "none" ? "Contre corniche (longrine)" : "Contre corniche", "", "", S.ccH, S.ccL, "2.5", true, wc + wcc / 2);
     if (S.tr === "1") { if (wbd > 0) { R("bd", "Bordure de trottoir" + (BORD[S.bdT] ? " " + S.bdT : ""), "", "", String(+hbd.toFixed(4)), String(+wbd.toFixed(4)), "2.4", false, x1 + wbm + wbd / 2); if (mb > 0) R("mb", "Mortier de pose", "", "", String(+mb.toFixed(4)), String(+wbd.toFixed(4)), "2.4", false, x1 + wbm + wbd / 2); }
-      if (wbm > 0 && v(S.bmE) > 0) R("bm", "Béton maigre", "", "", S.bmE, String(+wbm.toFixed(4)), "2.4", false, x1 + wbm / 2); }
+      if (wbm > 0 && bmE > 0) R("bm", "Béton maigre", "", "", String(+bmE.toFixed(4)), String(+wbm.toFixed(4)), "2.4", false, x1 + wbm / 2); }
     return { rows, lc: x1 + wbm + wbd, wc, wcc, wbm, wbd };
   };
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
