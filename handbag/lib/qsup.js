@@ -180,8 +180,7 @@ function tabVipp(st, X, R) {
 /* ── coupe type : saisie et dessin en temps réel ── */
 /* ── saisie de la coupe type : comme la « Saisie guidée » du VIPP-EL (tuiles par rive, schéma de principe, votre ouvrage, saisie en ligne) ── */
 const FR = [ // [clé, code, libellé, unité, élément (surbrillance), type, options]
-  ["ret", "RET", "Dispositif de retenue", "", "ret", "sel", RET], ["ecr", "ECR", "Écran grillagé", "", "ret", "sel", { 1: ["Oui"], 0: ["Non"] }],
-  ["cor", "COR", "Corniche", "", "cor", "sel", { pre: ["Préfabriquée"], cip: ["Coulée en place"], none: ["Aucune"] }], ["corS", "CORS", "Corniche : section", "m²", "cor"],
+  ["cor", "COR", "Type de corniche", "", "cor", "sel", { pre: ["Préfabriquée"], cip: ["Coulée en place"] }], ["corS", "CORS", "Corniche : section", "m²", "cor"],
   ["corL", "CORL", "Corniche : largeur", "m", "cor"], ["corH", "CORH", "Corniche : hauteur", "m", "cor"], ["morE", "EMOR", "Mortier de pose", "m", "cor"],
   ["ccH", "CCH", "Contre-corniche : haut. moy.", "m", "cc"], ["ccL", "CCL", "Contre-corniche : larg.", "m", "cc"], ["pc", "PCOR", "Pente dessus corniche / CC", "%", "cc"],
   ["bmE", "BME", "Béton maigre : ép. moy.", "m", "bm"], ["bmL", "BML", "Béton maigre : larg.", "m", "bm"], ["pt", "PTR", "Pente du trottoir", "%", "bm"],
@@ -189,15 +188,17 @@ const FR = [ // [clé, code, libellé, unité, élément (surbrillance), type, o
 const ICO = (k, d) => `<svg viewBox="0 0 74 48" aria-hidden="true"${d ? ' style="transform:scaleX(-1)"' : ""}><path class="i-slab" d="M10 30 H72 V38 H10 Z"/>${
   k === "COR" ? '<path class="i-cor" d="M18 24 H11 Q3 24 3 33 Q3 44 10 45 H12 V30 H18 Z"/><rect class="i-lon" x="18" y="24" width="10" height="6"/>'
   : k === "BN4" ? '<rect class="i-lon" x="10" y="25" width="16" height="5"/><path class="i-steel" d="M12 25 H19 V4 H16 Z"/><rect class="i-rail" x="19" y="17.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="10.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="3.4" width="5" height="3.2" rx=".8"/>'
+  : k === "GC" ? '<rect class="i-lon" x="10" y="25" width="16" height="5"/><path class="i-gcl" d="M13 25 V9 M20 25 V9 M11 9 H24 M11 16 H24"/>'
+  : k === "ECR" ? '<rect class="i-lon" x="10" y="25" width="16" height="5"/><path class="i-ecr" d="M12 25 V2 L17 -1"/><path class="i-ecrm" d="M12 6 H16 M12 11 H16 M12 16 H16 M12 21 H16"/>'
   : k === "CC" ? '<rect class="i-cc" x="10" y="21" width="16" height="9"/><path class="i-rev" d="M26 30 H72 V28.6 H26 Z"/>'
   : k === "TR" ? '<path class="i-tro" d="M10 30 V24 H46 L48 25 V30 Z"/><rect class="i-bord" x="42" y="24" width="6" height="6"/><path class="i-rev" d="M48 30 H72 V28.6 H48 Z"/>'
   : '<path class="i-gba" d="M10 30 V8 H17 L19 21 L28 28 V30 Z"/><path class="i-rev" d="M28 30 H72 V28.6 H28 Z"/>'}</svg>`;
-const tilesOf = (S, sd) => { const T = { CC: S.cc !== "0", COR: S.cor !== "none", BN4: BNG(S.ret), TR: S.tr === "1", GBA: S.ret === "gba" };
-  const t = (k, l) => `<button type="button" class="qtile${T[k] ? " on" : ""}" data-tile="${sd}:${k}" role="checkbox" aria-checked="${T[k]}">${ICO(k, sd === "d")}<span><i></i>${l}</span></button>`;
-  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${t("COR", "Corniche")}${t("CC", "Contre-corn.")}${t("BN4", "GC / BN4")}${t("TR", "Trottoir")}${t("GBA", "GBA")}</div>`; };
+const tilesOf = (S, sd) => { const T = { CC: S.cc !== "0", COR: S.cor !== "none", BN4: S.ret === "bn4", GC: S.ret === "gc", ECR: S.ecr === "1" && BNG(S.ret), TR: S.tr === "1", GBA: S.ret === "gba" };
+  const t = (k, l, dis) => `<button type="button" class="qtile${T[k] ? " on" : ""}${dis ? " dis" : ""}" data-tile="${sd}:${k}" role="checkbox" aria-checked="${T[k]}">${ICO(k, sd === "d")}<span><i></i>${l}</span></button>`;
+  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${t("COR", "Corniche")}${t("CC", "Contre-corn.")}${t("BN4", "BN4")}${t("GC", "Garde-corps")}${t("ECR", "Écran grillagé", !BNG(S.ret))}${t("TR", "Trottoir")}${t("GBA", "GBA")}</div>`; };
 const sepTile = st => { const on = st.sep !== "none";
   return `<div class="qsepw"><button type="button" class="qtile qsept${on ? " on" : ""}" data-sep="1" role="checkbox" aria-checked="${on}"><svg viewBox="0 0 74 30" aria-hidden="true"><path class="i-rev" d="M2 26 H72 V24.6 H2 Z"/><path class="i-slab" d="M2 26 H72 V30 H2 Z"/><path class="i-gba" d="M31 24.6 L43 24.6 L39.5 17 L38.6 5 L35.4 5 L34.5 17 Z"/></svg><span><i></i>Séparateur central DBA</span></button></div>`; };
-const offF = (S, k) => (k === "pc" && S.cor === "none" && S.cc === "0") || (k === "pt" && S.tr !== "1") || (k === "bdT" && S.tr !== "1") || (k === "ecr" && !BNG(S.ret)) || (S.cc === "0" && /^cc[HL]$/.test(k)) || (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.tr !== "1" && /^(bm|bd|mb)/.test(k)) || (S.ret === "none" && k === "retP");
+const offF = (S, k) => (k === "cor" && S.cor === "none") || (k === "pc" && S.cor === "none" && S.cc === "0") || (k === "pt" && S.tr !== "1") || (k === "bdT" && S.tr !== "1") || (k === "ecr" && !BNG(S.ret)) || (S.cc === "0" && /^cc[HL]$/.test(k)) || (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.tr !== "1" && /^(bm|bd|mb)/.test(k)) || (S.ret === "none" && k === "retP");
 const sel = (path, v, o) => `<select class="qi qs" data-p="${path}">${Object.entries(o).map(([k, l]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${l[0]}</option>`).join("")}</select>`;
 const fbox = (path, code, lbl, u, inner, off) => `<label class="qf${off ? " off" : ""}" data-f="${path}"><span><code>${code}</code>${lbl}${u ? `<em>${u}</em>` : ""}</span>${inner}</label>`;
 function fieldsCoupe(st) {
@@ -205,8 +206,8 @@ function fieldsCoupe(st) {
   if (ct === "g" || ct === "d") { const S = st[ct]; const sw = sideW(S), sfx = ct === "g" ? "G" : "D";
     const CV = { bmL: sw.tr ? sw.wbm : null, bdH: BORD[S.bdT] ? sw.hbd : null, bdL: BORD[S.bdT] ? sw.wbd : null, mbE: sw.cal ? sw.mb : null };
     const CL = { bmL: "Béton maigre : larg. (calculée)", bdH: "Bordure : hauteur", bdL: "Bordure : largeur", mbE: "Mortier sous bordure (déduit)" };
-    if (ct === "d" && st.symD) return FR.map(([k, c, l, u, , t, o]) => fbox("", c + sfx, l, u, `<input class="qi" value="${esc(t === "sel" ? (o[S[k]] || [""])[0] : CV[k] != null ? fmt(CV[k], 3) : S[k] ?? "")}" readonly tabindex="-1">`, true)).join("");
-    return FR.map(([k, c, l, u, , t, o]) => CV[k] != null ? fbox(k === "bmL" ? `${ct}.rv` : `${ct}.${k}`, c + sfx, CL[k], u, `<input class="qi qcalc" data-calc="${ct}.${k}" value="${fmt(CV[k], 3)}" readonly tabindex="-1">`, offF(S, k))
+    if (ct === "d" && st.symD) return FR.filter(([k]) => !offF(S, k)).map(([k, c, l, u, , t, o]) => fbox("", c + sfx, l, u, `<input class="qi" value="${esc(t === "sel" ? (o[S[k]] || [""])[0] : CV[k] != null ? fmt(CV[k], 3) : S[k] ?? "")}" readonly tabindex="-1">`, true)).join("");
+    return FR.filter(([k]) => !offF(S, k)).map(([k, c, l, u, , t, o]) => CV[k] != null ? fbox(k === "bmL" ? `${ct}.rv` : `${ct}.${k}`, c + sfx, CL[k], u, `<input class="qi qcalc" data-calc="${ct}.${k}" value="${fmt(CV[k], 3)}" readonly tabindex="-1">`, offF(S, k))
       : fbox(`${ct}.${k}`, c + sfx, l, u, t === "sel" ? sel(`${ct}.${k}`, S[k] ?? (k === "bdT" ? "autre" : ""), o) : IN(`${ct}.${k}`, S[k] ?? { pc: "4", pt: "2" }[k] ?? ""), offF(S, k))).join(""); }
   const D = st.deck, sf = st.surf, vipp = st.type === "vipp";
   const rv = sd => { const sw = sideW(st[sd]), c = "RIVE" + (sd === "g" ? "G" : "D"), l = "Rive " + (sd === "g" ? "gauche" : "droite");
@@ -390,12 +391,12 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qedge{flex:0 0 76px;display:flex;flex-direction:column;gap:4px;justify-content:center}
 .qedge>b{font-size:12px;color:var(--gold);font-weight:700;text-align:center;background:var(--gold-bg);border:1px solid var(--gold-border);border-radius:6px;padding:3px 0;white-space:nowrap}
 .qtile{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 4px 4px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
-.qtile:hover{border-color:var(--gold-border)}.qtile svg{width:100%;height:auto;max-height:40px;display:block}
+.qtile:hover{border-color:var(--gold-border)}.qtile svg{width:100%;height:auto;max-height:26px;display:block}
 .qtile span{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--ink2);justify-content:center;white-space:nowrap}
 .qtile i{width:11px;height:11px;border:1.3px solid var(--ink3);border-radius:3px;flex:0 0 auto;display:inline-grid;place-items:center}
 .qtile.on{border-color:var(--gold);background:var(--gold-bg)}.qtile.on i{background:var(--gold);border-color:var(--gold)}
 .qtile.on i::after{content:'';width:5px;height:3px;border:solid #fff;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
-.qtile:not(.on) svg{opacity:.5}
+.qtile:not(.on) svg{opacity:.5}.qtile.dis{opacity:.45;cursor:not-allowed}.qtile .i-gcl{stroke:#2020ff;stroke-width:1.6;fill:none}.qtile .i-ecr{stroke:#2020ff;stroke-width:1.6;fill:none}.qtile .i-ecrm{stroke:#8a91a0;stroke-width:.8}
 .qtile .i-slab{fill:#f3eee4;stroke:#3d4250;stroke-width:.8}.qtile .i-lon{fill:#f6c27a;stroke:#7a4a10;stroke-width:.6}.qtile .i-steel{fill:#5d6474}.qtile .i-rail{fill:#8a91a0}
 .qtile .i-tro{fill:#ebe5d8;stroke:#3d4250;stroke-width:.6}.qtile .i-bord{fill:#6e6e6e;stroke:#3d4250;stroke-width:.6}.qtile .i-gba{fill:#dcd5c7;stroke:#3d4250;stroke-width:.7}.qtile .i-rev{fill:#4a4e5a}.qtile .i-cc{fill:#f6c27a;stroke:#7a4a10;stroke-width:.7}.qtile .i-cor{fill:#6e6e6e;stroke:#1e1e1e;stroke-width:.6}
 .qsubt{display:flex;align-items:center;gap:6px;margin:8px 0 6px;padding-bottom:6px;border-bottom:1px solid #ece8e0}
@@ -480,7 +481,8 @@ const page = {
         if (k === "COR") { if (S.cor === "none") { S.cor = S._cor || "pre"; fill(["corS", "corL", "corH", "morE"]); } else { S._cor = S.cor; S.cor = "none"; } }
         else if (k === "CC") { S.cc = S.cc === "0" ? "1" : "0"; if (S.cc === "1") fill(["ccH", "ccL"]); }
         else if (k === "TR") { S.tr = S.tr === "1" ? "0" : "1"; if (S.tr === "1") { fill(["bmE", "bdH", "bdL", "mbE"]); if (!(sideW(S).wbm > 0)) S.rv = String(+(sideW(Object.assign({}, S, { rv: null, bmL: D0.bmL })).rv).toFixed(3)); } }
-        else if (k === "BN4") { if (BN.includes(S.ret)) { S._ret = S.ret; S.ret = "none"; } else S.ret = BN.includes(S._ret) ? S._ret : "bn4"; S.retP = S.ret === "none" ? "0" : RET[S.ret][1]; }
+        else if (k === "BN4" || k === "GC") { const r = k === "BN4" ? "bn4" : "gc"; S.ret = S.ret === r ? "none" : r; S.retP = RET[S.ret][1]; }
+        else if (k === "ECR") { if (!BNG(S.ret)) return; S.ecr = S.ecr === "1" ? "0" : "1"; if (S.ecrP == null) S.ecrP = ECR_P; }
         else if (k === "GBA") { S.ret = S.ret === "gba" ? "none" : "gba"; S.retP = S.ret === "gba" ? "0.25" : "0"; }
         st.ct = sd; rerender(); return; }
       if (b.dataset.sep) { if (st.sep === "none") st.sep = "dba"; else { st._sep = st.sep; st.sep = "none"; } st._hl = st.sep === "none" ? null : "sep"; rerender(); return; }
