@@ -358,7 +358,8 @@ function drawCoupe(st, X, R, opt = {}) {
   let yTop = eM + 0.3;
   const side = (S, o) => {
     const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start", sd = o < 0 ? "g" : "d", mk = (k, pts) => mark(sd + ":" + k, pts);
-    const pente = (a, b, val, up = 0, dx = 0) => { if (SCH || !(val > 0)) return; const lo = a[1] < b[1] ? a : b, hi = lo === a ? b : a, xm = (a[0] + b[0]) / 2, ys = (a[1] + b[1]) / 2, ym = max(a[1], b[1]) + 0.07 + up, t = fmt(val * 100, 0) + " %";   // pente de la face supérieure, flèche vers le bas de pente
+    const pente = (a, b, val, up = 0, dx = 0) => { return;   // pentes non indiquées (elles ne servent qu'à l'allure du dessin)
+      if (SCH || !(val > 0)) return; const lo = a[1] < b[1] ? a : b, hi = lo === a ? b : a, xm = (a[0] + b[0]) / 2, ys = (a[1] + b[1]) / 2, ym = max(a[1], b[1]) + 0.07 + up, t = fmt(val * 100, 0) + " %";   // pente de la face supérieure, flèche vers le bas de pente
       if (up) line([xm, ys + 0.01], [xm + dx * 0.75, ym - 0.03], "lead"); text([xm + dx, ym], lo[0] < hi[0] ? "← " + t : t + " →", { ht: 1.9, dy: 0, lay: "texte" }); };
     const { wc, wcc, wga, wbm, wbd, hbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
     const { pc, pt, hbd: hb_, mb: mb_, bmIn } = sideW(S), me = S.cor === "none" ? 0 : v(S.morE);
