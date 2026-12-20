@@ -135,6 +135,7 @@ function expand(st) {
   const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wga, wbm, wbd, hbd, mb } = sideW(S), x1 = wc + wcc + wga;
     const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
       if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
+      Object.assign(ex, { cor: { Sp: sd + ".corS" }, mor: { ap: sd + ".morE", bp: sd + ".corL" }, cc: { ap: sd + ".ccH", bp: sd + ".ccL" }, bm: { ap: sd + ".bmE" } }[k] || {});   // cotes saisies dans la fenêtre Q_sup
       rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
     if (S.ecr === "1" && BNG(S.ret)) { R("ecr", "Écran grillagé", S.ecrP ?? ECR_P, "", "", "", "", true, 0.14); rows[rows.length - 1].Pp = sd + ".ecrP"; }
     if (S.ret !== "none") R("ret", RET[S.ret][0], S.ret === "gba" ? "" : S.retP, S.ret === "gba" ? S.retP : "", "", "", S.ret === "gba" ? "2.5" : "", true, S.ret === "gba" ? wc + wcc + 0.18 : 0);
@@ -222,7 +223,7 @@ function tabGlobal(X, R) {
   ${sec("C/ ÉLÉMENTS DE SURFACE")}${rowsG(X, R, "su", "xs", true)}${addRow("xs")}${totRow(R.tC, "tC")}
   <tr class="qsec qd"><td colspan="6">D/ TOTAL SUPERSTRUCTURES</td><td class="qo" data-o="tD.p">${f3(R.tD.p)}</td><td></td><td class="qo" data-o="tD.mn">${f3(R.tD.mn)}</td><td></td><td class="qo" data-o="tD.mx">${f3(R.tD.mx)}</td><td></td></tr>
   <tr class="qkn"><td colspan="6">soit, en kN/ml (1 t = 10 kN)</td><td class="qo" data-o="tD.pk">${fmt(R.tD.p * 10, 2)}</td><td></td><td class="qo" data-o="tD.mnk">${fmt(R.tD.mn * 10, 2)}</td><td></td><td class="qo" data-o="tD.mxk">${fmt(R.tD.mx * 10, 2)}</td><td></td></tr>
-  </tbody></table><p class="qnote">Les éléments en noir viennent de la coupe type (onglet « Coupe type »)  : leur géométrie se modifie sur la coupe ; ici se saisissent en rouge les poids (dispositifs de retenue), les poids volumiques γ, les coefficients k et les éléments ajoutés.</p>`;
+  </tbody></table><p class="qnote">Les valeurs en rouge se saisissent ici (cotes, poids, poids volumiques γ, coefficients k, éléments ajoutés) et le dessin de la coupe suit ; celles en noir en sont déduites (bordure selon son type, mortier sous bordure, largeur du béton maigre selon la rive).</p>`;
 }
 
 function tabVipp(st, X, R) {
@@ -432,8 +433,16 @@ const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> pro
 const RTAB = [["t", "Chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d", st.symD)}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
-  <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
-  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Largeur des rives et de la chaussée" }[st.ct || "t"]}${(st.ct || "t") === "d" ? `<button type="button" class="qsymc${st.symD ? " on" : ""}" data-sym="1" role="checkbox" aria-checked="${!!st.symD}"><i></i>Identique à la rive gauche</button>` : ""}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
+  <div class="qqbar"><button type="button" class="qqbtn" data-tab="g">Calcul de Q<sub>sup</sub> — ouvrir la fenêtre</button><span>Q<sub>sup</sub> probable <b>${f3(R.tD.p)}</b> t/ml</span><span>minimal <b>${f3(R.tD.mn)}</b> t/ml</span><span>maximal <b>${f3(R.tD.mx)}</b> t/ml</span></div>`;
+const qWin = (st, X, R) => { const S = sd => st[sd], tr = sd => S(sd).tr === "1", ro = sd => sd === "d" && st.symD;
+  const rv = sd => { const sw = sideW(S(sd)), c = "RIVE" + (sd === "g" ? "G" : "D"); return tr(sd) && !ro(sd) ? fbox(`${sd}.rv`, c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", IN(`${sd}.rv`, String(+sw.rv.toFixed(3)))) : fbox("", c, "Rive " + (sd === "g" ? "gauche" : "droite"), "m", `<input class="qi qcalc" value="${fmt(sw.rv, 3)}" readonly tabindex="-1">`); };
+  const B = nb(st.deck.B) ?? 0, BT = FR.find(r => r[0] === "bdT")[6], CT = FR.find(r => r[0] === "cor")[6];
+  const ty = (sd, k, c, l, o) => ro(sd) ? "" : fbox(`${sd}.${k}`, c, l, "", sel(`${sd}.${k}`, S(sd)[k] ?? "", o));
+  const top = [fbox("", "B", "Largeur totale", "m", `<input class="qi qcalc" value="${fmt(B, 3)}" readonly tabindex="-1">`), rv("g"), fbox("", "Lc", "Chaussée", "m", `<input class="qi qcalc" value="${fmt(B - sideW(st.g).rv - sideW(st.d).rv, 3)}" readonly tabindex="-1">`), rv("d"),
+    ...(S("g").cor !== "none" ? [ty("g", "cor", "CORG", "Corniche gauche", CT)] : []), ...(tr("g") ? [ty("g", "bdT", "BDTG", "Bordure gauche", BT)] : []),
+    ...(S("d").cor !== "none" ? [ty("d", "cor", "CORD", "Corniche droite", CT)] : []), ...(tr("d") ? [ty("d", "bdT", "BDTD", "Bordure droite", BT)] : [])].join("");
+  return `<div class="qmodal" data-qwin="1"><div class="qmbox" role="dialog" aria-label="Calcul de Qsup"><div class="qmh"><b>DÉTAIL DE CALCUL DES SUPERSTRUCTURES — Q<sub>sup</sub></b><button type="button" class="qmx" data-tab="c" title="Fermer (Échap)">×</button></div>
+    <div class="qfields qmtop">${top}</div><div class="qmbody">${tabGlobal(X, R)}</div></div></div>`; };
 
 const CSS = `
 #custom{display:none;outline:none}#custom.on{display:block}
@@ -539,6 +548,12 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
+.qqbar{display:flex;align-items:center;gap:18px;margin-top:10px;padding:8px 12px;border:1px solid #ece4cf;border-radius:12px;font-size:13px;color:var(--ink2)}.qqbar b{color:var(--ink);font-size:15px}
+.qqbtn{border:1px solid var(--gold);background:var(--gold);color:#fff;border-radius:9px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}.qqbtn:hover{filter:brightness(1.06)}
+.qsheet{position:relative}.qmodal{position:absolute;inset:-6px -6px auto -6px;min-height:calc(100% + 12px);z-index:30;background:rgba(30,28,22,.28);display:flex;align-items:flex-start;justify-content:center;border-radius:14px}
+.qmbox{background:#fff;border:1px solid var(--gold-border);border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.25);width:calc(100% - 20px);margin-top:8px;max-height:calc(100vh - 185px);display:flex;flex-direction:column}.qmbody .qtab td,.qmbody .qtab th{padding-top:1px!important;padding-bottom:1px!important;font-size:11.5px}.qmbody .qtab .qi{font-size:11.5px;height:17px;padding-top:0;padding-bottom:0;line-height:17px}.qmbody .qtab tr{height:19px}.qmtop .qf .qi{padding-top:4px;padding-bottom:4px}
+.qmh{display:flex;align-items:center;justify-content:space-between;padding:8px 14px;border-bottom:1px solid #ece4cf}.qmh b{font-size:13px;letter-spacing:.06em;color:var(--ink)}
+.qmx{border:0;background:none;font-size:22px;line-height:1;cursor:pointer;color:var(--ink3)}.qmx:hover{color:var(--ink)}.qmtop{padding:6px 14px 2px}.qmbody{overflow:auto;padding:0 12px 10px}
 .qbot{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
 .qfs{border:1px solid #ece4cf;border-radius:12px;padding:4px 12px 10px;margin:0;min-width:0}.qsymc{margin-left:14px;border:1px solid var(--gold-border);background:#fff;border-radius:7px;padding:2px 10px 2px 6px;font:inherit;font-size:11px;letter-spacing:0;text-transform:none;color:var(--ink2);cursor:pointer;display:inline-flex;align-items:center;gap:6px;vertical-align:middle}
 .qsymc.qsyme{margin:0 0 2px;justify-content:center;font-size:10.5px;padding:2px 4px}.qsymc i{width:12px;height:12px;border:1.3px solid var(--ink3);border-radius:3px;display:inline-grid;place-items:center}.qsymc.on{background:var(--gold-bg);border-color:var(--gold)}.qsymc.on i{background:var(--gold);border-color:var(--gold)}.qsymc.on i::after{content:"";width:5px;height:3px;border:solid #fff;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
@@ -973,7 +988,7 @@ const page = {
     const STEPS = [["s", "Structure porteuse"], ["c", "Superstructures"], ["l", "Largeurs et classe"], ["m", "Schéma statique"], ["r", "Résultats"]];
     const sub2 = step === 2 ? `<span class="qsub2">${[["c", "Coupe"], ["g", "Détail Q<sub>sup</sub>"], ...(vipp ? [["v", "Par poutre"]] : [])].map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}</span>` : "";
     el.innerHTML = `<div class="qbar">${TYSEL(st)}${STEPS.map(([k, l], i) => `<button data-tab="${k}" class="qstp${step === i + 1 ? " on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}${sub2}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
-      <div class="qsheet">${st.tab === "s" ? tabStruct(st, X, R) : st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : st.tab === "v" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}` : st.tab === "l" ? tabClasse(st, X, R) : st.tab === "m" ? tabStat(st) : tabRes(st, X, R)}</div>`;
+      <div class="qsheet">${st.tab === "s" ? tabStruct(st, X, R) : st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? tabCoupe(st, X, R) + qWin(st, X, R) : st.tab === "v" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}` : st.tab === "l" ? tabClasse(st, X, R) : st.tab === "m" ? tabStat(st) : tabRes(st, X, R)}</div>`;
     fit(el);
     if (st.tab === "s" && st.type === "draw") bindEditor(el, st, () => { const sc = drawSec(st); if (sc.B > 0) st.deck.B = String(+sc.B.toFixed(3)); save(st); }, () => rerender());
     const reH = () => { return; if (st.tab !== "s") return; const box = el.querySelector("#qdraw"); if (!box) return;
@@ -989,6 +1004,7 @@ const page = {
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
           c.value = a === "lc" ? fmt((nb(st.deck.B) ?? 0) - sideW(st.g).rv - sideW(st.d).rv, 3) : fmt({ bm: sw.wbm, bmL: sw.wbm, bdH: sw.hbd, bdL: sw.wbd, mbE: sw.mb, rv: sw.rv }[b] ?? 0, 3); }); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
+      else if (st.tab === "g" && /^[gd]\./.test(t.dataset.p)) { if (t.dataset.p[0] === "d") st.symD = false; else syncD(st); save(st); clearTimeout(this._t); this._t = setTimeout(rerender, 450); }
       else if (st.tab === "g") { el.querySelectorAll("[data-o]").forEach(c => { const [k, i, f] = c.dataset.o.split("."); let v;
           if (f) v = m.R[k][+i]?.[f]; else { const T = m.R[k]; v = i === "pk" ? fmt(T.p * 10, 2) : i === "mnk" ? fmt(T.mn * 10, 2) : i === "mxk" ? fmt(T.mx * 10, 2) : T[i]; }
           c.textContent = f3(v); }); }
@@ -1011,7 +1027,8 @@ const page = {
     if (!el._fiB) { el.addEventListener("focusin", e => el._fi && el._fi(e)); el._fiB = 1; }
     el._fi = e => { const p = e.target.dataset?.p; if (st.tab !== "c" || !p) return; const h = hlOf(p); if (h === st._hl) return; st._hl = h; const m = model(st);
       el.querySelector("#qschema").innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
-    el.onclick = e => { const tg = e.target.closest && e.target.closest("#qdraw path[data-tag]");
+    if (!this._esc) { this._esc = 1; document.addEventListener("keydown", ev => { if (ev.key === "Escape" && document.querySelector(".qmodal")) { const c = document.querySelector('.qmx'); if (c) c.click(); } }); }
+    el.onclick = e => { if (e.target.classList && e.target.classList.contains("qmodal")) { st.tab = "c"; rerender(); return; } const tg = e.target.closest && e.target.closest("#qdraw path[data-tag]");
       if (tg && st.tab === "s" && tg.dataset.tag) { st.sel1 = tg.dataset.tag; rerender(); return; }
       const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.edclose) { st.sel1 = null; rerender(); return; }
