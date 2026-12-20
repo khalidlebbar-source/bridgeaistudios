@@ -211,7 +211,7 @@ function drawCoupe(st, X, R, opt = {}) {
   const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
   const text = (p, s_, o) => P.push(Object.assign({ k: "text", p, s: s_, ht: 2.6, anchor: "middle", lay: "texte", dy: 0 }, o || {}));
   const lead = (a, b, s_, anc) => { line(a, b, "lead"); line(b, [b[0] + (anc === "end" ? -0.25 : 0.25), b[1]], "lead"); text([b[0] + (anc === "end" ? -0.28 : 0.28), b[1]], s_, { anchor: anc === "end" ? "end" : "start", dy: 0.7, ht: 2.4 }); };
-  const dim = (a, b, dir, off, s_) => P.push({ k: "dim", a, b, dir, off, s: s_ });
+  const dim = (a, b, dir, off, s_, side) => P.push({ k: "dim", a, b, dir, off, s: s_, side });
   const f2 = x => fmt(x, 2);
   /* ── tablier ── */
   if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
@@ -229,7 +229,7 @@ function drawCoupe(st, X, R, opt = {}) {
     xs.forEach(x => { const y0 = -hh, ya = y0 - K.etab * sk, yb = ya - K.gtab * sk, y1 = -(h - (K.ht + K.gs) * sk), y2 = -(h - K.ht * sk), y3 = -h;
       poly([[x - btab / 2, y0], [x + btab / 2, y0], [x + btab / 2, ya], [x + K.b0 / 2, yb], [x + K.b0 / 2, y1], [x + K.bt / 2, y2], [x + K.bt / 2, y3], [x - K.bt / 2, y3], [x - K.bt / 2, y2], [x - K.b0 / 2, y1], [x - K.b0 / 2, yb], [x - btab / 2, ya]], "hachD"); });
     if (vipp) { xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
-      const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 || k === ch.length - 2 ? "EEXT" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k])); }
+      const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
   }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
@@ -254,7 +254,7 @@ function drawCoupe(st, X, R, opt = {}) {
       if (wbm > 0 && eb > 0) { rect(xi(x1), 0, xi(x1 + wbm), eb, "vuB"); mk("bm", [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb]]);
         const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
       if (wbd > 0) { rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + v(S.bdH), "lr"); mk("bd", [[xi(x1 + wbm), 0], [xi(x1 + wbm + wbd), 0], [xi(x1 + wbm + wbd), mb + v(S.bdH)], [xi(x1 + wbm), mb + v(S.bdH)]]);
-        lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.55], "Bordure", o < 0 ? "start" : "end"); }
+        lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.8], "Bordure", o < 0 ? "start" : "end"); }
     }
     const yb = wcc > 0 ? hcc : yT;
     if (S.ret !== "none") mk("ret", [[xi(wc), yb], [xi(wc + max(wcc, 0.6)), yb], [xi(wc + max(wcc, 0.6)), yb + 1.05], [xi(wc), yb + 1.05]]);
@@ -276,10 +276,10 @@ function drawCoupe(st, X, R, opt = {}) {
   const ch = []; side(st.g, -1); side(st.d, 1);
   if (["dba", "gba", "mvl"].includes(st.sep)) { const xp = B / 2, yb = eM; mark("sep", [[xp - 0.35, yb], [xp + 0.35, yb], [xp + 0.35, yb + 0.85], [xp - 0.35, yb + 0.85]]); poly(st.sep === "mvl" ? [[xp - 0.25, yb], [xp + 0.25, yb], [xp + 0.25, yb + 0.6], [xp - 0.25, yb + 0.6]] : [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); }
   lead([Lg + (B - Lg - Ld) * 0.22, eM], [Lg + (B - Lg - Ld) * 0.22 + 0.5, eM + 0.75], SCH ? "Revêtement EREV" : `Revêtement ${fmt(em * 100, 0)} à ${fmt(eM * 100, 0)} cm`, "start");
-  lead([Lg + (B - Lg - Ld) * 0.62, 0.003], [Lg + (B - Lg - Ld) * 0.62 + 0.5, eM + 0.5], SCH ? "Chape ECH" : `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
+  lead([Lg + (B - Lg - Ld) * 0.55, 0.003], [Lg + (B - Lg - Ld) * 0.55 + 0.5, eM + 0.32], SCH ? "Chape ECH" : `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
   /* ── cotes : rives, chaussée Lc, largeur totale ── */
-  const yd = yTop;
-  dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg)); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
+  const yd = max(yTop, eM + 1.35);   // cotes au-dessus des repères (revêtement, chape, bordures)
+  dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
   line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
   return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: SCH ? "qs" : "qc", dims: true });
