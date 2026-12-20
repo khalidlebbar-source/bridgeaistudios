@@ -71,7 +71,7 @@
   /* ───────── interface ───────── */
   const btn = document.createElement('button');
   btn.id = 'va-btn'; btn.type = 'button'; btn.innerHTML = MIC;
-  btn.title = 'Assistant vocal — clic : parler · clic droit : ouvrir le panneau';
+  btn.title = 'Assistant vocal — clic : parler · clic droit : ouvrir le panneau · glisser : déplacer';
   const pan = document.createElement('div');
   pan.id = 'va-pan';
   pan.innerHTML = `<header><span>Assistant BridgeAI</span><button type="button" data-a="stop" title="Arrêter la voix">■ Voix</button><button type="button" data-a="clear" title="Effacer la conversation">Effacer</button><button type="button" data-a="close" title="Fermer">✕</button></header>
@@ -108,6 +108,28 @@
     if (a.dataset.a === 'clear') { hist = []; store.del(SS.hist, true); render(); }
   });
   pan.querySelector('form').onsubmit = (e) => { e.preventDefault(); const t = inp.value.trim(); if (t) { inp.value = ''; envoyer(t); } };
+  /* bouton déplaçable : glisser-déposer (souris ou doigt), position gardée d'une visite à l'autre */
+  (function () {
+    const K = 'va-pos', S = 54, M = 6;
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const placePan = () => { const r = btn.getBoundingClientRect(), w = Math.min(380, innerWidth - 16);
+      pan.style.left = clamp(r.left, 8, innerWidth - w - 8) + 'px'; pan.style.right = 'auto';
+      if (r.top > innerHeight / 2) { pan.style.bottom = (innerHeight - r.top + 10) + 'px'; pan.style.top = 'auto'; }
+      else { pan.style.top = (r.bottom + 10) + 'px'; pan.style.bottom = 'auto'; } };
+    const put = (x, y) => { x = clamp(x, M, innerWidth - S - M); y = clamp(y, M, innerHeight - S - M);
+      btn.style.left = x + 'px'; btn.style.top = y + 'px'; btn.style.bottom = 'auto'; btn.style.right = 'auto'; placePan(); };
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(K)); } catch (e) {}
+    if (saved && isFinite(saved.x) && isFinite(saved.y)) put(saved.x * innerWidth, saved.y * innerHeight);
+    addEventListener('resize', () => { if (btn.style.top) { const r = btn.getBoundingClientRect(); put(r.left, r.top); } });
+    let d = null, moved = false;
+    btn.style.touchAction = 'none';
+    btn.addEventListener('pointerdown', (e) => { if (e.button !== 0) return; const r = btn.getBoundingClientRect(); d = { dx: e.clientX - r.left, dy: e.clientY - r.top, x0: e.clientX, y0: e.clientY }; moved = false; btn.setPointerCapture(e.pointerId); });
+    btn.addEventListener('pointermove', (e) => { if (!d) return; if (!moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 6) return; moved = true; btn.style.cursor = 'grabbing'; btn.style.transition = 'none'; put(e.clientX - d.dx, e.clientY - d.dy); });
+    btn.addEventListener('pointerup', () => { if (!d) return; d = null; btn.style.cursor = ''; btn.style.transition = '';
+      if (moved) { const r = btn.getBoundingClientRect(); try { localStorage.setItem(K, JSON.stringify({ x: r.left / innerWidth, y: r.top / innerHeight })); } catch (e) {} } });
+    btn.addEventListener('click', (e) => { if (moved) { e.stopImmediatePropagation(); e.preventDefault(); moved = false; } }, true);
+    btn.addEventListener('dblclick', (e) => { if (!e.altKey) return; try { localStorage.removeItem(K); } catch (x) {} btn.style.cssText = ''; pan.style.cssText = ''; });
+  })();
   btn.addEventListener('contextmenu', (e) => { e.preventDefault(); ouvrir(!pan.classList.contains('ouvert')); });
   btn.addEventListener('click', () => {
     ouvrir(true);
