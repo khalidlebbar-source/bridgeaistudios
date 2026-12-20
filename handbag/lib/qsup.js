@@ -454,7 +454,7 @@ const CSS = `
 .qbar .qstp.on i{background:var(--gold);border-color:var(--gold);color:#fff}.qbar .qstp.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qsub2{display:inline-flex;gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--border)}.qbar .qsub2 button{padding:3px 10px;font-size:12px}.qbar .qsub2 button.on{background:var(--gold-bg);color:var(--ink);border-color:var(--gold)}
 .qs1{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:10px}.qs3{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:10px}.qs5{display:grid;grid-template-columns:1fr;gap:10px}
-.qs1 .qfig svg,.qs3 .qfig svg{max-height:calc(100vh - 430px)}.qlong{min-height:170px}.qlong svg{max-height:220px}
+.qs1 .qfig svg,.qs3 .qfig svg{max-height:calc(100vh - 430px)}.qlong{min-height:170px}.qlong svg{max-height:calc(100vh - 330px);width:100%}
 .qmath{font-size:13px;line-height:1.2}.qmath .katex-display{margin:6px 0;text-align:left}.qmath .katex-display>.katex{text-align:left}.qsm{font-size:12px}
 .qres5 td,.qres5 th{text-align:right;white-space:nowrap}.qres5 th.ql,.qres5 td.qtx{text-align:left}.qres5 td.qmx{background:#fdf3dc}
 .qhd .qh{fill:#1c7ed6;stroke:#fff;stroke-width:2;cursor:grab;opacity:.9}.qhd .qh:hover{fill:#1864ab;r:10}.qhd .qh-x{cursor:ew-resize}.qhd .qh-y{cursor:ns-resize}.qdxb{text-align:left;cursor:pointer;color:var(--ink2)!important;background:#fffdf7!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -765,7 +765,7 @@ function classeOf(st, X) {
   const trW = (S, w, on) => S.tr === "1" && on !== "0" ? w : 0, wtr = trW(st.g, rg, lt.tg) + trW(st.d, rd, lt.td);
   return { B, rg, rd, Lr, eg, ed, Lch, clA, cl, nv, V, V0, a2, a1, bc, bt, wtr, egAuto: nb(lt.eg) === null, edAuto: nb(lt.ed) === null };
 }
-const STAT = st => Object.assign({ L: "20", mode: "iso", mods: "" }, st.stat || {});
+const STAT = st => Object.assign({ L: "20", mode: "iso", mods: "", biais: "100" }, st.stat || {});
 function statOf(st) {
   const S0 = STAT(st), L = String(S0.L).split(/[\s;+/]+/).map(t => nb(t)).filter(x => x > 0);
   const n = L.length; let groups = [];
@@ -952,22 +952,38 @@ function tabStat(st) {
   const S0 = STAT(st), SG = statOf(st);
   const f = [fbox("stat.L", "PORTÉES", "Portées des travées (séparées par des espaces)", "m", IN("stat.L", S0.L, "qt")),
     fbox("stat.mode", "SCHÉMA", "Schéma statique", "", `<select class="qi qs" data-p="stat.mode">${[["iso", "Travées isostatiques"], ["cont", "Tablier continu (hyperstatique)"], ["mod", "Par modules continus"]].map(([k, l]) => `<option value="${k}"${S0.mode === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
-    ...(S0.mode === "mod" ? [fbox("stat.mods", "MODULES", "Travées par module (ex. 3 2)", "", IN("stat.mods", S0.mods, "qt"))] : [])].join("");
-  return `<section class="qpan"><h4>Schéma statique longitudinal</h4><div class="qfig qown qlong" id="qdraw">${drawLong(SG)}</div></section>
+    ...(S0.mode === "mod" ? [fbox("stat.mods", "MODULES", "Travées par module (ex. 3 2)", "", IN("stat.mods", S0.mods, "qt"))] : []),
+    fbox("stat.biais", "BIAIS", "Biais des lignes d'appui (100 = droit)", "gr", IN("stat.biais", S0.biais))].join("");
+  return `<section class="qpan"><h4>Schéma statique longitudinal</h4><div class="qfig qown qlong" id="qdraw">${drawLong(SG, st)}</div></section>
     <fieldset class="qfs"><legend>Travées et schéma statique</legend><div class="qfields qf3">${f}</div></fieldset>`;
 }
-function drawLong(SG) {
+function drawLong(SG, st) {
   if (!SG.n) return `<p class="qnote">Saisis les portées.</p>`;
-  const Lt = SG.L.reduce((a, b) => a + b, 0), W = 1000, pad = 50, sc = (W - 2 * pad) / Lt, X0 = x => pad + x * sc, y = 70; let s = "", x = 0, k = 0;
-  const tri = (cx, c) => `<path d="M${cx} ${y + 6}l-9 15h18z" fill="${c}" stroke="#1a1a1a" stroke-width=".8"/>`;
-  const joints = new Set(); { let a = 0; SG.groups.forEach(g => { a += g; if (a < SG.n) joints.add(a); }); }
-  SG.L.forEach((L, i) => { const a = X0(x), b = X0(x + L), ga = i === 0 || joints.has(i) ? 4 : 0, gb = i === SG.n - 1 || joints.has(i + 1) ? 4 : 0;
-    s += `<rect x="${a + ga}" y="${y - 6}" width="${b - a - ga - gb}" height="12" fill="url(#qlh)" stroke="#1a1a1a" stroke-width="1"/>`;
-    s += `<path d="M${a} ${y + 40}H${b}M${a} ${y + 35}v10M${b} ${y + 35}v10" stroke="#e00000" stroke-width=".8"/><text x="${(a + b) / 2}" y="${y + 37}" text-anchor="middle" font-size="13">${fmt(L, 2)} m</text>`; x += L; });
-  x = 0; for (k = 0; k <= SG.n; k++) { const cx = X0(x), j = joints.has(k); s += j ? tri(cx - 6, "#fff") + tri(cx + 6, "#fff") : tri(cx, k === 0 || k === SG.n ? "#fff" : "#fff");
-    s += `<text x="${cx}" y="${y - 16}" text-anchor="middle" font-size="13" font-weight="600">${apName(k, SG.n)}</text>`; if (k < SG.n) x += SG.L[k]; }
-  const lab = SG.mode === "iso" ? "Travées isostatiques indépendantes" : SG.mode === "cont" ? "Tablier continu sur " + SG.n + " travée" + (SG.n > 1 ? "s" : "") : "Modules : " + SG.groups.join(" + ");
-  return `<svg viewBox="0 0 ${W} 150" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><defs><pattern id="qlh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#a6a6a6" stroke-width=".8"/></pattern></defs>${s}<text x="${W / 2}" y="140" text-anchor="middle" font-size="13" fill="#555">${lab} — longueur totale ${fmt(Lt, 2)} m</text></svg>`;
+  const Lt = SG.L.reduce((a, b) => a + b, 0), B = max(nb(st.deck.B) ?? 10, 1), gr = Math.min(max(nb(STAT(st).biais) ?? 100, 20), 100), ph = gr * Math.PI / 200, cot = Math.abs(Math.tan(ph)) > 1e3 ? 0 : 1 / Math.tan(ph);
+  const W = 1000, pad = 60, dxB = B * cot, sc = (W - 2 * pad) / (Lt + Math.abs(dxB)), X0 = x => pad + (dxB < 0 ? -dxB * sc : 0) + x * sc, hP = B * sc, yP = 34, yE = yP + hP + 58;
+  const ft = 'font-size="11"', joints = new Set(); { let a = 0; SG.groups.forEach(g => { a += g; if (a < SG.n) joints.add(a); }); }
+  const sx = [0]; SG.L.forEach(L => sx.push(sx[sx.length - 1] + L));
+  /* vue en plan : tablier, lignes d'appui biaises, axes des poutres */
+  const P_ = (x, yb) => [X0(x) + yb * cot * sc, yP + hP - yb * sc];   // yb : distance au bord aval (m)
+  let pl = "";
+  SG.L.forEach((L, i) => { const ga = i === 0 || joints.has(i) ? 0.12 : 0, gb = i === SG.n - 1 || joints.has(i + 1) ? 0.12 : 0, a = sx[i] + ga, b = sx[i + 1] - gb;
+    const q = [P_(a, 0), P_(b, 0), P_(b, B), P_(a, B)].map(p => p.map(v => v.toFixed(1)).join(",")).join(" ");
+    pl += `<polygon points="${q}" fill="url(#qlh)" stroke="#1a1a1a" stroke-width=".9"/>`; });
+  if (st.type === "vipp" || st.type === "ppba") { const bx = (deckPolys(st).xs || []); bx.forEach(xb => { const yb = B - xb, a = P_(0, yb), b = P_(Lt, yb); pl += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#6b7280" stroke-width=".7" stroke-dasharray="6 3"/>`; }); }
+  sx.forEach((x, k) => { const a = P_(x, -0.6), b = P_(x, B + 0.6); pl += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#c0392b" stroke-width=".8" stroke-dasharray="10 3 2 3"/><text x="${b[0]}" y="${b[1] - 4}" text-anchor="middle" ${ft} font-weight="600">${apName(k, SG.n)}</text>`; });
+  { const a = P_(-0.8, B / 2), b = P_(Lt + 0.8, B / 2); pl += `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#d63384" stroke-width=".7" stroke-dasharray="14 3 2 3"/>`; }
+  { const a = P_(0, 0), b = P_(0, B), xd = Math.min(a[0], b[0]) - 16; pl += `<path d="M${xd} ${a[1]}V${b[1]}M${xd - 4} ${a[1]}h8M${xd - 4} ${b[1]}h8" stroke="#e00000" stroke-width=".7"/><text x="${xd - 5}" y="${(a[1] + b[1]) / 2}" text-anchor="middle" ${ft} transform="rotate(-90 ${xd - 5} ${(a[1] + b[1]) / 2})">B = ${fmt(B, 2)}</text>`; }
+  if (gr < 100) { const c = P_(sx[SG.n], 0); pl += `<text x="${c[0] + 8}" y="${c[1] + 12}" ${ft} fill="#555">biais ${fmt(gr, 1)} gr</text>`; }
+  /* élévation */
+  let el = ""; const tri = (cx, c) => `<path d="M${cx} ${yE + 5}l-6 10h12z" fill="${c}" stroke="#1a1a1a" stroke-width=".7"/>`, XE = x => X0(x) + (dxB > 0 ? dxB * sc / 2 : -dxB * sc / 2) * 0;
+  SG.L.forEach((L, i) => { const a = XE(sx[i]), b = XE(sx[i + 1]), ga = i === 0 || joints.has(i) ? 3 : 0, gb = i === SG.n - 1 || joints.has(i + 1) ? 3 : 0;
+    el += `<rect x="${a + ga}" y="${yE - 5}" width="${b - a - ga - gb}" height="10" fill="url(#qlh)" stroke="#1a1a1a" stroke-width=".9"/>`;
+    el += `<path d="M${a} ${yE + 30}H${b}M${a} ${yE + 26}v8M${b} ${yE + 26}v8" stroke="#e00000" stroke-width=".7"/><text x="${(a + b) / 2}" y="${yE + 27}" text-anchor="middle" ${ft}>${fmt(L, 2)}</text>`; });
+  sx.forEach((x, k) => { const cx = XE(x); el += joints.has(k) ? tri(cx - 4, "#fff") + tri(cx + 4, "#fff") : tri(cx, "#fff"); });
+  const lab = SG.mode === "iso" ? "Travées isostatiques indépendantes" : SG.mode === "cont" ? "Tablier continu sur " + SG.n + " travée" + (SG.n > 1 ? "s" : "") : "Modules : " + SG.groups.join(" + "), H = yE + 62;
+  return `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><defs><pattern id="qlh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#b5b5b5" stroke-width=".7"/></pattern></defs>
+    <text x="${pad - 40}" y="14" font-size="10" letter-spacing="1" fill="#8a8478">VUE EN PLAN</text>${pl}<text x="${pad - 40}" y="${yE - 22}" font-size="10" letter-spacing="1" fill="#8a8478">ÉLÉVATION</text>${el}
+    <text x="${W / 2}" y="${H - 6}" text-anchor="middle" ${ft} fill="#555">${lab} — longueur totale ${fmt(Lt, 2)} m${gr < 100 ? ` — biais ${fmt(gr, 1)} gr` : ""}</text></svg>`;
 }
 function tabRes(st, X, R) {
   const RS = resultsOf(st, X, R);
@@ -1103,7 +1119,7 @@ const page = {
       <div class="p-h">Détail de calcul des superstructures</div>${stripIn(tabGlobal(X, R))}` +
       (st.type === "vipp" ? `<div class="p-h qbreak">Superstructures à rentrer au bordereau VIPP</div>${stripIn(tabVipp(st, X, R))}` : "") +
       `<div class="p-h qbreak">3. Largeurs et classe du pont</div><div class="qdraw">${drawCoupe(st, X, R, { lanes: CL, kp: 4.6 })}</div>${stripIn(tabClasse(st, X, R).replace(/^[\s\S]*?<div class="qmath" id="qsum">/, '<div class="qmath">').replace(/<fieldset[\s\S]*$/, ""))}
-      <div class="p-h">4. Schéma statique</div><div class="qdraw">${drawLong(statOf(st))}</div>
+      <div class="p-h">4. Schéma statique</div><div class="qdraw">${drawLong(statOf(st), st)}</div>
       <div class="p-h">5. Résultats</div>${res}`; },
   clair() { const st = load(); if (st.choose) return ""; const { X, R } = model(st), so = structOf(st), CL = classeOf(st, X); return `Poids propre de la structure : ${fmt(so.g, 3)} t/ml ; superstructures : ${fmt(R.tD.p, 3)} t/ml (min ${fmt(R.tD.mn, 3)}, max ${fmt(R.tD.mx, 3)}) ; pont de ${CL.cl}${CL.cl === 1 ? "re" : "e"} classe, ${CL.nv} voie(s).`; },
   model, DEF, TYPES, expand
