@@ -45,6 +45,16 @@ const BDEF = type => type === "ppba" ? { etab: "1.20", htab: "0.12", h3: "0.05",
 const BM = st => Object.assign(BDEF(st.type), (st.beamP || {})[st.type] || {});
 const EDEF = () => ({ ne: "2", entapp: "0.40", henta: "", entint: "0.25", henti: "" });
 const EN = st => Object.assign(EDEF(), st.ent || {});
+/* dalle réelle (modèle PSIDA) : valeurs courantes drTyp, géométrie et équivalents SETRA (HDALLE, EDALLE) */
+const DR_TYP = (f, W) => { const enc = f <= 2, p = f === 1 || f === 3 ? 2.5 : 0;
+  const t = enc ? { H1: 0.20, H2: 0.15, H3: 0.35, E1: 2.0, E2: 0.35 } : { H1: 0.30, H2: 0, H3: 0.35, E1: 0, E2: 1.5 };
+  let N = W - 2 * (t.E1 + t.E2); if (N < 0.5 * W) { const k = 0.5 * W / (2 * (t.E1 + t.E2)); t.E1 = Math.round(t.E1 * k * 100) / 100; t.E2 = Math.round(t.E2 * k * 100) / 100; }
+  return Object.assign(t, { FORME: f, PENTE: p }); };
+const DRV = st => { const B = nb(st.deck.B) ?? 10, d = st.dr || {}, f = +d.FORME || 2; return Object.assign({}, DR_TYP(f, B), d, { FORME: f }); };
+function drGeom(st) { const c = DRV(st), v = t => +(nb(String(t)) ?? 0), f = c.FORME, enc = f <= 2, B = nb(st.deck.B) ?? 10;
+  const H1 = v(c.H1), H2 = enc ? v(c.H2) : 0, H3 = v(c.H3), p = f === 1 || f === 3 ? v(c.PENTE) / 100 : 0, E1 = enc ? v(c.E1) : 0, E2 = v(c.E2), N = B - 2 * (E1 + E2), bomb = p * B / 2;
+  const Hd1 = H1 + H2 + H3 + bomb / 2, Hd3 = H3 + H2 / 2;
+  return { f, enc, H1, H2, H3, p, E1, E2, N, bomb, H: H1 + H2 + H3 + bomb, A7: { HDALLE1: Hd1, HDALLE2: Hd1 - Hd3, HDALLE3: Hd3, EDALLE1: N, EDALLE2: 2 * (E1 + E2), EDALLE3: 2 * E2 } }; }
 /* dalle : type et cotes (valeurs automatiques du Composer si non saisies) */
 function slabOf(st) { const v = t => nb(t), D = st.deck, B = max(v(D.B) ?? 10, 1), h = max(v(D.hh) ?? 0.8, 0.1), S0 = st.slab || {};
   const kind = S0.kind && S0.kind !== "evid" ? S0.kind : (st.sub === "p" ? "nerv" : "enc"), lcA = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = v(S0.et) ?? 0.20, erA = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h);
@@ -52,23 +62,26 @@ function slabOf(st) { const v = t => nb(t), D = st.deck, B = max(v(D.B) ?? 10, 1
   return { kind, lc, et, er, dn, nev: Math.round(v(S0.nev) ?? 6), dev: v(S0.dev) ?? Math.round(0.6 * h * 20) / 20 }; }
 /* profil transversal du hourdis : bombement (faîte), dévers unique ou horizontal — y(x) ≤ 0 */
 const HD = st => Object.assign({ prof: "plat", p: "2.5", sens: "d", xf: "" }, st.hd || {});
-function yoOf(st) { const hd = HD(st), B = nb(st.deck.B) ?? 10, pc = (nb(hd.p) ?? 2.5) / 100, xf = nb(hd.xf) ?? B / 2;
+function yoOf(st) { if (st.type === "psid") { const G = drGeom(st); return G.p > 0 ? { f: x => -G.p * Math.abs(x - (nb(st.deck.B) ?? 10) / 2), xf: (nb(st.deck.B) ?? 10) / 2, skip: "dalle" } : null; }
+  const hd = HD(st), B = nb(st.deck.B) ?? 10, pc = (nb(hd.p) ?? 2.5) / 100, xf = nb(hd.xf) ?? B / 2;
   if (hd.prof === "bomb") return { f: x => -pc * Math.abs(x - xf), xf }; if (hd.prof === "dev") return { f: x => -pc * (hd.sens === "d" ? x : B - x), xf: null }; return null; }
 function shearScene(P, yo) {   // le tablier et ses équipements suivent le profil (les cotes restent horizontales)
   if (!yo) return; const cut = (q, r, o) => { if (yo.xf != null && (q[0] - yo.xf) * (r[0] - yo.xf) < 0) { const t = (yo.xf - q[0]) / (r[0] - q[0]); o.push([yo.xf, q[1] + t * (r[1] - q[1])]); } };
   const sub = (pts, closed) => { if (yo.xf == null) return pts; const o = []; pts.forEach((q, k) => { o.push(q); if (k < pts.length - 1) cut(q, pts[k + 1], o); }); if (closed && pts.length > 2) cut(pts[pts.length - 1], pts[0], o); return o; };
-  P.forEach(q => { if (q.k === "poly") { const pts = q.lay === "axe" ? q.pts : sub(q.pts, q.closed); q.pts = pts.map(([x, y]) => [x, y + yo.f(x)]); } else if (q.k === "text") q.p = [q.p[0], q.p[1] + yo.f(q.p[0])]; }); }
+  P.forEach(q => { if (q.k === "poly" && yo.skip && q.tag === yo.skip) return; if (q.k === "poly") { const pts = q.lay === "axe" ? q.pts : sub(q.pts, q.closed); q.pts = pts.map(([x, y]) => [x, y + yo.f(x)]); } else if (q.k === "text") q.p = [q.p[0], q.p[1] + yo.f(q.p[0])]; }); }
 /* section de la structure porteuse (repère : x de 0 à B, y = 0 au dessus du hourdis, vers le haut) ; ew : épaississement d'âme */
 function deckPolys(st, ew = 0) {
   const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, polys = [], holes = [];
   if (st.type === "dxf" && st.dxf && st.dxf.sec) { const S = st.dxf.sec; return { polys: S.polys, holes: S.holes, xs: [], h: S.h, B: S.B }; }
   if (st.type === "draw") { const S = drawSec(st); return { polys: S.polys, holes: S.holes, xs: [], h: S.h || 0.5, B: S.B || 1 }; }
-  if (st.type === "psid") {        // dalle paramétrée : rectangulaire, à encorbellements (PSIDA), nervurée précontrainte (PSIDP), évidée
-    const SL = slabOf(st), lc = SL.kind === "rect" ? 0 : SL.lc, et = SL.et, er = Math.min(SL.er, h), dn = lc > 0 ? SL.dn : 0;
-    polys.push(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]]);
-    const a = lc + dn + 0.35, b = B - lc - dn - 0.35, circ = (x, y, r) => { const pts = []; for (let k = 0; k < 24; k++) { const t = k * Math.PI / 12; pts.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } return pts; };
-    if (SL.kind === "nerv") { const n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) holes.push(circ(a + (b - a) * i / (n - 1), -h + 0.16, 0.055)); }
-    return { polys, holes, xs: [], h, B };
+  if (st.type === "psid") {        // dalle réelle de PSIDA (allure 1 à 4 : encorbellements larges / réduits, bombée / plate) — armée ou précontrainte
+    const G = drGeom(st), xc = B / 2, b = G.bomb, yI = -G.H, top = x => -G.p * Math.abs(x - xc);
+    const r = G.enc ? [[B, -b - G.H1], [B - G.E1, -b - G.H1 - G.H2], [B - G.E1 - G.E2, yI]] : [[B, -b - G.H1], [B - G.E2, yI]];
+    const l = r.slice().reverse().map(([x, y]) => [B - x, y]);
+    polys.push([[0, top(0)], ...(G.p > 0 ? [[xc, 0]] : []), [B, top(B)], ...r, ...l, [0, -b - G.H1]]);
+    if (st.sub === "p") { const a = G.N > 0 ? xc - G.N / 2 + 0.35 : 0.5, bb = G.N > 0 ? xc + G.N / 2 - 0.35 : B - 0.5, n = max(2, Math.round((bb - a) / 0.45) + 1);
+      for (let i = 0; i < n; i++) { const x = a + (bb - a) * i / (n - 1), pts = []; for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push([x + 0.055 * Math.cos(t), yI + 0.16 + 0.055 * Math.sin(t)]); } holes.push(pts); } }
+    return { polys, holes, xs: [], h: G.H, B };
   }
   const vipp = st.type === "vipp";
   let xs;
@@ -294,7 +307,7 @@ const schemaOf = (st, hl) => { const d = DEF(st.type === "dxf" || st.type === "d
 function drawCoupe(st, X, R, opt = {}) {
   const C = root.COMP; if (!C || !C.toSVG) return ""; const SCH = !!opt.schema, HL = opt.hl || "";
   const mark = (k, pts) => { if (HL === k) P.push({ k: "poly", pts, lay: "rep", closed: true }); };
-  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = st.type === "dxf" && st.dxf && st.dxf.sec ? st.dxf.sec.h : st.type === "draw" ? (drawSec(st).h || 0.5) : hh + hp, P = [];
+  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = st.type === "dxf" && st.dxf && st.dxf.sec ? st.dxf.sec.h : st.type === "draw" ? (drawSec(st).h || 0.5) : st.type === "psid" ? drGeom(st).H : hh + hp, P = [];
   const poly = (pts, lay, closed) => P.push({ k: "poly", pts, lay, closed: closed !== false });
   const rect = (x0, y0, x1, y1, lay) => abs(x1 - x0) > 1e-4 && abs(y1 - y0) > 1e-4 && poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], lay);
   const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
@@ -308,7 +321,7 @@ function drawCoupe(st, X, R, opt = {}) {
   if (st.type === "vipp") { const xs = DK.xs; xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
     const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
   if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
-    const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.4, dy: 0 }); }
+    const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); if (st.type !== "psid") { const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.4, dy: 0 }); } else text([B / 2, 0.15], `bombement ${fmt(drGeom(st).p * 100, 2)} %`, { ht: 2.4, dy: 0 }); }
     return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
@@ -795,11 +808,15 @@ function edPanel(st) {
       l: [I("about", "ABOUT", "About (bout → axe d'appui)", "m"), I("longous", "LONGOUS", "Longueur de l'épaississement", "m"), fbox(P("lin"), "LIN", "Transition", "", `<select class="qi qs" data-p="${P("lin")}"><option value="1"${bp.lin === "1" ? " selected" : ""}>Linéaire</option><option value="0"${bp.lin !== "1" ? " selected" : ""}>Brusque</option></select>`), I("epam", "EPAM", "Épaississement de l'âme", "m")],
       t: [fbox("ent.ne", "NE", "Entretoises par travée (abouts compris)", "", IN("ent.ne", en.ne)), fbox("ent.entapp", "ENTAPP", "Épaisseur d'about", "m", IN("ent.entapp", en.entapp)), fbox("ent.henta", "HENTA", "Hauteur d'about", "m", IN("ent.henta", en.henta === "" ? String(+PL.hA.toFixed(3)) : en.henta)), fbox("ent.entint", "ENTINT", "Épaisseur intermédiaire", "m", IN("ent.entint", en.entint)), fbox("ent.henti", "HENTI", "Hauteur intermédiaire", "m", IN("ent.henti", en.henti === "" ? String(+PL.hI.toFixed(3)) : en.henti))] };
     return `${head("Poutre")}<div class="qsubt qsubp">${tabs.map(([k, l]) => `<button data-pt="${k}" class="${pt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="qedfig" id="qedfig">${edFig(st)}</div><div class="qfields qfe">${F[pt].join("")}</div>`; }
-  if (sel === "dalle") { const SL = slabOf(st), S0 = st.slab || {}, A = (k, c, l) => fbox("slab." + k, c, l, "m", IN("slab." + k, S0[k] ?? String(+(+SL[k]).toFixed(3))));
-    const f = [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh)), ...(SL.kind !== "rect" ? [A("lc", "LENC", "Longueur des encorbellements"), A("et", "EEXT", "Épaisseur à l'extrémité"), A("er", "ERAC", "Épaisseur à la racine"), A("dn", "DN", "Chanfrein de la nervure")] : []),
-].join("");
-    return `${head("Dalle")}<div class="qcards2">${[["rect", "Rectangulaire"], ["enc", "À encorbellements"], ["nerv", "Nervurée précontrainte"]].map(([k, l]) => card("data-sk", k, ICO_SL[k], l, SL.kind === k)).join("")}</div><div class="qfields qfe">${f}</div>
-      <p class="qnote">Valeurs proposées d'après l'épaisseur et la largeur ; toutes modifiables.</p>`; }
+  if (sel === "dalle") { const c = DRV(st), G = drGeom(st), f = c.FORME, enc = f <= 2, bomb = f === 1 || f === 3;
+    const TH = (e, b) => `<path d="${b ? "M2 6 L32 4.4 L62 6" : "M2 5 L62 5"} ${e ? "L62 9 L48 10 L44 17 L20 17 L16 10 L2 9" : "L62 9 L46 17 L18 17 L2 9"} Z" class="ih"/>`;
+    const I = (k, code, l, u) => fbox("dr." + k, code, l, u, IN("dr." + k, String(c[k])));
+    const fl = [I("H1", "H1", "Épaisseur au bord", "m"), ...(enc ? [I("H2", "H2", "Surépaisseur sous l'encorbellement", "m")] : []), I("H3", "H3", "Hauteur du flanc", "m"),
+      ...(bomb ? [I("PENTE", "Pente", "Dévers en toit de l'extrados", "%")] : []), ...(enc ? [I("E1", "E1", "Largeur de l'encorbellement", "m")] : []), I("E2", "E2", "Projection du flanc", "m"),
+      fbox("", "N", "Largeur de l'intrados (B − 2(E1+E2))", "m", `<input class="qi qcalc" data-calc="drN" value="${fmt(G.N, 3)}" readonly tabindex="-1">`)].join("");
+    const A = G.A7, eq = `<div class="qmath qsm" id="qdreq">${KX(`\\text{HDALLE}_1 = ${fmt(A.HDALLE1, 3)} \\quad \\text{HDALLE}_2 = ${fmt(A.HDALLE2, 3)} \\quad \\text{HDALLE}_3 = ${fmt(A.HDALLE3, 3)}`, 1)}${KX(`\\text{EDALLE}_1 = ${fmt(A.EDALLE1, 3)} \\quad \\text{EDALLE}_2 = ${fmt(A.EDALLE2, 3)} \\quad \\text{EDALLE}_3 = ${fmt(A.EDALLE3, 3)}`, 1)}</div>`;
+    return `${head("Dalle — " + (st.sub === "p" ? "précontrainte (PSIDP)" : "armée (PSIDA)"))}<div class="qcards2 q4">${[[1, "Encorb. larges, bombée", 1, 1], [2, "Encorb. larges, plate", 1, 0], [3, "Encorb. réduit, bombée", 0, 1], [4, "Encorb. réduit, plate", 0, 0]].map(([k, l, e, b]) => card("data-drf", k, TH(e, b), l, f === k)).join("")}</div>
+      <div class="qfields qfe">${fl}</div><p class="qnote">Dalle réelle du programme PSIDA ; équivalents SETRA (extrados plat à sa hauteur moyenne, sous-face des encorbellements à sa hauteur moyenne) :</p>${eq}`; }
   return "";
 }
 const edFig = st => { const pt = st.pt || "m", bp = BM(st); return pt === "m" ? drawBeam(st, 0, "COUPE MINCE (SECTION COURANTE)") : pt === "e" ? drawBeam(st, nb(bp.epam) || 0, "COUPE ÉPAISSE (SUR APPUI)") : pt === "l" ? drawElev(st) : drawEnt(st); };
@@ -930,7 +947,8 @@ const page = {
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
       if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
-        const fg = el.querySelector("#qedfig"); if (fg) fg.innerHTML = edFig(st); const am = el.querySelector('[data-calc="ame"]'); if (am) { const bp = BM(st); am.value = fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3); } el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
+        const fg = el.querySelector("#qedfig"); if (fg) fg.innerHTML = edFig(st);
+        if (st.sel1 === "dalle") { const nN = el.querySelector('[data-calc="drN"]'), eqd = el.querySelector("#qdreq"); if (nN || eqd) { const pn = document.createElement("div"); pn.innerHTML = edPanel(st); if (nN) nN.value = pn.querySelector('[data-calc="drN"]').value; if (eqd) eqd.innerHTML = pn.querySelector("#qdreq").innerHTML; } } const am = el.querySelector('[data-calc="ame"]'); if (am) { const bp = BM(st); am.value = fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3); } el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
       if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
@@ -962,6 +980,7 @@ const page = {
       if (b.dataset.edclose) { st.sel1 = null; rerender(); return; }
       if (b.dataset.hdp) { st.hd = Object.assign(HD(st), { prof: b.dataset.hdp }); rerender(); return; }
       if (b.dataset.pt) { st.pt = b.dataset.pt; rerender(); return; }
+      if (b.dataset.drf) { const f = +b.dataset.drf; st.dr = Object.assign({}, DR_TYP(f, nb(st.deck.B) ?? 10)); rerender(); return; }
       if (b.dataset.sk) { st.slab = Object.assign({}, st.slab || {}, { kind: b.dataset.sk }); st.sub = b.dataset.sk === "nerv" ? "p" : "a"; rerender(); return; }
       if (b.dataset.s1) { st.s1 = b.dataset.s1; rerender(); return; }
       if (b.dataset.dxfbtn) { el.querySelector("#qdxf").click(); return; }
