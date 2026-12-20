@@ -357,20 +357,22 @@ function drawCoupe(st, X, R, opt = {}) {
   let yTop = eM + 0.3;
   const side = (S, o) => {
     const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start", sd = o < 0 ? "g" : "d", mk = (k, pts) => mark(sd + ":" + k, pts);
+    const pente = (a, b, val, up = 0, dx = 0) => { if (SCH || !(val > 0)) return; const lo = a[1] < b[1] ? a : b, hi = lo === a ? b : a, xm = (a[0] + b[0]) / 2, ys = (a[1] + b[1]) / 2, ym = max(a[1], b[1]) + 0.07 + up, t = fmt(val * 100, 0) + " %";   // pente de la face supérieure, flèche vers le bas de pente
+      if (up) line([xm, ys + 0.01], [xm + dx * 0.75, ym - 0.03], "lead"); text([xm + dx, ym], lo[0] < hi[0] ? "← " + t : t + " →", { ht: 1.9, dy: 0, lay: "texte" }); };
     const { wc, wcc, wga, wbm, wbd, hbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
     const { pc, pt, hbd: hb_, mb: mb_, bmIn } = sideW(S), me = S.cor === "none" ? 0 : v(S.morE);
     const hIn = hcc - pc * wcc / 2, yT = wcc > 0 ? hIn + pc * wcc : 0.24 + me;   // dessus de contre-corniche : hauteur moyenne, pente pc vers la chaussée
     if (wc > 0) {                  // corniche préfabriquée : nez chanfreiné, larmier en sous-face, feuillure sur l'hourdis (calage au mortier en dessus, joint vertical vide)
       const H = max(v(S.corH), 0.3), cip = S.cor === "cip", jv = cip ? 0 : 0.03, X = u => xe + o * u, e = Math.min(0.30, max(0.16, 0.32 * H)), ch_ = 0.03;
-      const yt = u => yT - pc * (wc + u), yb = yT - H, c = [[xi(wc), yT], [X(e - ch_), yt(e - ch_)], [X(e), yt(e) - ch_], [X(e - 0.025), yb + 0.05], [X(e - 0.06), yb]];
+      const yt = u => yT + pc * (wc + u), yb = yT - H, c = [[xi(wc), yT], [X(e - ch_), yt(e - ch_)], [X(e), yt(e) - ch_], [X(e - 0.025), yb + 0.05], [X(e - 0.06), yb]];
       if (!cip) c.push([X(e * 0.55), yb], [X(e * 0.55), yb + 0.025], [X(e * 0.45), yb + 0.025], [X(e * 0.45), yb]);   // larmier (goutte d'eau)
-      c.push([X(jv), yb], [X(jv), me], [xi(wc), me]); poly(c, cip ? "hachD" : "beton"); mk("cor", c);
+      c.push([X(jv), yb], [X(jv), me], [xi(wc), me]); poly(c, cip ? "hachD" : "cornP"); mk("cor", c); pente([xi(wc), yT], [X(e - ch_), yt(e - ch_)], pc);
       if (me > 0) rect(X(jv), 0, xi(wc), me, "grisF");   // calage au mortier entre la corniche et le dessus de l'hourdis
     }
-    if (wcc > 0) { const q = [[xi(wc), 0], [xi(wc + wcc), 0], [xi(wc + wcc), hIn], [xi(wc), hIn + pc * wcc]]; poly(q, "orH"); mk("cc", q); }   // contre-corniche / bloc d'ancrage (orange hachuré)
+    if (wcc > 0) { const q = [[xi(wc), 0], [xi(wc + wcc), 0], [xi(wc + wcc), hIn], [xi(wc), hIn + pc * wcc]]; poly(q, "orH"); mk("cc", q); pente(q[3], q[2], pc, 0.36, -o * 0.42); }   // contre-corniche / bloc d'ancrage (orange hachuré)
     if (tr) {
       const x1 = wc + wcc + wga, mb = mb_, eb = bmIn, hbd = hb_;
-      if (wbm > 0 && eb > 0) { const q = [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb + pt * wbm]]; poly(q, "vuB"); mk("bm", q);
+      if (wbm > 0 && eb > 0) { const q = [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb + pt * wbm]]; poly(q, "vuB"); mk("bm", q); pente(q[3], q[2], pt);
         const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
       if (wbd > 0) { if (mb > 0) rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + hbd, "lr"); mk("bd", [[xi(x1 + wbm), 0], [xi(x1 + wbm + wbd), 0], [xi(x1 + wbm + wbd), mb + hbd], [xi(x1 + wbm), mb + hbd]]);
         lead([xi(x1 + wbm + wbd / 2), mb + hbd * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + hbd + 0.55], "Bordure", o < 0 ? "start" : "end"); }
@@ -390,7 +392,6 @@ function drawCoupe(st, X, R, opt = {}) {
     } else if (S.ret === "gc") {       // garde-corps (coupe) : platine scellée, montant, main courante, lisse basse et barreaudage
       const dP = S.ecr === "1" ? 0.14 + 0.20 : wc + max(wcc, 0.3) * 0.5, X_ = d => xi(dP + d), H = 1.0, ep = 0.02, yg = dP + 0.10 <= wc ? yT : yb, yP = yg + ep;   // collé à l'écran grillagé s'il existe
       rect(X_(-0.10), yg, X_(0.10), yP, "gc");                                          // platine
-      [-0.065, 0.065].forEach(d => line([X_(d), yg], [X_(d), yg - 0.16], "gc"));          // tiges de scellement
       rect(X_(-0.03), yP, X_(0.03), yg + H - 0.05, "gc");                                // montant (tube 60)
       { const c = [X_(0), yg + H - 0.005], r = 0.045, pts = []; for (let k = 0; k < 20; k++) { const t = k * Math.PI / 10; pts.push([c[0] + r * Math.cos(t), c[1] + r * Math.sin(t)]); } poly(pts, "gc"); }   // main courante Ø 90
       rect(X_(0.03), yg + 0.10, X_(0.09), yg + 0.16, "gc");                              // lisse basse

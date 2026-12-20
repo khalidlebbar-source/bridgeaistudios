@@ -425,10 +425,10 @@ nav{background:rgba(12,14,20,.96)}
 <script src="handbag/lib/mix2.js"></script>
 <script src="handbag/lib/pc2.js"></script>
 <script src="composer/calc.js?v=59"></script>
-<script src="composer/draw.js?v=zg20261206"></script>
+<script src="composer/draw.js?v=zg20261220"></script>
 <script src="outils/js/charges.js"></script>
 <script src="outils/js/poutres-continues.js"></script>
-<script src="handbag/lib/qsup.js?v=66"></script>
+<script src="handbag/lib/qsup.js?v=70"></script>
 <!--MODULES-->
 <script>
 const { CALCS, fmt, FIGS, CLAIR } = window.HANDBAG;
@@ -549,7 +549,7 @@ function open(id, push = true) {
   const saved = ls.get("hb:" + cur.id, {});
   vals = {}; cur.inputs.forEach(i => { if (i.k) vals[i.k] = saved[i.k] ?? (i.t === "grid" ? JSON.stringify(i.v) : String(i.v)); });
   $("#grid").classList.toggle("wide-in", !!cur.wideIn);
-  $("#cat").innerHTML = cur.cat; $("#cat").style.color = catColor(cur.cat); $("#cat").href = "#r:" + slug(cur.cat); $("#title").innerHTML = tx(cur.t); $("#desc").innerHTML = tx(cur.desc); $("#ref").innerHTML = tx(cur.ref);
+  $("#cat").innerHTML = cur.cat; $("#cat").style.color = catColor(cur.cat); $("#cat").href = "#r:" + slug(cur.cat); $("#title").innerHTML = tx(cur.t); $("#title").style.display = cur.id === "act-superstructures" ? "none" : ""; $("#desc").innerHTML = tx(cur.desc); $("#ref").innerHTML = tx(cur.ref);
   document.title = "HandBag — " + strip(cur.t);
   if (cur.page) {
     if (cur.page.css && !document.getElementById("css-" + cur.id)) { const st = document.createElement("style"); st.id = "css-" + cur.id; st.textContent = cur.page.css; document.head.appendChild(st); }

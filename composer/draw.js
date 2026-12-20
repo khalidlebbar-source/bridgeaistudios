@@ -1796,6 +1796,7 @@
      corniches préfabriquées sombres, équipements violets. #ID- est remplacé par l'identifiant du dessin. */
   const STY = {
     beton: 'fill:url(#ID-b);stroke:#1a1a1a;stroke-width:1.1',
+    cornP: 'fill:url(#ID-pc);stroke:#1a1a1a;stroke-width:1.1',   // béton préfabriqué (corniche) : hachures serrées, bleu acier
     prefa: 'fill:#cdcdcd;stroke:#1a1a1a;stroke-width:1.1',
     pred: 'fill:url(#ID-d);stroke:#1a1a1a;stroke-width:.6',
     vuB: 'fill:#ffffff;stroke:#1e1e1e;stroke-width:.8',
@@ -1972,7 +1973,7 @@
     const e = r.ext, vw = e[2] - e[0] + 2 * pad, vh = e[3] - e[1] + 2 * pad;
     const pat = (k, size, bg, ln, w, rot) => `<pattern id="${id}-${k}" width="${size}" height="${size}" patternUnits="userSpaceOnUse" patternTransform="rotate(${rot == null ? 45 : rot})"><rect width="${size}" height="${size}" fill="${bg}"/><line x1="0" y1="0" x2="0" y2="${size}" stroke="${ln}" stroke-width="${w}"/></pattern>`;
     const defs = '<defs>' + pat('b', 6, '#ffffff', '#9a9a9a', 0.6) + pat('p', 5, '#e8ebf0', '#a9b1bd', 0.7) + pat('d', 3, '#d9d9d9', '#888', 0.6, -45)
-      + pat('h', 8, '#f7f3e8', '#cdbb8e', 0.9) + pat('w', 9, '#ffffff', '#a6a6a6', 0.8) + pat('o', 5, '#f6c27a', '#e07b00', 0.8) + `<pattern id="${id}-sr" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#efe6d3"/><circle cx="2" cy="2" r=".9" fill="#7b6a4a"/><circle cx="6" cy="5.5" r=".6" fill="#7b6a4a"/><path d="M4.5 1.5l1.5 1" stroke="#7b6a4a" stroke-width=".5"/></pattern>`
+      + pat('pc', 4, '#eef3f8', '#4f6f8f', 0.7, -45) + pat('h', 8, '#f7f3e8', '#cdbb8e', 0.9) + pat('w', 9, '#ffffff', '#a6a6a6', 0.8) + pat('o', 5, '#f6c27a', '#e07b00', 0.8) + `<pattern id="${id}-sr" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="#efe6d3"/><circle cx="2" cy="2" r=".9" fill="#7b6a4a"/><circle cx="6" cy="5.5" r=".6" fill="#7b6a4a"/><path d="M4.5 1.5l1.5 1" stroke="#7b6a4a" stroke-width=".5"/></pattern>`
       + `<pattern id="${id}-sa" width="6" height="4" patternUnits="userSpaceOnUse"><rect width="6" height="4" fill="#e9dcc4"/><path d="M0 1h6M0 3h3" stroke="#8a6b3c" stroke-width=".5"/></pattern>`
       + `<pattern id="${id}-ss" width="6" height="6" patternUnits="userSpaceOnUse"><rect width="6" height="6" fill="#ece7df"/><circle cx="1.5" cy="1.5" r=".5" fill="#7a6a55"/><circle cx="4.5" cy="4" r=".5" fill="#7a6a55"/></pattern>`
       + `<pattern id="${id}-sc" width="10" height="6" patternUnits="userSpaceOnUse"><rect width="10" height="6" fill="#eef0e6"/><path d="M0 .3h10M0 3.3h10M3 .3v3M8 3.3v2.7" stroke="#6f7860" stroke-width=".5"/></pattern>`
