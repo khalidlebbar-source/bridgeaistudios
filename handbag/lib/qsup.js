@@ -45,15 +45,30 @@ const BDEF = type => type === "ppba" ? { etab: "1.20", htab: "0.12", h3: "0.05",
 const BM = st => Object.assign(BDEF(st.type), (st.beamP || {})[st.type] || {});
 const EDEF = () => ({ ne: "2", entapp: "0.40", henta: "", entint: "0.25", henti: "" });
 const EN = st => Object.assign(EDEF(), st.ent || {});
+/* dalle : type et cotes (valeurs automatiques du Composer si non saisies) */
+function slabOf(st) { const v = t => nb(t), D = st.deck, B = max(v(D.B) ?? 10, 1), h = max(v(D.hh) ?? 0.8, 0.1), S0 = st.slab || {};
+  const kind = S0.kind || (st.sub === "p" ? "nerv" : "enc"), lcA = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = v(S0.et) ?? 0.20, erA = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h);
+  const lc = v(S0.lc) ?? lcA, er = v(S0.er) ?? erA, dn = v(S0.dn) ?? (lc > 0 ? 0.25 * (h - er) + 0.02 : 0);
+  return { kind, lc, et, er, dn, nev: Math.round(v(S0.nev) ?? 6), dev: v(S0.dev) ?? Math.round(0.6 * h * 20) / 20 }; }
+/* profil transversal du hourdis : bombement (faîte), dévers unique ou horizontal — y(x) ≤ 0 */
+const HD = st => Object.assign({ prof: "plat", p: "2.5", sens: "d", xf: "" }, st.hd || {});
+function yoOf(st) { const hd = HD(st), B = nb(st.deck.B) ?? 10, pc = (nb(hd.p) ?? 2.5) / 100, xf = nb(hd.xf) ?? B / 2;
+  if (hd.prof === "bomb") return { f: x => -pc * Math.abs(x - xf), xf }; if (hd.prof === "dev") return { f: x => -pc * (hd.sens === "d" ? x : B - x), xf: null }; return null; }
+function shearScene(P, yo) {   // le tablier et ses équipements suivent le profil (les cotes restent horizontales)
+  if (!yo) return; const cut = (q, r, o) => { if (yo.xf != null && (q[0] - yo.xf) * (r[0] - yo.xf) < 0) { const t = (yo.xf - q[0]) / (r[0] - q[0]); o.push([yo.xf, q[1] + t * (r[1] - q[1])]); } };
+  const sub = (pts, closed) => { if (yo.xf == null) return pts; const o = []; pts.forEach((q, k) => { o.push(q); if (k < pts.length - 1) cut(q, pts[k + 1], o); }); if (closed && pts.length > 2) cut(pts[pts.length - 1], pts[0], o); return o; };
+  P.forEach(q => { if (q.k === "poly") { const pts = q.lay === "axe" ? q.pts : sub(q.pts, q.closed); q.pts = pts.map(([x, y]) => [x, y + yo.f(x)]); } else if (q.k === "text") q.p = [q.p[0], q.p[1] + yo.f(q.p[0])]; }); }
 /* section de la structure porteuse (repère : x de 0 à B, y = 0 au dessus du hourdis, vers le haut) ; ew : épaississement d'âme */
 function deckPolys(st, ew = 0) {
   const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, polys = [], holes = [];
   if (st.type === "dxf" && st.dxf && st.dxf.sec) { const S = st.dxf.sec; return { polys: S.polys, holes: S.holes, xs: [], h: S.h, B: S.B }; }
   if (st.type === "draw") { const S = drawSec(st); return { polys: S.polys, holes: S.holes, xs: [], h: S.h || 0.5, B: S.B || 1 }; }
-  if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
-    const lc = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = 0.20, er = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h), dn = lc > 0 ? 0.25 * (h - er) + 0.02 : 0;
+  if (st.type === "psid") {        // dalle paramétrée : rectangulaire, à encorbellements (PSIDA), nervurée précontrainte (PSIDP), évidée
+    const SL = slabOf(st), lc = SL.kind === "rect" ? 0 : SL.lc, et = SL.et, er = Math.min(SL.er, h), dn = lc > 0 ? SL.dn : 0;
     polys.push(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]]);
-    if (st.sub === "p") { const a = lc + dn + 0.35, b = B - lc - dn - 0.35, n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) { const x = a + (b - a) * i / (n - 1), pts = []; for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push([x + 0.055 * Math.cos(t), -h + 0.16 + 0.055 * Math.sin(t)]); } holes.push(pts); } }
+    const a = lc + dn + 0.35, b = B - lc - dn - 0.35, circ = (x, y, r) => { const pts = []; for (let k = 0; k < 24; k++) { const t = k * Math.PI / 12; pts.push([x + r * Math.cos(t), y + r * Math.sin(t)]); } return pts; };
+    if (SL.kind === "nerv") { const n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) holes.push(circ(a + (b - a) * i / (n - 1), -h + 0.16, 0.055)); }
+    if (SL.kind === "evid" && SL.nev > 0 && SL.dev > 0) { const n = SL.nev, a2 = lc + dn + SL.dev / 2 + 0.25, b2 = B - a2; for (let i = 0; i < n; i++) holes.push(circ(n > 1 ? a2 + (b2 - a2) * i / (n - 1) : B / 2, -h / 2, SL.dev / 2)); }
     return { polys, holes, xs: [], h, B };
   }
   const vipp = st.type === "vipp";
@@ -289,10 +304,12 @@ function drawCoupe(st, X, R, opt = {}) {
   const dim = (a, b, dir, off, s_, side) => P.push({ k: "dim", a, b, dir, off, s: s_, side });
   const f2 = x => fmt(x, 2);
   /* ── tablier (structure porteuse) ── */
-  const DK = deckPolys(st); DK.polys.forEach(pg => poly(pg, "hachD")); DK.holes.forEach(pg => poly(pg, "four"));
+  const DK = deckPolys(st), bm_ = st.type === "vipp" || st.type === "ppba";
+  DK.polys.forEach((pg, k) => P.push({ k: "poly", pts: pg, lay: "hachD", closed: true, tag: bm_ ? (k === 0 ? "hourdis" : "poutre") : st.type === "psid" ? "dalle" : "" })); DK.holes.forEach(pg => poly(pg, "four"));
   if (st.type === "vipp") { const xs = DK.xs; xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
     const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
   if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
+    const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.4, dy: 0 }); }
     return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
@@ -360,11 +377,11 @@ function drawCoupe(st, X, R, opt = {}) {
     const ch_ = [[0, L_.rg, "ETROTG"], [L_.rg, L_.rg + L_.eg, "EGAU"], [L_.rg + L_.eg, L_.rg + L_.eg + L_.Lch, "ESURCH"], [L_.rg + L_.eg + L_.Lch, B - L_.rd, "EDROI"], [B - L_.rd, B, "ETROTD"]];
     ch_.forEach(([a, b, c], k) => { if (b - a > 1e-4) dim([a, yd], [b, yd], "h", 3, c + " " + f2(b - a), k === 0 ? "l" : undefined); });
     dim([0, yd], [B, yd], "h", 10, "B = " + f2(B)); line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
-    return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "ql", dims: true }); }
+    shearScene(P, yoOf(st)); return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "ql", dims: true }); }
   dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
   line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
-  return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: SCH ? "qs" : "qc", dims: true });
+  if (!SCH) shearScene(P, yoOf(st)); return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: SCH ? "qs" : "qc", dims: true });
 }
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
@@ -393,6 +410,17 @@ const CSS = `
 .qed .ev{fill:#fff;stroke:#1c7ed6;stroke-width:1.6px;vector-effect:non-scaling-stroke;cursor:move}.qed .evs{fill:#1c7ed6}.qed .evc{fill:#1c7ed6}.qed .ecursor{fill:none;stroke:#e03131;stroke-width:1.2px;vector-effect:non-scaling-stroke;pointer-events:none}
 .qsubt1{margin:0 0 8px;padding-bottom:6px}.qbeams{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;align-items:end}.qbeams svg{width:100%;height:auto;max-height:calc(100vh - 470px)}
 .qents{display:grid;grid-template-rows:auto auto;gap:6px;width:100%}.qents svg{width:100%;height:auto;max-height:calc((100vh - 470px) / 2)}
+.qclk path[data-tag]{cursor:pointer;transition:stroke .15s}.qclk path[data-tag]:hover{stroke:#1c7ed6!important;stroke-width:2.2!important}
+.qclk.sel-hourdis path[data-tag="hourdis"],.qclk.sel-poutre path[data-tag="poutre"],.qclk.sel-dalle path[data-tag="dalle"]{stroke:#1c7ed6!important;stroke-width:2.6!important}
+.qhint{font-size:12.5px;color:var(--ink2);background:#f3f8fe;border:1px dashed #9cc3ea;border-radius:8px;padding:8px 10px;margin:2px 0 8px}
+.qedhd{display:flex;align-items:center;justify-content:space-between;margin:0 0 6px}.qedhd b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#1c7ed6}.qx{border:none;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--ink3)}
+.qcards2{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.qcards2.q4{grid-template-columns:repeat(4,1fr)}
+.qcardk{border:1px solid var(--border);background:#fff;border-radius:9px;padding:5px 4px 4px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center;gap:2px}.qcardk:hover{border-color:#9cc3ea}
+.qcardk.on{border-color:#1c7ed6;background:#f3f8fe}.qcardk svg{width:100%;max-height:30px}.qcardk span{font-size:11px;color:var(--ink2);text-align:center;line-height:1.15}
+.qcardk .ih{fill:#e9e6de;stroke:#1a1a1a;stroke-width:.8}.qcardk .ic circle{fill:#555}.qcardk .iw circle{fill:#fff;stroke:#1a1a1a;stroke-width:.6}
+.qfe{grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:5px 8px}.qsubp{margin:0 0 6px;padding-bottom:5px;flex-wrap:wrap}.qsubp button{padding:3px 10px;font-size:12px}
+.qedfig{border:1px solid #f0ebe0;border-radius:8px;padding:4px;margin-bottom:6px;display:flex;justify-content:center}.qedfig svg{width:100%;height:auto;max-height:calc(100vh - 560px);min-height:120px}
+.qsumc{margin-top:8px;padding-top:6px;border-top:1px solid #f0ebe0;font-size:11px}.qsumc .qnote{display:none}.qsumc .qmath{font-size:11.5px}
 .qfields.qf3{grid-template-columns:minmax(300px,2fr) minmax(240px,1.4fr) minmax(200px,1.2fr);max-width:980px}
 main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{display:none}main:has(#custom.on) .head h1{font-size:22px}main:has(#custom.on) .head .btn{padding-top:6px;padding-bottom:6px}
 .qbar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
@@ -746,6 +774,36 @@ function tabBeam(st, mode) {
     fbox("ent.entint", "ENTINT", "Épaisseur entretoise intermédiaire", "m", IN("ent.entint", en.entint)), fbox("ent.henti", "HENTI", "Hauteur entretoise intermédiaire", "m", IN("ent.henti", en.henti === "" ? String(+PL.hI.toFixed(3)) : en.henti))].join("");
   return { fig: `<div class="qents"><div>${drawEnt(st)}</div><div>${drawElev(st)}</div></div>`, f, leg: "Entretoises — d'about et intermédiaires" };
 }
+/* ── étape 1 : saisie par clic sur le dessin — hourdis, poutre, dalle ── */
+const ICO_HD = { plat: '<path d="M4 14H60V20H4Z" class="ih"/>', bomb: '<path d="M4 18L32 12L60 18V24L32 18L4 24Z" class="ih"/>', dev: '<path d="M4 12L60 18V24L4 18Z" class="ih"/>' };
+const ICO_SL = { rect: '<path d="M6 8H58V24H6Z" class="ih"/>', enc: '<path d="M2 8H62V12L50 15L46 24H18L14 15L2 12Z" class="ih"/>',
+  nerv: '<path d="M2 8H62V12L50 15L46 24H18L14 15L2 12Z" class="ih"/><g class="ic">' + [22, 28, 34, 40].map(x => `<circle cx="${x}" cy="21" r="1.4"/>`).join("") + '</g>',
+  evid: '<path d="M2 8H62V12L50 15L46 24H18L14 15L2 12Z" class="ih"/><g class="iw">' + [22, 32, 42].map(x => `<circle cx="${x}" cy="16.5" r="3.2"/>`).join("") + '</g>' };
+function edPanel(st) {
+  const sel = st.sel1, D = st.deck, card = (attr, k, ico, l, on) => `<button type="button" class="qcardk${on ? " on" : ""}" ${attr}="${k}"><svg viewBox="0 0 64 30">${ico}</svg><span>${l}</span></button>`;
+  const head = (t) => `<div class="qedhd"><b>${t}</b><button type="button" class="qx" data-edclose="1" title="Fermer">×</button></div>`;
+  if (sel === "hourdis") { const hd = HD(st), B = nb(D.B) ?? 10;
+    const f = [fbox("deck.hh", "HHOUR", "Épaisseur du hourdis", "m", IN("deck.hh", D.hh)),
+      ...(hd.prof !== "plat" ? [fbox("hd.p", "PENTE", hd.prof === "bomb" ? "Pente de chaque versant" : "Pente du dévers", "%", IN("hd.p", hd.p))] : []),
+      ...(hd.prof === "dev" ? [fbox("hd.sens", "SENS", "Le dévers descend vers", "", `<select class="qi qs" data-p="hd.sens"><option value="d"${hd.sens === "d" ? " selected" : ""}>la droite</option><option value="g"${hd.sens === "g" ? " selected" : ""}>la gauche</option></select>`)] : []),
+      ...(hd.prof === "bomb" ? [fbox("hd.xf", "XF", "Faîte depuis le bord gauche", "m", IN("hd.xf", hd.xf === "" ? String(+(B / 2).toFixed(3)) : hd.xf))] : [])].join("");
+    return `${head("Hourdis")}<div class="qcards2">${[["plat", "Horizontal"], ["bomb", "Bombement"], ["dev", "Dévers unique"]].map(([k, l]) => card("data-hdp", k, ICO_HD[k], l, hd.prof === k)).join("")}</div><div class="qfields qfe">${f}</div>
+      <p class="qnote">Le profil s'applique au tablier et à ses équipements (dessins des étapes 1 à 3) ; le poids propre ne change pas.</p>`; }
+  if (sel === "poutre") { const pt = st.pt || "m", t = st.type, bp = BM(st), en = EN(st), PL = ppLoads(st), P = k => `beamP.${t}.${k}`, I = (k, c, l, u) => fbox(P(k), c, l, u, IN(P(k), bp[k]));
+    const tabs = [["m", "Coupe mince"], ["e", "Coupe épaisse"], ["l", "Coupe longitudinale"], ["t", "Coupe type"]];
+    const F = { m: [I("etab", "ETAB", "Largeur de la table", "m"), I("htab", "HTAB", "Épaisseur de la table", "m"), I("h3", "H3", "Gousset sous table", "m"), I("e1", "E1", "Épaisseur de l'âme", "m"), I("etal", "ETALON", "Largeur du talon", "m"), I("hpied", "HPIED", "Hauteur du talon", "m"), I("h1", "H1", "Gousset du talon", "m"), fbox("deck.hp", "HPOUT", "Hauteur de la poutre", "m", IN("deck.hp", D.hp))],
+      e: [I("epam", "EPAM", "Épaississement de l'âme", "m"), fbox("", "E1+EPAM", "Âme sur appui", "m", `<input class="qi qcalc" data-calc="ame" value="${fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3)}" readonly tabindex="-1">`)],
+      l: [I("about", "ABOUT", "About (bout → axe d'appui)", "m"), I("longous", "LONGOUS", "Longueur de l'épaississement", "m"), fbox(P("lin"), "LIN", "Transition", "", `<select class="qi qs" data-p="${P("lin")}"><option value="1"${bp.lin === "1" ? " selected" : ""}>Linéaire</option><option value="0"${bp.lin !== "1" ? " selected" : ""}>Brusque</option></select>`), I("epam", "EPAM", "Épaississement de l'âme", "m")],
+      t: [fbox("ent.ne", "NE", "Entretoises par travée (abouts compris)", "", IN("ent.ne", en.ne)), fbox("ent.entapp", "ENTAPP", "Épaisseur d'about", "m", IN("ent.entapp", en.entapp)), fbox("ent.henta", "HENTA", "Hauteur d'about", "m", IN("ent.henta", en.henta === "" ? String(+PL.hA.toFixed(3)) : en.henta)), fbox("ent.entint", "ENTINT", "Épaisseur intermédiaire", "m", IN("ent.entint", en.entint)), fbox("ent.henti", "HENTI", "Hauteur intermédiaire", "m", IN("ent.henti", en.henti === "" ? String(+PL.hI.toFixed(3)) : en.henti))] };
+    return `${head("Poutre")}<div class="qsubt qsubp">${tabs.map(([k, l]) => `<button data-pt="${k}" class="${pt === k ? "on" : ""}">${l}</button>`).join("")}</div><div class="qedfig" id="qedfig">${edFig(st)}</div><div class="qfields qfe">${F[pt].join("")}</div>`; }
+  if (sel === "dalle") { const SL = slabOf(st), S0 = st.slab || {}, A = (k, c, l) => fbox("slab." + k, c, l, "m", IN("slab." + k, S0[k] ?? String(+(+SL[k]).toFixed(3))));
+    const f = [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh)), ...(SL.kind !== "rect" ? [A("lc", "LENC", "Longueur des encorbellements"), A("et", "EEXT", "Épaisseur à l'extrémité"), A("er", "ERAC", "Épaisseur à la racine"), A("dn", "DN", "Chanfrein de la nervure")] : []),
+      ...(SL.kind === "evid" ? [fbox("slab.nev", "NEV", "Nombre d'évidements", "", IN("slab.nev", S0.nev ?? String(SL.nev))), A("dev", "DEV", "Diamètre des évidements")] : [])].join("");
+    return `${head("Dalle")}<div class="qcards2 q4">${[["rect", "Rectangulaire"], ["enc", "À encorbellements"], ["nerv", "Nervurée précontrainte"], ["evid", "Évidée"]].map(([k, l]) => card("data-sk", k, ICO_SL[k], l, SL.kind === k)).join("")}</div><div class="qfields qfe">${f}</div>
+      <p class="qnote">Valeurs proposées d'après l'épaisseur et la largeur ; toutes modifiables.</p>`; }
+  return "";
+}
+const edFig = st => { const pt = st.pt || "m", bp = BM(st); return pt === "m" ? drawBeam(st, 0, "COUPE MINCE (SECTION COURANTE)") : pt === "e" ? drawBeam(st, nb(bp.epam) || 0, "COUPE ÉPAISSE (SUR APPUI)") : pt === "l" ? drawElev(st) : drawEnt(st); };
 function tabStruct(st, X, R) {
   const so = structOf(st), D = st.deck, vipp = st.type === "vipp", ppba = st.type === "ppba";
   const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée", dxf: "Section importée (DXF)" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
@@ -763,16 +821,13 @@ function tabStruct(st, X, R) {
   const f = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
     fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`)] : []),
-    ...(st.type === "psid" ? [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))] : [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", ppba ? "Hauteur des poutrelles" : "Hauteur des poutres", "m", IN("deck.hp", D.hp))]),
-    fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb)))].join("");
-  const bt = vipp || ppba, s1 = bt ? st.s1 || "p" : "p", sub = bt ? `<div class="qsubt qsubt1">${[["p", "Profil"], ["b", "Poutre"], ["e", "Entretoises"]].map(([k, l], i) => `<button data-s1="${k}" class="${s1 === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}</div>` : "";
-  if (s1 !== "p") { const T = tabBeam(st, s1);
-    return `${sub}<div class="qs1"><section class="qpan"><h4>${T.leg}</h4><div class="qfig qown" id="qdraw">${T.fig}</div></section>
-      <section class="qpan qres1"><h4>Poids propre de la structure</h4><div id="qsum">${sumStruct(st)}</div></section></div>
-      <fieldset class="qfs"><legend>${s1 === "b" ? "Poutre" : "Entretoises"}</legend><div class="qfields">${T.f}</div></fieldset>`; }
-  return `${sub}<div class="qs1"><section class="qpan"><h4>Structure porteuse — coupe transversale</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
-    <section class="qpan qres1"><h4>Poids propre de la structure</h4><div id="qsum">${sumStruct(st)}</div></section></div>
-    <fieldset class="qfs"><legend>Structure porteuse du tablier — saisis les cotes ou fais glisser les poignées du dessin</legend><div class="qfields">${f}<label class="qf"><span><code>DXF</code>Ou importer ta coupe AutoCAD</span><button type="button" class="qi qdxb" data-dxfbtn="1">Importer un DXF…</button></label></div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`;
+    fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb))),
+    `<label class="qf"><span><code>DXF</code>Ou importer ta coupe AutoCAD</span><button type="button" class="qi qdxb" data-dxfbtn="1">Importer un DXF…</button></label>`].join("");
+  const sel = st.sel1 && ((st.sel1 === "dalle") === (st.type === "psid")) ? st.sel1 : null; st.sel1 = sel;
+  const hint = st.type === "psid" ? "Clique sur la dalle pour choisir son type et ses cotes." : "Clique sur l'hourdis (bombement, dévers) ou sur une poutre (coupes mince, épaisse, longitudinale, entretoises).";
+  return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — clique sur un élément du dessin</h4><div class="qfig qown qclk${sel ? " sel-" + sel : ""}" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
+    <section class="qpan qres1">${sel ? `<div class="qinsp">${edPanel(st)}</div>` : `<h4>Poids propre de la structure</h4><p class="qhint">${hint}</p>`}<div id="qsum" class="${sel ? "qsumc" : ""}">${sumStruct(st)}</div></section></div>
+    <fieldset class="qfs"><legend>Profil du tablier</legend><div class="qfields">${f}</div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`;
 }
 const sumStruct = st => { const so = structOf(st), PL = ppLoads(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}</div>
   <p class="qnote">v : distance du centre de gravité à la fibre supérieure ; I<sub>G</sub> : inertie de flexion. Section béton${st.type === "draw" ? " de la section dessinée (évidements déduits)." : st.type === "dxf" ? " de la coupe importée (évidements et conduits déduits)." : st.type === "vipp" || st.type === "ppba" ? " : hourdis + " + so.n + " poutres, section courante (prédalles non comprises)." : st.sub === "p" ? " : dalle, conduits déduits." : " : dalle."}</p>${PL.beams ? `<div class="qmath qsm">${KX(`A_{appui} = ${fmt(PL.Ab, 3)}\\ \\text{m}^2 \\Rightarrow \\Delta g = (A_{appui} - A)\\,\\gamma_b = ${fmt(PL.dq, 3)}\\ \\text{t/ml}`, 1)}${KX(`P_{about} = A_{appui}\\,\\gamma_b \\cdot \\text{ABOUT} = ${fmt(PL.Wab, 2)}\\ \\text{t} \\qquad P_{ent.\\,about} = ${fmt(PL.Wa, 2)}\\ \\text{t} \\qquad P_{ent.\\,int} = ${fmt(PL.Wi, 2)}\\ \\text{t}`, 1)}</div>
@@ -875,8 +930,8 @@ const page = {
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
-      if (st.tab === "s" && (st.s1 || "p") !== "p" && (st.type === "vipp" || st.type === "ppba")) { const T = tabBeam(st, st.s1); el.querySelector("#qdraw").innerHTML = T.fig; el.querySelector("#qsum").innerHTML = sumStruct(st); return; }
-      if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
+      if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
+        const fg = el.querySelector("#qedfig"); if (fg) fg.innerHTML = edFig(st); const am = el.querySelector('[data-calc="ame"]'); if (am) { const bp = BM(st); am.value = fmt((nb(bp.e1) ?? 0) + (nb(bp.epam) ?? 0), 3); } el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); reH(); return; }
       if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
@@ -902,7 +957,13 @@ const page = {
     if (!el._fiB) { el.addEventListener("focusin", e => el._fi && el._fi(e)); el._fiB = 1; }
     el._fi = e => { const p = e.target.dataset?.p; if (st.tab !== "c" || !p) return; const h = hlOf(p); if (h === st._hl) return; st._hl = h; const m = model(st);
       el.querySelector("#qschema").innerHTML = schemaOf(st, h); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: h }); };
-    el.onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    el.onclick = e => { const tg = e.target.closest && e.target.closest("#qdraw path[data-tag]");
+      if (tg && st.tab === "s" && tg.dataset.tag) { st.sel1 = tg.dataset.tag; rerender(); return; }
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.edclose) { st.sel1 = null; rerender(); return; }
+      if (b.dataset.hdp) { st.hd = Object.assign(HD(st), { prof: b.dataset.hdp }); rerender(); return; }
+      if (b.dataset.pt) { st.pt = b.dataset.pt; rerender(); return; }
+      if (b.dataset.sk) { st.slab = Object.assign({}, st.slab || {}, { kind: b.dataset.sk }); st.sub = b.dataset.sk === "nerv" ? "p" : "a"; rerender(); return; }
       if (b.dataset.s1) { st.s1 = b.dataset.s1; rerender(); return; }
       if (b.dataset.dxfbtn) { el.querySelector("#qdxf").click(); return; }
       if (b.dataset.ed) { const d = DRW(st), k = b.dataset.ed;
