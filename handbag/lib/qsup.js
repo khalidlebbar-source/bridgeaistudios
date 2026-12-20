@@ -28,6 +28,11 @@ const DEF = (type = "vipp") => {
 };
 const tlab = st => st.type === "psid" ? (st.sub === "p" ? "PSIDP" : st.sub === "a" ? "PSIDA" : "PSIDA / PSIDP") : TYPES[st.type];
 const SEP = { none: "Aucun", dba: "Séparateur DBA", gba: "Séparateur GBA", mvl: "Séparateur MVL", pred: "Débord inf. prédalle (3 cm)" };
+/* rive : largeur RIVE saisie ; le béton maigre comble RIVE − corniche − contre-corniche − bordure (sans trottoir : RIVE = corniche + contre-corniche) */
+function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), tr = S.tr === "1", wbd = tr ? v(S.bdL) : 0;
+  if (!tr) return { wc, wcc, wbm: 0, wbd: 0, rv: wc + wcc, tr };
+  const r0 = nb(S.rv), rv = r0 ?? (wc + wcc + v(S.bmL) + wbd), wbm = max(rv - wc - wcc - wbd, 0);
+  return { wc, wcc, wbm, wbd, rv: wc + wcc + wbm + wbd, tr }; }
 /* poutres : largeur, nombre et encorbellements (bord → axe de la poutre de rive) fixés, entraxe calculé — aucune poutre ne déborde */
 function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, Math.round(v(D.n)));
   let eg = nb(D.eg), ed = nb(D.ed);
@@ -38,7 +43,7 @@ function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, 
 /* coupe type → lignes du tableau (même forme que les classeurs) */
 function expand(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = v(D.B), BM = beamsOf(D), n = BM.n, e = BM.e;
-  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), wbm = S.tr === "1" ? v(S.bmL) : 0, wbd = S.tr === "1" ? v(S.bdL) : 0;
+  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, { wc, wcc, wbm, wbd } = sideW(S);
     const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
       if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
       rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
@@ -46,7 +51,7 @@ function expand(st) {
     if (S.cor !== "none") { R("cor", S.cor === "pre" ? "Corniche préfabriquée" : "Corniche coulée en place", "", S.corS, "", "", "2.5", true, 0); if (v(S.morE) > 0) R("mor", "Mortier de pose", "", "", S.morE, S.corL, "2.4", true, wc / 2); }
     if (wcc > 0) R("cc", S.cor === "none" ? "Contre corniche (longrine)" : "Contre corniche", "", "", S.ccH, S.ccL, "2.5", true, wc + wcc / 2);
     if (S.tr === "1") { if (wbd > 0) { R("bd", "Bordure de trottoir", "", "", S.bdH, S.bdL, "2.4", false, wc + wcc + wbm + wbd / 2); if (v(S.mbE) > 0) R("mb", "Mortier de pose", "", "", S.mbE, S.bdL, "2.4", false, wc + wcc + wbm + wbd / 2); }
-      if (wbm > 0 && v(S.bmE) > 0) R("bm", "Béton maigre", "", "", S.bmE, S.bmL, "2.4", false, wc + wcc + wbm / 2); }
+      if (wbm > 0 && v(S.bmE) > 0) R("bm", "Béton maigre", "", "", S.bmE, String(+wbm.toFixed(4)), "2.4", false, wc + wcc + wbm / 2); }
     return { rows, lc: wc + wcc + wbm + wbd, wc, wcc, wbm, wbd };
   };
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
@@ -190,18 +195,23 @@ const sel = (path, v, o) => `<select class="qi qs" data-p="${path}">${Object.ent
 const fbox = (path, code, lbl, u, inner, off) => `<label class="qf${off ? " off" : ""}" data-f="${path}"><span><code>${code}</code>${lbl}${u ? `<em>${u}</em>` : ""}</span>${inner}</label>`;
 function fieldsCoupe(st) {
   const ct = st.ct || "t";
-  if (ct === "g" || ct === "d") { const S = st[ct]; return FR.map(([k, c, l, u, , t, o]) => fbox(`${ct}.${k}`, c + (ct === "g" ? "G" : "D"), l, u, t === "sel" ? sel(`${ct}.${k}`, S[k], o) : IN(`${ct}.${k}`, S[k]), offF(S, k))).join(""); }
+  if (ct === "g" || ct === "d") { const S = st[ct]; const sw = sideW(S), sfx = ct === "g" ? "G" : "D";
+    return FR.map(([k, c, l, u, , t, o]) => k === "bmL" ? fbox(`${ct}.rv`, c + sfx, "Béton maigre : larg. (calculée)", u, `<input class="qi qcalc" data-calc="${ct}.bm" value="${fmt(sw.wbm, 3)}" readonly tabindex="-1">`, !sw.tr)
+      : fbox(`${ct}.${k}`, c + sfx, l, u, t === "sel" ? sel(`${ct}.${k}`, S[k], o) : IN(`${ct}.${k}`, S[k]), offF(S, k))).join(""); }
   const D = st.deck, sf = st.surf, vipp = st.type === "vipp";
-  return [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
+  const rv = sd => { const sw = sideW(st[sd]), c = "RIVE" + (sd === "g" ? "G" : "D"), l = "Rive " + (sd === "g" ? "gauche" : "droite");
+    return sw.tr ? fbox(`${sd}.rv`, c, l, "m", IN(`${sd}.rv`, String(+sw.rv.toFixed(3)))) : fbox(`${sd}.rv`, c, l + " (sans trottoir)", "m", `<input class="qi qcalc" data-calc="${sd}.rv" value="${fmt(sw.rv, 3)}" readonly tabindex="-1">`); };
+  const lc = () => { const B = nb(D.B) ?? 0; return fbox("", "Lc", "Chaussée (calculée)", "m", `<input class="qi qcalc" data-calc="lc" value="${fmt(B - sideW(st.g).rv - sideW(st.d).rv, 3)}" readonly tabindex="-1">`); };
+  return [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)), rv("g"), lc(), rv("d"),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`), fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))]
       : st.type === "ppba" ? [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))] : [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))]),
     fbox("surf.chE", "ECH", "Chape : épaisseur", "m", IN("surf.chE", sf.chE)), 
     fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax))].join("");
 }
-const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
+const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m && m[2] === "rv") return m[1] + ":bm"; if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
 const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.sep = st.sep; d.g = Object.assign({}, d.g, { cor: st.g.cor, ret: st.g.ret, tr: st.g.tr, cc: st.g.cc }); d.d = Object.assign({}, d.d, { cor: st.d.cor, ret: st.d.ret, tr: st.d.tr, cc: st.d.cc });
-  ["g", "d"].forEach(sd => { const S = d[sd]; if (S.tr === "1" && !(nb(S.bmL) > 0)) Object.assign(S, { bmE: "0.26", bmL: "1.0" }); if (S.cor !== "none" && !(nb(S.corL) > 0)) S.corL = "0.24"; });
+  ["g", "d"].forEach(sd => { const S = d[sd]; if (S.tr === "1" && !(sideW(S).wbm > 0)) Object.assign(S, { bmE: "0.26", bmL: "1.0", rv: null }); if (S.cor !== "none" && !(nb(S.corL) > 0)) S.corL = "0.24"; });
   const m = model(d); return drawCoupe(d, m.X, m.R, { schema: true, hl }); };
 /* coupe type : dessinée par le moteur du Bridge Composer (composer/draw.js : mêmes calques, hachures et formes que les plans KLE) */
 function drawCoupe(st, X, R, opt = {}) {
@@ -243,7 +253,7 @@ function drawCoupe(st, X, R, opt = {}) {
   let yTop = eM + 0.3;
   const side = (S, o) => {
     const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start", sd = o < 0 ? "g" : "d", mk = (k, pts) => mark(sd + ":" + k, pts);
-    const wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), hcc = S.cc === "0" ? 0 : v(S.ccH), tr = S.tr === "1", wbm = tr ? v(S.bmL) : 0, wbd = tr ? v(S.bdL) : 0;
+    const { wc, wcc, wbm, wbd, tr } = sideW(S), hcc = S.cc === "0" ? 0 : v(S.ccH);
     const yT = hcc > 0 ? hcc : 0.24;
     if (wc > 0) {                  // corniche préfabriquée arrondie, enveloppant la rive du hourdis (plans KLE)
       const H = max(v(S.corH), 0.3), yB = yT - H, ry = H / 2, yc = yT - ry, rx = Math.min(0.27 * ry / 0.30, 0.35), c = [[xi(wc), yT]];
@@ -421,7 +431,9 @@ const page = {
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
-      if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
+      if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
+        el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
+          c.value = a === "lc" ? fmt((nb(st.deck.B) ?? 0) - sideW(st.g).rv - sideW(st.d).rv, 3) : fmt(b === "bm" ? sw.wbm : sw.rv, 3); }); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
       else if (st.tab === "g") { el.querySelectorAll("[data-o]").forEach(c => { const [k, i, f] = c.dataset.o.split("."); let v;
           if (f) v = m.R[k][+i]?.[f]; else { const T = m.R[k]; v = i === "pk" ? fmt(T.p * 10, 2) : i === "mnk" ? fmt(T.mn * 10, 2) : i === "mxk" ? fmt(T.mx * 10, 2) : T[i]; }
           c.textContent = f3(v); }); }
