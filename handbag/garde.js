@@ -7,6 +7,7 @@
    ════════════════════════════════════════════════════════════════════ */
 window.HANDBAG.GARDE = [
   /* identifiants des feuilles validées (ex. "ba-flexion-els") */
+  "act-superstructures",
 ];
 window.HANDBAG.GARDE_MODS = [
   /* codes des modules « Outils de calculs des ponts » gardés (ex. "HADÈS") */
