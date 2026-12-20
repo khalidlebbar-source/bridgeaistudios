@@ -393,8 +393,7 @@ const page = {
     const vipp = st.type === "vipp"; if (!vipp && st.tab === "v") st.tab = "c";
     const { X, R } = model(st);
     const tabs = [["c", "Coupe type"], ["g", "Global"], ...(vipp ? [["v", "VIPP"]] : [])];
-    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}
-      <button data-retype="1" class="qlink">Changer de type</button><span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
+    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
       <div class="qsheet">${st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}`}</div>`;
     fit(el);
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
