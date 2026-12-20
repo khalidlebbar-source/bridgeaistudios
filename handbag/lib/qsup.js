@@ -278,7 +278,9 @@ const ICO = (k, d) => `<svg viewBox="0 0 74 48" aria-hidden="true"${d ? ' style=
   : '<path class="i-gba" d="M10 30 V8 H17 L19 21 L28 28 V30 Z"/><path class="i-rev" d="M28 30 H72 V28.6 H28 Z"/>'}</svg>`;
 const tilesOf = (S, sd, sym) => { const T = { CC: S.cc !== "0", COR: S.cor !== "none", BN4: S.ret === "bn4", GC: S.ret === "gc", ECR: S.ecr === "1" && BNG(S.ret), TR: S.tr === "1", GBA: S.ret === "gba" };
   const t = (k, l, dis, rad) => `<button type="button" class="qtile${T[k] ? " on" : ""}${dis ? " dis" : ""}${rad ? " qrad" : ""}" data-tile="${sd}:${k}" role="checkbox" aria-checked="${T[k]}">${ICO(k, sd === "d")}<span><i></i>${l}</span></button>`;
-  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${sd === "d" ? `<button type="button" class="qsymc qsyme${sym ? " on" : ""}" data-sym="1" role="checkbox" aria-checked="${!!sym}" title="Rive droite identique à la rive gauche"><i></i>= Gauche</button>` : `<span class="qsymc qsyme" style="visibility:hidden"><i></i>= Gauche</span>`}${t("COR", "Corniche")}${t("CC", "Contre-corn.")}${t("TR", "Trottoir")}<div class="qret"><em>Dispositif de retenue</em>${t("BN4", "BN4", 0, 1)}${t("GC", "Garde-corps", 0, 1)}${t("GBA", "GBA", 0, 1)}${t("ECR", "+ Grillage", !BNG(S.ret))}</div></div>`; };
+  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${sd === "d" ? `<button type="button" class="qsymc qsyme${sym ? " on" : ""}" data-sym="1" role="checkbox" aria-checked="${!!sym}" title="Rive droite identique à la rive gauche"><i></i>= Gauche</button>` : `<span class="qsymc qsyme" style="visibility:hidden"><i></i>= Gauche</span>`}${t("COR", "Corniche")}${t("CC", "Contre-corn.")}${t("TR", "Trottoir")}${(() => { const v = (S.ret === "bn4" || S.ret === "gc") ? S.ret + (S.ecr === "1" ? "+g" : "") : "";
+    const O = [["bn4", "BN4"], ["gc", "GC"], ["bn4+g", "BN4 + grillage"], ["gc+g", "GC + grillage"]];
+    return `<div class="qtile qret${v ? " on" : ""}">${ICO(S.ret === "gc" ? "GC" : "BN4", sd === "d")}<em>Dispositif de retenue</em><select class="qretsel" data-retsel="${sd}">${v ? "" : `<option value="" selected>—</option>`}${O.map(([k, l]) => `<option value="${k}"${k === v ? " selected" : ""}>${l}</option>`).join("")}</select></div>`; })()}</div>`; };
 const sepTile = st => { const on = st.sep !== "none";
   return `<div class="qsepw"><button type="button" class="qtile qsept${on ? " on" : ""}" data-sep="1" role="checkbox" aria-checked="${on}"><svg viewBox="0 0 74 30" aria-hidden="true"><path class="i-rev" d="M2 26 H72 V24.6 H2 Z"/><path class="i-slab" d="M2 26 H72 V30 H2 Z"/><path class="i-gba" d="M31 24.6 L43 24.6 L39.5 17 L38.6 5 L35.4 5 L34.5 17 Z"/></svg><span><i></i>Séparateur central DBA</span></button></div>`; };
 const offF = (S, k) => (k === "cor" && S.cor === "none") || (k === "pc" && S.cor === "none" && S.cc === "0") || (k === "pt" && S.tr !== "1") || (k === "bdT" && S.tr !== "1") || (k === "ecr" && !BNG(S.ret)) || (S.cc === "0" && /^cc[HL]$/.test(k)) || (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.tr !== "1" && /^(bm|bd|mb)/.test(k)) || (S.ret === "none" && k === "retP");
@@ -511,14 +513,14 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsch .qfig{border:1px dashed #e4dccb;border-radius:9px}.qmid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
 .qsepw{display:flex;align-items:center;justify-content:center;gap:8px}.qsepw .qsept{flex-direction:row;align-items:center;gap:6px;padding:2px 10px 2px 4px}.qsepw .qsept svg{width:52px;max-height:22px}
 .qsepw select.qi{width:auto;border:1px solid #e4dccb;border-radius:7px;height:26px;padding:0 6px;font-size:12px}
-.qedge{flex:0 0 76px;display:flex;flex-direction:column;gap:4px;justify-content:center}
+.qedge{flex:0 0 84px;display:flex;flex-direction:column;gap:4px;justify-content:center}
 .qedge>b{font-size:12px;color:var(--gold);font-weight:700;text-align:center;background:var(--gold-bg);border:1px solid var(--gold-border);border-radius:6px;padding:3px 0;white-space:nowrap}
 .qtile{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 4px 4px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
 .qtile:hover{border-color:var(--gold-border)}.qtile svg{width:100%;height:auto;max-height:26px;display:block}
 .qtile span{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--ink2);justify-content:center;white-space:nowrap}
 .qtile i{width:11px;height:11px;border:1.3px solid var(--ink3);border-radius:3px;flex:0 0 auto;display:inline-grid;place-items:center}
 .qtile.on{border-color:var(--gold);background:var(--gold-bg)}.qtile.on i{background:var(--gold);border-color:var(--gold)}
-.qret{display:flex;flex-direction:column;gap:3px;border:1px dashed var(--gold-border);border-radius:8px;padding:3px}.qret em{font-style:normal;font-size:8.5px;line-height:1.1;text-align:center;color:var(--gold);font-weight:700;letter-spacing:.02em}.qret .qtile svg{max-height:20px}.qtile.qrad i{border-radius:50%}.qtile.qrad.on i::after{width:5px;height:5px;border:0;border-radius:50%;background:#fff;transform:none}
+.qret{cursor:default}.qret em{font-style:normal;font-size:8.5px;line-height:1.1;text-align:center;color:var(--gold);font-weight:700}.qretsel{width:100%;font:inherit;font-size:9.5px;padding:2px 0;border:1px solid var(--gold-border);border-radius:5px;background:#fff;cursor:pointer}.qtile.qrad i{border-radius:50%}.qtile.qrad.on i::after{width:5px;height:5px;border:0;border-radius:50%;background:#fff;transform:none}
 .qtile.on i::after{content:'';width:5px;height:3px;border:solid #fff;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
 .qtile:not(.on) svg{opacity:.5}.qtile.dis{opacity:.45;cursor:not-allowed}.qtile .i-gcl{stroke:#2020ff;stroke-width:1.6;fill:none}.qtile .i-ecr{stroke:#2020ff;stroke-width:1.6;fill:none}.qtile .i-ecrm{stroke:#8a91a0;stroke-width:.8}
 .qtile .i-slab{fill:#f3eee4;stroke:#3d4250;stroke-width:.8}.qtile .i-lon{fill:#f6c27a;stroke:#7a4a10;stroke-width:.6}.qtile .i-steel{fill:#5d6474}.qtile .i-rail{fill:#8a91a0}
@@ -983,6 +985,7 @@ const page = {
           c.textContent = f3(v); }); }
       else { clearTimeout(this._t); this._t = setTimeout(rerender, 350); } };
     el.onchange = e => { const t = e.target;
+      if (t.dataset.retsel) { const sd = t.dataset.retsel, S = st[sd], [r, g] = t.value.split("+"); if (!r) return; if (sd === "d") st.symD = false; S.ret = r; S.ecr = g ? "1" : "0"; S.retP = RET[r][1]; syncD(st); save(st); rerender(); return; }
       if (t.id === "qdxf" && t.files && t.files[0]) { const fl = t.files[0]; fl.text().then(txt => { const raw = readDXF(txt);
           if (!raw.polys.length) { alert("Aucune polyligne fermée trouvée dans ce DXF. Dessine la section en polylignes fermées (contour béton, évidements)."); return; }
           const unit = guessUnit(raw); st.dxf = { raw, file: fl.name, unit, layer: "*", sec: dxfSection(raw, "*", unit) }; st.type = "dxf"; st.deck.B = String(+st.dxf.sec.B.toFixed(3)); rerender(); }); return; }
