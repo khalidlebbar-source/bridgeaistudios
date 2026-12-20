@@ -551,6 +551,9 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
+.qair{display:grid;grid-template-columns:1fr 1fr;gap:6px 22px;padding:4px 2px}.qstep3{padding:6px 0 8px;border-bottom:1px dashed #ece4cf}.qstep3:nth-last-child(-n+1){border-bottom:0}
+.qsl{display:flex;align-items:center;gap:8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700;margin-bottom:2px}.qsl i{font-style:normal;width:18px;height:18px;border-radius:50%;background:var(--gold);color:#fff;display:inline-grid;place-items:center;font-size:10.5px;letter-spacing:0}
+.qair .katex-display{margin:.35em 0 .35em 26px;text-align:left}.qair .katex-display>.katex{text-align:left}.qair .katex{font-size:1.06em}
 .qqf{flex:0 0 auto;display:flex!important;gap:10px}.qqf .qf{width:150px}.qqbar{display:flex;align-items:center;gap:18px;margin-top:10px;padding:8px 12px;border:1px solid #ece4cf;border-radius:12px;font-size:13px;color:var(--ink2)}.qqbar b{color:var(--ink);font-size:15px}
 .qqbtn{border:1px solid var(--gold);background:var(--gold);color:#fff;border-radius:9px;padding:7px 14px;font:inherit;font-weight:600;cursor:pointer}.qqbtn:hover{filter:brightness(1.06)}
 .qsheet{position:relative}.qmodal{position:absolute;inset:-6px -6px auto -6px;min-height:calc(100% + 12px);z-index:30;background:rgba(30,28,22,.28);display:flex;align-items:flex-start;justify-content:center;border-radius:14px}
@@ -908,13 +911,15 @@ function tabClasse(st, X, R) {
     fbox("lt.cl", "CLASSE", "Classe du pont", "", `<select class="qi qs" data-p="lt.cl">${[["auto", "Automatique (" + CL.clA + ")"], ["1", "1re classe"], ["2", "2e classe"], ["3", "3e classe"]].map(([k, l]) => `<option value="${k}"${String(lt.cl) === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
     fbox("lt.qtr", "QTR", "Trottoirs (charge générale)", "kN/m²", IN("lt.qtr", lt.qtr)),
     fbox("lt.mc", "MC120", "Charge militaire Mc120", "", `<select class="qi qs" data-p="lt.mc"><option value="0"${lt.mc !== "1" ? " selected" : ""}>Non</option><option value="1"${lt.mc === "1" ? " selected" : ""}>Oui</option></select>`)].join("");
-  const m = [`L_r = B - \\text{RIVE}_G - \\text{RIVE}_D = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = ${fmt(CL.Lr, 2)}\\ \\text{m}`,
-    `L_{ch} = L_r - E_{GAU} - E_{DROI} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = ${fmt(CL.Lch, 2)}\\ \\text{m}`,
-    `L_r ${CL.Lr >= 7 ? "\\ge 7{,}00" : CL.Lr > 5.5 ? "\\in\\,]5{,}50\\,;7{,}00[" : "\\le 5{,}50"}\\ \\text{m} \\Rightarrow \\text{pont de } \\mathbf{${CL.cl}^{${CL.cl === 1 ? "re" : "e"}}}\\ \\text{classe}${lt.cl !== "auto" ? "\\ (\\text{imposée})" : ""}`,
-    `n_v = ${CL.Lch >= 5 && CL.Lch < 6 ? "2\\ (5 \\le L_{ch} < 6)" : `E\\!\\left(\\tfrac{L_{ch}}{3}\\right) = E\\!\\left(\\tfrac{${fmt(CL.Lch, 2)}}{3}\\right)`} = \\mathbf{${CL.nv}}\\ \\text{voies}, \\quad V = \\tfrac{L_{ch}}{n_v} = ${fmt(CL.V, 3)}\\ \\text{m}`,
-    `a_1 = ${fmt(CL.a1, 2)}, \\quad a_2 = \\tfrac{V_0}{V} = \\tfrac{${fmt(CL.V0, 2)}}{${fmt(CL.V, 3)}} = ${fmt(CL.a2, 3)}, \\quad b_c = ${fmt(CL.bc, 2)}, \\quad b_t = ${fmt(CL.bt, 2)}`];
+  const ex = CL.cl === 1 ? "re" : "e", clR = CL.Lr >= 7 ? "L_r \\ge 7{,}00\\ \\text{m}" : CL.Lr > 5.5 ? "5{,}50 < L_r < 7{,}00\\ \\text{m}" : "L_r \\le 5{,}50\\ \\text{m}";
+  const S_ = [["Largeur roulable", [`L_r = B - \\mathrm{RIVE}_G - \\mathrm{RIVE}_D`, `L_r = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = \\mathbf{${fmt(CL.Lr, 2)}}\\ \\text{m}`]],
+    ["Largeur chargeable", [`L_{ch} = L_r - E_{\\mathrm{GAU}} - E_{\\mathrm{DROI}}`, `L_{ch} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = \\mathbf{${fmt(CL.Lch, 2)}}\\ \\text{m}`]],
+    ["Classe du pont", [`${clR} \\;\\Longrightarrow\\; \\text{pont de } \\mathbf{${CL.cl}^{\\text{${ex}}}}\\ \\text{classe}${lt.cl !== "auto" ? "\\ (\\text{imposée})" : ""}`]],
+    ["Nombre et largeur des voies", [CL.Lch >= 5 && CL.Lch < 6 ? `5{,}00 \\le L_{ch} < 6{,}00\\ \\text{m} \\;\\Longrightarrow\\; n_v = \\mathbf{2}\\ \\text{voies}` : `n_v = E\\!\\left(\\dfrac{L_{ch}}{3}\\right) = E\\!\\left(\\dfrac{${fmt(CL.Lch, 2)}}{3}\\right) = \\mathbf{${CL.nv}}\\ \\text{voies}`, `V = \\dfrac{L_{ch}}{n_v} = \\dfrac{${fmt(CL.Lch, 2)}}{${CL.nv}} = \\mathbf{${fmt(CL.V, 3)}}\\ \\text{m}`]],
+    ["Coefficients de charge", [`a_1 = \\mathbf{${fmt(CL.a1, 2)}} \\qquad a_2 = \\dfrac{V_0}{V} = \\dfrac{${fmt(CL.V0, 2)}}{${fmt(CL.V, 3)}} = \\mathbf{${fmt(CL.a2, 3)}}`, `b_c = \\mathbf{${fmt(CL.bc, 2)}} \\qquad b_t = \\mathbf{${fmt(CL.bt, 2)}}`]]];
+  const m = S_.map(([l, eqs], i) => `<div class="qstep3"><div class="qsl"><i>${i + 1}</i>${l}</div>${eqs.map(t => KX(t, 1)).join("")}</div>`).join("");
   return `<div class="qs3"><section class="qpan"><h4>Profil en travers — voies de circulation</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { lanes: CL })}</div></section>
-    <section class="qpan"><h4>Largeurs et classe du pont — Fascicule 61 titre II</h4><div class="qmath" id="qsum">${m.map(t => KX(t, 1)).join("")}</div>
+    <section class="qpan"><h4>Largeurs et classe du pont — Fascicule 61 titre II</h4><div class="qmath qair" id="qsum">${m}</div>
     <p class="qnote">Bande de 0,50 m le long d'un dispositif de retenue bordant la chaussée (sans trottoir) ; valeurs modifiables ci-dessous.</p></section></div>
     <fieldset class="qfs"><legend>Largeurs, classe et charges</legend><div class="qfields">${f}</div></fieldset>`;
 }
