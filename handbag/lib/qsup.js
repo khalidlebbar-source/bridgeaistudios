@@ -19,7 +19,7 @@ const ECR_P = "0.100";   // écran grillagé (BLE) : poids par défaut, à ajust
 const BNG = r => r === "bn4" || r === "gc";
 const SIDE = (o = {}) => Object.assign({ pc: "4", pt: "2", bdT: "T2", ret: "bn4", retP: "0.065", ecr: "1", ecrP: ECR_P, cor: "pre", corS: "0.22", corL: "0.24", corH: "0.80", morE: "0.02", ccH: "0.30", ccL: "0.41", tr: "1", bmE: "0.26", bmL: "1.21", bdH: "0.21", bdL: "0.14", mbE: "0.02" }, o);
 const DEF = (type = "vipp") => {
-  const base = { type, tab: "c", ouvrage: "", cr: {}, kk: {}, xg: [], xd: [], xc: [], xs: [],
+  const base = { type, tab: "s", ouvrage: "", cr: {}, kk: {}, xg: [], xd: [], xc: [], xs: [],
     surf: { chE: "0.005", chG: "2.3", reMin: "0.06", reMax: "0.09", reG: "2.3" }, sep: "none", sepS: "0.18", sepL: "0.50", sepH: "0.80" };
   if (type === "ppba") return Object.assign(base, { deck: { B: "10.3", n: "1", e: "1", hh: "0.25", hp: "0.60" },
     g: SIDE({ bdT: "autre", ret: "bn4", ccH: "0.33", ccL: "0.26", bmE: "0", bmL: "0", bdH: "0.22", bdL: "0.15", mbE: "0.08" }), d: SIDE({ bdT: "autre", ccH: "0.31", ccL: "0.41", bmE: "0.29", bmL: "1.35", bdH: "0.22", bdL: "0.15", mbE: "0.05" }), sep: "none", sepS: "0.18", xc: [E("Débord inf. prédalle (3 cm)", "", "0.129", "", "", "2.5", "0.95", "1.05", { x: "" })] });
@@ -39,6 +39,29 @@ function sideW(S) { const v = t => nb(t) ?? 0, wc = S.cor === "none" ? 0 : v(S.c
   const r0 = nb(S.rv), rv = r0 ?? (wc + wcc + wga + v(S.bmL) + wbd), wbm = max(rv - wc - wcc - wga - wbd, 0);
   const bmIn = v(S.bmE) - pt * wbm / 2, cal = wbm > 0 && v(S.bmE) > 0, mb = cal ? max(bmIn - hbd, 0) : v(S.mbE);   // dessus de bordure au nu intérieur du trottoir : le mortier s'en déduit
   return { wc, wcc, wga, wbm, wbd, hbd, mb, cal, pc, pt, bmIn, rv: wc + wcc + wga + wbm + wbd, tr }; }
+/* section de la structure porteuse (repère : x de 0 à B, y = 0 au dessus du hourdis, vers le haut) */
+function deckPolys(st) {
+  const v = t => nb(t) ?? 0, D = st.deck, B = max(v(D.B), 1), hh = max(v(D.hh), 0.05), hp = st.type === "psid" ? 0 : max(v(D.hp), 0), h = hh + hp, polys = [], holes = [];
+  if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
+    const lc = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = 0.20, er = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h), dn = lc > 0 ? 0.25 * (h - er) + 0.02 : 0;
+    polys.push(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]]);
+    if (st.sub === "p") { const a = lc + dn + 0.35, b = B - lc - dn - 0.35, n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) { const x = a + (b - a) * i / (n - 1), pts = []; for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push([x + 0.055 * Math.cos(t), -h + 0.16 + 0.055 * Math.sin(t)]); } holes.push(pts); } }
+    return { polys, holes, xs: [], h, B };
+  }
+  const vipp = st.type === "vipp";
+  let xs;
+  if (vipp) xs = beamsOf(D).xs;
+  else { const n = max(2, Math.round((B - 1.2) / 2.2) + 1), e = (B - 1.2) / (n - 1); xs = Array.from({ length: n }, (_, i) => 0.6 + i * e); }
+  const ent = xs.length > 1 ? xs[1] - xs[0] : B, K = vipp ? { tab: 1.5, etab: 0.12, gtab: 0.17, b0: 0.23, bt: 0.80, ht: 0.21, gs: 0.35 } : { tab: 1.2, etab: 0.12, gtab: 0.05, b0: 0.40, bt: 0.65, ht: 0.40, gs: 0.10 };
+  const sk = Math.min(1, hp / (K.etab + K.gtab + K.ht + K.gs + 0.4)), btab = Math.min(K.tab, ent - 0.30);
+  polys.push([[0, 0], [B, 0], [B, -hh], [0, -hh]]);
+  xs.forEach(x => { const y0 = -hh, ya = y0 - K.etab * sk, yb = ya - K.gtab * sk, y1 = -(h - (K.ht + K.gs) * sk), y2 = -(h - K.ht * sk), y3 = -h;
+    polys.push([[x - btab / 2, y0], [x + btab / 2, y0], [x + btab / 2, ya], [x + K.b0 / 2, yb], [x + K.b0 / 2, y1], [x + K.bt / 2, y2], [x + K.bt / 2, y3], [x - K.bt / 2, y3], [x - K.bt / 2, y2], [x - K.b0 / 2, y1], [x - K.b0 / 2, yb], [x - btab / 2, ya]]); });
+  return { polys, holes, xs, h, B };
+}
+const areaOf = pts => abs(pts.reduce((t, p, i) => { const q = pts[(i + 1) % pts.length]; return t + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
+function structOf(st) { const DK = deckPolys(st), A = DK.polys.reduce((t, p) => t + areaOf(p), 0) - DK.holes.reduce((t, p) => t + areaOf(p), 0), gb = nb(st.deck.gb) ?? 2.5;
+  return { A, gb, g: A * gb, h: DK.h, n: DK.xs.length }; }
 /* poutres : largeur, nombre et encorbellements (bord → axe de la poutre de rive) fixés, entraxe calculé — aucune poutre ne déborde */
 function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, Math.round(v(D.n)));
   let eg = nb(D.eg), ed = nb(D.ed);
@@ -213,13 +236,7 @@ function fieldsCoupe(st) {
   const rv = sd => { const sw = sideW(st[sd]), c = "RIVE" + (sd === "g" ? "G" : "D"), l = "Rive " + (sd === "g" ? "gauche" : "droite");
     return sw.tr && !(sd === "d" && st.symD) ? fbox(`${sd}.rv`, c, l, "m", IN(`${sd}.rv`, String(+sw.rv.toFixed(3)))) : fbox(`${sd}.rv`, c, l + " (sans trottoir)", "m", `<input class="qi qcalc" data-calc="${sd}.rv" value="${fmt(sw.rv, 3)}" readonly tabindex="-1">`); };
   const lc = () => { const B = nb(D.B) ?? 0; return fbox("", "Lc", "Chaussée (calculée)", "m", `<input class="qi qcalc" data-calc="lc" value="${fmt(B - sideW(st.g).rv - sideW(st.d).rv, 3)}" readonly tabindex="-1">`); };
-  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
-  return [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
-    fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)), rv("g"), lc(), rv("d"),
-    ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`), fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))]
-      : st.type === "ppba" ? [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))] : [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))]),
-    
-].join("");
+  return [fbox("", "B", "Largeur totale (étape 1)", "m", `<input class="qi qcalc" value="${fmt(nb(D.B) ?? 0, 2)}" readonly tabindex="-1">`), rv("g"), lc(), rv("d")].join("");
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m && m[2] === "rv") return m[1] + ":bm"; if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
@@ -238,24 +255,12 @@ function drawCoupe(st, X, R, opt = {}) {
   const LDR = [], lead = (a, b, s_, anc) => LDR.push({ a, b: [b[0], b[1]], s: s_, anc: anc === "end" ? "end" : "start" });
   const dim = (a, b, dir, off, s_, side) => P.push({ k: "dim", a, b, dir, off, s: s_, side });
   const f2 = x => fmt(x, 2);
-  /* ── tablier ── */
-  if (st.type === "psid") {        // dalle à encorbellements (section du Composer), nervure trapézoïdale
-    const lc = h >= 0.5 ? Math.min(Math.max(0.15 * B, 0.5), Math.min(2.5, B * 0.25)) : 0, et = 0.20, er = Math.min(Math.max(0.45 * h + 0.02, et + 0.10), h), dn = lc > 0 ? 0.25 * (h - er) + 0.02 : 0;
-    poly(lc > 0 ? [[0, 0], [B, 0], [B, -et], [B - lc, -er], [B - lc - dn, -h], [lc + dn, -h], [lc, -er], [0, -et]] : [[0, 0], [B, 0], [B, -h], [0, -h]], "hachD");
-    if (st.sub === "p") { const a = lc + dn + 0.35, b = B - lc - dn - 0.35, n = max(2, Math.round((b - a) / 0.45) + 1); for (let i = 0; i < n; i++) { const x = a + (b - a) * i / (n - 1), pts = []; for (let k = 0; k < 16; k++) { const t = k * Math.PI / 8; pts.push([x + 0.055 * Math.cos(t), -h + 0.16 + 0.055 * Math.sin(t)]); } poly(pts, "four"); } }
-  } else {                         // hourdis + poutres (formes KLE du Composer : VIPP PRO2334, PPBA)
-    const vipp = st.type === "vipp";
-    let xs;
-    if (vipp) xs = beamsOf(D).xs;
-    else { const n = max(2, Math.round((B - 1.2) / 2.2) + 1), e = (B - 1.2) / (n - 1); xs = Array.from({ length: n }, (_, i) => 0.6 + i * e); }
-    const ent = xs.length > 1 ? xs[1] - xs[0] : B, K = vipp ? { tab: 1.5, etab: 0.12, gtab: 0.17, b0: 0.23, bt: 0.80, ht: 0.21, gs: 0.35 } : { tab: 1.2, etab: 0.12, gtab: 0.05, b0: 0.40, bt: 0.65, ht: 0.40, gs: 0.10 };
-    const sk = Math.min(1, hp / (K.etab + K.gtab + K.ht + K.gs + 0.4)), btab = Math.min(K.tab, ent - 0.30);
-    rect(0, 0, B, -hh, "hachD");
-    xs.forEach(x => { const y0 = -hh, ya = y0 - K.etab * sk, yb = ya - K.gtab * sk, y1 = -(h - (K.ht + K.gs) * sk), y2 = -(h - K.ht * sk), y3 = -h;
-      poly([[x - btab / 2, y0], [x + btab / 2, y0], [x + btab / 2, ya], [x + K.b0 / 2, yb], [x + K.b0 / 2, y1], [x + K.bt / 2, y2], [x + K.bt / 2, y3], [x - K.bt / 2, y3], [x - K.bt / 2, y2], [x - K.b0 / 2, y1], [x - K.b0 / 2, yb], [x - btab / 2, ya]], "hachD"); });
-    if (vipp) { xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
-      const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
-  }
+  /* ── tablier (structure porteuse) ── */
+  const DK = deckPolys(st); DK.polys.forEach(pg => poly(pg, "hachD")); DK.holes.forEach(pg => poly(pg, "four"));
+  if (st.type === "vipp") { const xs = DK.xs; xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
+    const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
+  if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
+    return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
   const Lg = X.G.lc, Ld = X.D.lc, eM = v(st.surf.reMax), em = v(st.surf.reMin);
@@ -317,6 +322,12 @@ function drawCoupe(st, X, R, opt = {}) {
     boxes.push(bx); yTop = max(yTop, bx[3] + 0.05);
     line(L.a, L.b, "lead"); line(L.b, [L.b[0] + (L.anc === "end" ? -0.25 : 0.25), L.b[1]], "lead"); text([L.b[0] + (L.anc === "end" ? -0.28 : 0.28), L.b[1]], L.s, { anchor: L.anc, dy: 0.7, ht: 2.4 }); });
   const yd = max(yTop, eM + 1.2);   // cotes au-dessus des repères (revêtement, chape, bordures)
+  if (opt.lanes) { const L_ = opt.lanes, x0 = L_.rg + L_.eg;
+    for (let i = 0; i < L_.nv; i++) { const a = x0 + i * L_.V, b = a + L_.V; poly([[a, eM + 0.02], [b, eM + 0.02], [b, eM + 0.32], [a, eM + 0.32]], "lilas"); line([a, eM], [a, eM + 0.4], "vu"); line([b, eM], [b, eM + 0.4], "vu"); text([(a + b) / 2, eM + 0.12], "Voie " + (i + 1), { ht: 2.6 }); }
+    const ch_ = [[0, L_.rg, "ETROTG"], [L_.rg, L_.rg + L_.eg, "EGAU"], [L_.rg + L_.eg, L_.rg + L_.eg + L_.Lch, "ESURCH"], [L_.rg + L_.eg + L_.Lch, B - L_.rd, "EDROI"], [B - L_.rd, B, "ETROTD"]];
+    ch_.forEach(([a, b, c], k) => { if (b - a > 1e-4) dim([a, yd], [b, yd], "h", 3, c + " " + f2(b - a), k === 0 ? "l" : undefined); });
+    dim([0, yd], [B, yd], "h", 10, "B = " + f2(B)); line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
+    return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "ql", dims: true }); }
   dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
   line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
@@ -324,14 +335,22 @@ function drawCoupe(st, X, R, opt = {}) {
 }
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
-const RTAB = [["t", "Tablier et chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
+const RTAB = [["t", "Chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d")}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
   <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
-  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "t"]}${(st.ct || "t") === "d" ? `<button type="button" class="qsymc${st.symD ? " on" : ""}" data-sym="1" role="checkbox" aria-checked="${!!st.symD}"><i></i>Identique à la rive gauche</button>` : ""}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
+  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Largeur des rives et de la chaussée" }[st.ct || "t"]}${(st.ct || "t") === "d" ? `<button type="button" class="qsymc${st.symD ? " on" : ""}" data-sym="1" role="checkbox" aria-checked="${!!st.symD}"><i></i>Identique à la rive gauche</button>` : ""}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
 
 const CSS = `
 #custom{display:none}#custom.on{display:block}
+.qbar .qstp{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}.qbar .qstp i{width:18px;height:18px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:10.5px;color:var(--ink3)}
+.qbar .qstp.on i{background:var(--gold);border-color:var(--gold);color:#fff}.qbar .qstp.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.qsub2{display:inline-flex;gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--border)}.qbar .qsub2 button{padding:3px 10px;font-size:12px}.qbar .qsub2 button.on{background:var(--gold-bg);color:var(--ink);border-color:var(--gold)}
+.qs1{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:10px}.qs3{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:10px}.qs5{display:grid;grid-template-columns:1fr;gap:10px}
+.qs1 .qfig svg,.qs3 .qfig svg{max-height:calc(100vh - 430px)}.qlong{min-height:170px}.qlong svg{max-height:220px}
+.qmath{font-size:13px;line-height:1.2}.qmath .katex-display{margin:6px 0;text-align:left}.qmath .katex-display>.katex{text-align:left}.qsm{font-size:12px}
+.qres5 td,.qres5 th{text-align:right;white-space:nowrap}.qres5 th.ql,.qres5 td.qtx{text-align:left}.qres5 td.qmx{background:#fdf3dc}
+.qfields.qf3{grid-template-columns:minmax(300px,2fr) minmax(240px,1.4fr) minmax(200px,1.2fr);max-width:980px}
 main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{display:none}main:has(#custom.on) .head h1{font-size:22px}main:has(#custom.on) .head .btn{padding-top:6px;padding-bottom:6px}
 .qbar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .qbar button{border:1px solid var(--border);background:var(--white);border-radius:8px;padding:5px 14px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
@@ -418,6 +437,120 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 @media(max-width:760px){.qsheet{padding:8px;overflow-x:auto}.qg{min-width:720px}}
 @media print{#print .qtab{font-size:8.2pt}#print .qtab td,#print .qtab th{height:auto;padding:1pt 3pt}#print .qv{grid-template-columns:1fr 1fr;gap:8pt}#print .qv3{grid-column:1/-1}#print .qx,#print .qadd,#print .qnote{display:none}#print .qbreak{page-break-before:always}#print .qdraw{border:0;padding:0}#print .qdraw svg{max-height:62mm}}`;
 
+/* ════════ Étapes 1, 3, 4, 5 : structure, largeurs et classe, schéma statique, résultats (Fascicule 61 titre II) ════════
+   moteur : outils/js/poutres-continues.js (BA.poutre) et outils/js/charges.js (BA.charges) du site — kN, m */
+const ENG = () => (root.BA && root.BA.poutre && root.BA.charges) ? { PT: root.BA.poutre, CH: root.BA.charges } : null;
+const KX = (tex, d) => root.katex ? root.katex.renderToString(tex, { throwOnError: false, displayMode: !!d }) : tex;
+const LT = st => Object.assign({ eg: "", ed: "", cl: "auto", mc: "0", qtr: "1.5" }, st.lt || {});
+function classeOf(st, X) {
+  const v = t => nb(t) ?? 0, lt = LT(st), B = v(st.deck.B), rg = X.G.lc, rd = X.D.lc, Lr = max(B - rg - rd, 0);
+  const band = S => S.tr !== "1" && S.ret !== "none" ? 0.5 : 0;   // bande de 0,50 m le long d'un dispositif de retenue bordant la chaussée
+  const eg = nb(lt.eg) ?? band(st.g), ed = nb(lt.ed) ?? band(st.d), Lch = max(Lr - eg - ed, 0);
+  const clA = Lr >= 7 ? 1 : Lr > 5.5 ? 2 : 3, cl = lt.cl === "auto" ? clA : +lt.cl;
+  const nv = Lch >= 5 && Lch < 6 ? 2 : max(1, Math.floor(Lch / 3)), V = nv ? Lch / nv : 0, V0 = { 1: 3.5, 2: 3.0, 3: 2.75 }[cl], a2 = V > 0 ? V0 / V : 1;
+  const E_ = ENG(), a1 = E_ ? E_.CH.a1F61(cl, nv) : 1, bc = E_ ? E_.CH.bcF61(cl, nv) : 1, bt = E_ ? E_.CH.btF61(cl) : 0;
+  const trW = (S, w) => S.tr === "1" ? w : 0, wtr = trW(st.g, rg) + trW(st.d, rd);
+  return { B, rg, rd, Lr, eg, ed, Lch, clA, cl, nv, V, V0, a2, a1, bc, bt, wtr, egAuto: nb(lt.eg) === null, edAuto: nb(lt.ed) === null };
+}
+const STAT = st => Object.assign({ L: "20", mode: "iso", mods: "" }, st.stat || {});
+function statOf(st) {
+  const S0 = STAT(st), L = String(S0.L).split(/[\s;+/]+/).map(t => nb(t)).filter(x => x > 0);
+  const n = L.length; let groups = [];
+  if (S0.mode === "cont") groups = [n];
+  else if (S0.mode === "mod") { const g = String(S0.mods).split(/[\s;+,/]+/).map(t => Math.round(nb(t) || 0)).filter(x => x > 0); let k = 0; for (const x of g) { if (k >= n) break; groups.push(Math.min(x, n - k)); k += x; } if (k < n) groups.push(n - k); }
+  else groups = L.map(() => 1);
+  return { L, n, groups, mode: S0.mode };
+}
+const apName = (k, n) => k === 0 ? "C0" : k === n ? "C1" : "P" + k;
+function resultsOf(st, X, R) {
+  const E_ = ENG(), so = structOf(st), CL = classeOf(st, X), SG = statOf(st), lt = LT(st);
+  const qs = { p: R.tD.p, mn: R.tD.mn, mx: R.tD.mx }, g0 = so.g, gP = g0 + qs.p;   // t/ml
+  if (!E_ || !SG.n) return { so, CL, SG, qs, err: !E_ ? "Moteur de calcul non chargé." : "Saisis au moins une portée." };
+  const { PT } = E_, mods = ["AL", "BC", ...(CL.bt > 0 ? ["BT"] : []), ...(lt.mc === "1" ? ["MC120"] : [])];
+  const cfg = { classe: CL.cl, Lch: CL.Lch, g: gP * 10, nCamBc: 2, nmc: 1 };
+  const lines = [], spans = []; let k0 = 0;
+  for (const ng of SG.groups) {
+    const Ls = SG.L.slice(k0, k0 + ng), S = PT.build({ E: 30000, ns: 10, travees: Ls.map(L => ({ L, Ig: 1 })), appuis: Ls.concat([0]).map(() => ({ type: "simple" })) });
+    const fx = q => PT.fixe(S, [{ type: "q", a: S.x0, b: S.xn, q: q * 10 }]).appuis.map(a => a.R / 10);
+    const RG = fx(g0), RQp = fx(qs.p), RQn = fx(qs.mn), RQx = fx(qs.mx), MB = PT.mobile(S, cfg, mods), LI = PT.lignes(S);
+    const co = MB.co, wq = (+(nb(lt.qtr) ?? 1.5)) * CL.wtr;
+    S.app.forEach((a, j) => { const gk = k0 + j, side = SG.groups.length > 1 && gk > 0 && gk < SG.n ? (j === 0 ? " d" : j === Ls.length ? " g" : "") : "";
+      const trv = wq > 0 ? PT.envRepartie(LI.app[j].R, wq).max.v / 10 : 0, q = {}; mods.forEach(m => q[m] = MB.res[m].app[j].R.max / 10);
+      lines.push({ name: apName(gk, SG.n) + side, G: RG[j], Qp: RQp[j], Qn: RQn[j], Qx: RQx[j], q, tr: trv }); });
+    Ls.forEach((L, i) => { const ax = [{ d: 0, P: 6 }, { d: 4.5, P: 12 }, { d: 6, P: 12 }, { d: 10.5, P: 6 }, { d: 15, P: 12 }, { d: 16.5, P: 12 }], mx = (a, L) => Math.max(...a.map(x => a.filter(y => y.d >= x.d - 1e-9 && y.d <= x.d + L + 1e-9).reduce((t, y) => t + y.P, 0)));
+      spans.push({ i: k0 + i, L, G: gP * L, SBc: co.bc * co.nf * mx(ax, L), dBc: co.deltas.BC[i], SBt: co.bt * co.nt * mx([{ d: 0, P: 16 }, { d: 1.35, P: 16 }], L), dBt: co.deltas.BT[i], dMc: co.deltas.MC120[i] }); });
+    cfg._co = co; k0 += ng;
+  }
+  return { so, CL, SG, qs, g0, gP, mods, lines, spans, co: cfg._co };
+}
+/* ── rendu des étapes ── */
+function tabStruct(st, X, R) {
+  const so = structOf(st), D = st.deck, vipp = st.type === "vipp", ppba = st.type === "ppba";
+  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
+  const f = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
+    fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
+    ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`)] : []),
+    ...(st.type === "psid" ? [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))] : [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", ppba ? "Hauteur des poutrelles" : "Hauteur des poutres", "m", IN("deck.hp", D.hp))]),
+    fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb)))].join("");
+  return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — coupe transversale</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
+    <section class="qpan qres1"><h4>Poids propre de la structure</h4><div id="qsum">${sumStruct(st)}</div></section></div>
+    <fieldset class="qfs"><legend>Structure porteuse du tablier</legend><div class="qfields">${f}</div></fieldset>`;
+}
+const sumStruct = st => { const so = structOf(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}</div>
+  <p class="qnote">Section béton de la structure porteuse${st.type === "vipp" || st.type === "ppba" ? " (hourdis + " + so.n + " poutres, entretoises et prédalles non comprises)" : st.sub === "p" ? " (dalle, conduits déduits)" : " (dalle)"}.</p>`; };
+function tabClasse(st, X, R) {
+  const CL = classeOf(st, X), lt = LT(st), ag = s => s ? " (auto)" : "";
+  const f = [fbox("lt.eg", "EGAU", "Bande gauche" + ag(CL.egAuto), "m", IN("lt.eg", lt.eg === "" ? String(CL.eg) : lt.eg)), fbox("lt.ed", "EDROI", "Bande droite" + ag(CL.edAuto), "m", IN("lt.ed", lt.ed === "" ? String(CL.ed) : lt.ed)),
+    fbox("lt.cl", "CLASSE", "Classe du pont", "", `<select class="qi qs" data-p="lt.cl">${[["auto", "Automatique (" + CL.clA + ")"], ["1", "1re classe"], ["2", "2e classe"], ["3", "3e classe"]].map(([k, l]) => `<option value="${k}"${String(lt.cl) === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
+    fbox("lt.qtr", "QTR", "Trottoirs (charge générale)", "kN/m²", IN("lt.qtr", lt.qtr)),
+    fbox("lt.mc", "MC120", "Charge militaire Mc120", "", `<select class="qi qs" data-p="lt.mc"><option value="0"${lt.mc !== "1" ? " selected" : ""}>Non</option><option value="1"${lt.mc === "1" ? " selected" : ""}>Oui</option></select>`)].join("");
+  const m = [`L_r = B - \\text{RIVE}_G - \\text{RIVE}_D = ${fmt(CL.B, 2)} - ${fmt(CL.rg, 2)} - ${fmt(CL.rd, 2)} = ${fmt(CL.Lr, 2)}\\ \\text{m}`,
+    `L_{ch} = L_r - E_{GAU} - E_{DROI} = ${fmt(CL.Lr, 2)} - ${fmt(CL.eg, 2)} - ${fmt(CL.ed, 2)} = ${fmt(CL.Lch, 2)}\\ \\text{m}`,
+    `L_r ${CL.Lr >= 7 ? "\\ge 7{,}00" : CL.Lr > 5.5 ? "\\in\\,]5{,}50\\,;7{,}00[" : "\\le 5{,}50"}\\ \\text{m} \\Rightarrow \\text{pont de } \\mathbf{${CL.cl}^{${CL.cl === 1 ? "re" : "e"}}}\\ \\text{classe}${lt.cl !== "auto" ? "\\ (\\text{imposée})" : ""}`,
+    `n_v = ${CL.Lch >= 5 && CL.Lch < 6 ? "2\\ (5 \\le L_{ch} < 6)" : `E\\!\\left(\\tfrac{L_{ch}}{3}\\right) = E\\!\\left(\\tfrac{${fmt(CL.Lch, 2)}}{3}\\right)`} = \\mathbf{${CL.nv}}\\ \\text{voies}, \\quad V = \\tfrac{L_{ch}}{n_v} = ${fmt(CL.V, 3)}\\ \\text{m}`,
+    `a_1 = ${fmt(CL.a1, 2)}, \\quad a_2 = \\tfrac{V_0}{V} = \\tfrac{${fmt(CL.V0, 2)}}{${fmt(CL.V, 3)}} = ${fmt(CL.a2, 3)}, \\quad b_c = ${fmt(CL.bc, 2)}, \\quad b_t = ${fmt(CL.bt, 2)}`];
+  return `<div class="qs3"><section class="qpan"><h4>Profil en travers — voies de circulation</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { lanes: CL })}</div></section>
+    <section class="qpan"><h4>Largeurs et classe du pont — Fascicule 61 titre II</h4><div class="qmath" id="qsum">${m.map(t => KX(t, 1)).join("")}</div>
+    <p class="qnote">Bande de 0,50 m le long d'un dispositif de retenue bordant la chaussée (sans trottoir) ; valeurs modifiables ci-dessous.</p></section></div>
+    <fieldset class="qfs"><legend>Largeurs, classe et charges</legend><div class="qfields">${f}</div></fieldset>`;
+}
+function tabStat(st) {
+  const S0 = STAT(st), SG = statOf(st);
+  const f = [fbox("stat.L", "PORTÉES", "Portées des travées (séparées par des espaces)", "m", IN("stat.L", S0.L, "qt")),
+    fbox("stat.mode", "SCHÉMA", "Schéma statique", "", `<select class="qi qs" data-p="stat.mode">${[["iso", "Travées isostatiques"], ["cont", "Tablier continu (hyperstatique)"], ["mod", "Par modules continus"]].map(([k, l]) => `<option value="${k}"${S0.mode === k ? " selected" : ""}>${l}</option>`).join("")}</select>`),
+    ...(S0.mode === "mod" ? [fbox("stat.mods", "MODULES", "Travées par module (ex. 3 2)", "", IN("stat.mods", S0.mods, "qt"))] : [])].join("");
+  return `<section class="qpan"><h4>Schéma statique longitudinal</h4><div class="qfig qown qlong" id="qdraw">${drawLong(SG)}</div></section>
+    <fieldset class="qfs"><legend>Travées et schéma statique</legend><div class="qfields qf3">${f}</div></fieldset>`;
+}
+function drawLong(SG) {
+  if (!SG.n) return `<p class="qnote">Saisis les portées.</p>`;
+  const Lt = SG.L.reduce((a, b) => a + b, 0), W = 1000, pad = 50, sc = (W - 2 * pad) / Lt, X0 = x => pad + x * sc, y = 70; let s = "", x = 0, k = 0;
+  const tri = (cx, c) => `<path d="M${cx} ${y + 6}l-9 15h18z" fill="${c}" stroke="#1a1a1a" stroke-width=".8"/>`;
+  const joints = new Set(); { let a = 0; SG.groups.forEach(g => { a += g; if (a < SG.n) joints.add(a); }); }
+  SG.L.forEach((L, i) => { const a = X0(x), b = X0(x + L), ga = i === 0 || joints.has(i) ? 4 : 0, gb = i === SG.n - 1 || joints.has(i + 1) ? 4 : 0;
+    s += `<rect x="${a + ga}" y="${y - 6}" width="${b - a - ga - gb}" height="12" fill="url(#qlh)" stroke="#1a1a1a" stroke-width="1"/>`;
+    s += `<path d="M${a} ${y + 40}H${b}M${a} ${y + 35}v10M${b} ${y + 35}v10" stroke="#e00000" stroke-width=".8"/><text x="${(a + b) / 2}" y="${y + 37}" text-anchor="middle" font-size="13">${fmt(L, 2)} m</text>`; x += L; });
+  x = 0; for (k = 0; k <= SG.n; k++) { const cx = X0(x), j = joints.has(k); s += j ? tri(cx - 6, "#fff") + tri(cx + 6, "#fff") : tri(cx, k === 0 || k === SG.n ? "#fff" : "#fff");
+    s += `<text x="${cx}" y="${y - 16}" text-anchor="middle" font-size="13" font-weight="600">${apName(k, SG.n)}</text>`; if (k < SG.n) x += SG.L[k]; }
+  const lab = SG.mode === "iso" ? "Travées isostatiques indépendantes" : SG.mode === "cont" ? "Tablier continu sur " + SG.n + " travée" + (SG.n > 1 ? "s" : "") : "Modules : " + SG.groups.join(" + ");
+  return `<svg viewBox="0 0 ${W} 150" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><defs><pattern id="qlh" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#fff"/><line x1="0" y1="0" x2="0" y2="7" stroke="#a6a6a6" stroke-width=".8"/></pattern></defs>${s}<text x="${W / 2}" y="140" text-anchor="middle" font-size="13" fill="#555">${lab} — longueur totale ${fmt(Lt, 2)} m</text></svg>`;
+}
+function tabRes(st, X, R) {
+  const RS = resultsOf(st, X, R);
+  if (RS.err) return `<p class="qnote" style="padding:20px">${RS.err}</p>`;
+  const f3_ = v => fmt(v, 3), f2_ = v => fmt(v, 2), mc = RS.mods.includes("MC120"), bt = RS.mods.includes("BT");
+  const t1 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Travée</th><th>L (m)</th><th>g<sub>0</sub> (t/ml)</th><th>q<sub>sup</sub> (t/ml)</th><th>G = (g<sub>0</sub>+q<sub>sup</sub>)·L (t)</th><th>S<sub>Bc</sub> (t)</th><th>δ<sub>Bc</sub></th>${bt ? "<th>S<sub>Bt</sub> (t)</th><th>δ<sub>Bt</sub></th>" : ""}${mc ? "<th>δ<sub>Mc120</sub></th>" : ""}</tr></thead><tbody>
+    ${RS.spans.map(t => `<tr><td class="qtx">T${t.i + 1}</td><td class="qo">${f2_(t.L)}</td><td class="qo">${f3_(RS.g0)}</td><td class="qo">${f3_(RS.qs.p)}</td><td class="qo">${f2_(t.G)}</td><td class="qo">${f2_(t.SBc)}</td><td class="qo"><b>${f3_(t.dBc)}</b></td>${bt ? `<td class="qo">${f2_(t.SBt)}</td><td class="qo"><b>${f3_(t.dBt)}</b></td>` : ""}${mc ? `<td class="qo"><b>${f3_(t.dMc)}</b></td>` : ""}</tr>`).join("")}</tbody></table>`;
+  const cols = [["AL", "A(l)"], ["BC", "Bc×δ"], ...(bt ? [["BT", "Bt×δ"]] : []), ...(mc ? [["MC120", "Mc120×δ"]] : [])];
+  const t2 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Appui</th><th>G<sub>0</sub></th><th>Q<sub>sup</sub> min</th><th>Q<sub>sup</sub> max</th><th>G max</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}<th>Trottoirs</th><th>Q max</th></tr></thead><tbody>
+    ${RS.lines.map(l => { const qm = Math.max(...cols.map(c => l.q[c[0]])); return `<tr><td class="qtx"><b>${l.name}</b></td><td class="qo">${f2_(l.G)}</td><td class="qo">${f2_(l.Qn)}</td><td class="qo">${f2_(l.Qx)}</td><td class="qo"><b>${f2_(l.G + l.Qx)}</b></td>${cols.map(c => `<td class="qo${l.q[c[0]] === qm ? " qmx" : ""}">${f2_(l.q[c[0]])}</td>`).join("")}<td class="qo">${f2_(l.tr)}</td><td class="qo"><b>${f2_(qm + l.tr)}</b></td></tr>`; }).join("")}</tbody></table>`;
+  const co = RS.co;
+  return `<div class="qs5"><section class="qpan"><h4>Poids des travées et majoration dynamique (art. 5.5)</h4>${t1}
+      <div class="qmath qsm">${KX(`\\delta = 1 + \\dfrac{0{,}4}{1 + 0{,}2\\,L} + \\dfrac{0{,}6}{1 + 4\\,G/S}`, 1)}</div>
+      <p class="qnote">Pont de ${RS.CL.cl}${RS.CL.cl === 1 ? "re" : "e"} classe, ${co.nv} voie(s) de ${f3_(co.vlarg)} m : a<sub>1</sub> = ${f2_(co.a1)}, a<sub>2</sub> = ${f3_(co.a2)}, Bc : ${co.nf} file(s), b<sub>c</sub> = ${f2_(co.bc)}${bt ? `, Bt : ${co.nt} tandem(s), b<sub>t</sub> = ${f2_(co.bt)}` : ""}. S = charge B maximale placée sur la travée (b<sub>c</sub> ou b<sub>t</sub> compris).</p></section>
+    <section class="qpan"><h4>Réactions d'appui par ligne d'appareils (t) — valeurs caractéristiques</h4>${t2}
+      <p class="qnote">G<sub>0</sub> : structure porteuse. Charges d'exploitation par lignes d'influence (A(l) sur les lobes les plus défavorables, convois Bc à 2 camions par file), majorées par δ (le plus grand des travées adjacentes). ${RS.SG.groups.length > 1 ? "« g » / « d » : lignes d'appareils à gauche / à droite du joint." : ""} Q max = max des systèmes + trottoirs.</p></section></div>`;
+}
 const KEY = "hb:act-superstructures:v3";
 /* pas de défilement : la feuille est réduite pour tenir dans la hauteur de l'écran */
 function fit(el) { const sh = el.querySelector(".qsheet, .qchoose"); if (!sh || matchMedia("print").matches || innerWidth < 900) { if (sh) sh.style.zoom = ""; return; }
@@ -449,15 +582,18 @@ const page = {
         <div class="qcards">${CARDS.map(([k, sub, l, c, svg]) => `<button class="qcard" style="--c:${c}" data-type="${k}" data-sub="${sub}"><span class="qc-st">${k === "vipp" ? "q<sub>sup</sub> + bordereau par poutre" : "q<sub>sup</sub> global"}</span><b>${l}</b><span class="qc-sv">${svg}</span><span class="qc-go">Choisir →</span></button>`).join("")}</div></div>`;
       fit(el); el.onclick = e => { const b = e.target.closest("[data-type]"); if (!b) return; const d = DEF(b.dataset.type); if (b.dataset.sub) d.sub = b.dataset.sub; save(d); this.render(el); }; el.oninput = el.onchange = null; el._fi = null; return;
     }
-    const vipp = st.type === "vipp"; if (!vipp && st.tab === "v") st.tab = "c";
-    const { X, R } = model(st);
-    const tabs = [["c", "Coupe type"], ["g", "Global"], ...(vipp ? [["v", "Par poutre"]] : [])];
-    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
-      <div class="qsheet">${st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}`}</div>`;
+    const vipp = st.type === "vipp"; if (!vipp && st.tab === "v") st.tab = "c"; if (!st.tab) st.tab = "s";
+    const { X, R } = model(st), step = { s: 1, c: 2, g: 2, v: 2, l: 3, m: 4, r: 5 }[st.tab] || 1;
+    const STEPS = [["s", "Structure porteuse"], ["c", "Superstructures"], ["l", "Largeurs et classe"], ["m", "Schéma statique"], ["r", "Résultats"]];
+    const sub2 = step === 2 ? `<span class="qsub2">${[["c", "Coupe"], ["g", "Détail Q<sub>sup</sub>"], ...(vipp ? [["v", "Par poutre"]] : [])].map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}</span>` : "";
+    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${STEPS.map(([k, l], i) => `<button data-tab="${k}" class="qstp${step === i + 1 ? " on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}${sub2}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
+      <div class="qsheet">${st.tab === "s" ? tabStruct(st, X, R) : st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : st.tab === "v" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}` : st.tab === "l" ? tabClasse(st, X, R) : st.tab === "m" ? tabStat(st) : tabRes(st, X, R)}</div>`;
     fit(el);
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
+      if (st.tab === "s") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { bare: true }); el.querySelector("#qsum").innerHTML = sumStruct(st); fit(el); return; }
+      if (st.tab === "l" || st.tab === "m") { clearTimeout(this._t); this._t = setTimeout(rerender, 400); return; }
       if (st.tab === "c") { const qe = el.querySelector("#qentr"); if (qe) qe.value = fmt(beamsOf(st.deck).e, 3);
         el.querySelectorAll("[data-calc]").forEach(c => { const [a, b] = c.dataset.calc.split("."), sw = a === "lc" ? null : sideW(st[a]);
           c.value = a === "lc" ? fmt((nb(st.deck.B) ?? 0) - sideW(st.g).rv - sideW(st.d).rv, 3) : fmt({ bm: sw.wbm, bmL: sw.wbm, bdH: sw.hbd, bdL: sw.wbd, mbE: sw.mb, rv: sw.rv }[b] ?? 0, 3); }); el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
@@ -468,7 +604,7 @@ const page = {
     el.onchange = e => { const t = e.target;
       if (t.dataset.ty) { const ty = t.value.startsWith("psid") ? "psid" : t.value, n = DEF(ty);
         n.sub = ty === "psid" ? (t.value === "psidp" ? "p" : "a") : undefined; ["g", "d", "symD", "kk", "gg", "cr", "surf", "ouvrage", "sep", "sepS"].forEach(k => { if (st[k] !== undefined) n[k] = st[k]; });
-        n.deck.B = st.deck.B; n.tab = "c"; n.ct = "t"; st = n; rerender(); return; }
+        n.deck.B = st.deck.B; n.tab = "s"; n.ct = "t"; ["lt", "stat"].forEach(k => { if (st[k]) n[k] = st[k]; }); st = n; rerender(); return; }
       if (t.matches("select[data-p]")) { setP(st, t.dataset.p, t.value); const mt = t.dataset.p.match(/^([gd])\.ret$/); if (mt) st[mt[1]].retP = t.value === "gba" ? "0.25" : RET[t.value][1]; rerender(); }
       if (t.dataset.c) { setP(st, t.dataset.c, t.checked); rerender(); } };
     if (!el._fiB) { el.addEventListener("focusin", e => el._fi && el._fi(e)); el._fiB = 1; }
@@ -493,11 +629,16 @@ const page = {
       else if (b.dataset.add) { const k = b.dataset.add; st[k].push(k === "xs" ? E("", "", "", "", "", "2.3", "0.80", "1.20", { x: "0" }) : E("", "", "", "", "", "2.5", "0.95", "1.05", k === "xc" ? { x: "" } : { c: false, k: "" })); rerender(); }
       else if (b.dataset.del) { const [k, i] = b.dataset.del.split("."); st[k].splice(+i, 1); rerender(); } };
   },
-  print() { const st = load(); if (st.choose) return ""; const { X, R } = model(st);
-    return `<div class="p-h">1. Coupe type du tablier — ${tlab(st)}${st.ouvrage ? " — " + esc(st.ouvrage) : ""}</div><div class="qdraw">${drawCoupe(st, X, R, { kp: 4.6 })}</div>
-      <div class="p-h">2. Détail de calcul des superstructures</div>${stripIn(tabGlobal(X, R))}` +
-      (st.type === "vipp" ? `<div class="p-h qbreak">3. Superstructures à rentrer au bordereau VIPP</div>${stripIn(tabVipp(st, X, R))}` : ""); },
-  clair() { const st = load(); if (st.choose) return ""; const { R } = model(st); return `Superstructures : ${fmt(R.tD.p, 3)} t/ml (min ${fmt(R.tD.mn, 3)}, max ${fmt(R.tD.mx, 3)}).`; },
+  print() { const st = load(); if (st.choose) return ""; const { X, R } = model(st), so = structOf(st), CL = classeOf(st, X), RS = resultsOf(st, X, R);
+    const res = RS.err ? "" : tabRes(st, X, R).replace(/<section class="qpan"><h4>([^<]*)<\/h4>/g, '<div class="p-h">$1</div>').replace(/<\/section>/g, "");
+    return `<div class="p-h">1. Structure porteuse — ${tlab(st)}${st.ouvrage ? " — " + esc(st.ouvrage) : ""}</div><div class="qdraw">${drawCoupe(st, X, R, { bare: true, kp: 4.6 })}</div><div class="qmath">${sumStruct(st)}</div>
+      <div class="p-h">2. Superstructures — coupe type</div><div class="qdraw">${drawCoupe(st, X, R, { kp: 4.6 })}</div>
+      <div class="p-h">Détail de calcul des superstructures</div>${stripIn(tabGlobal(X, R))}` +
+      (st.type === "vipp" ? `<div class="p-h qbreak">Superstructures à rentrer au bordereau VIPP</div>${stripIn(tabVipp(st, X, R))}` : "") +
+      `<div class="p-h qbreak">3. Largeurs et classe du pont</div><div class="qdraw">${drawCoupe(st, X, R, { lanes: CL, kp: 4.6 })}</div>${stripIn(tabClasse(st, X, R).replace(/^[\s\S]*?<div class="qmath" id="qsum">/, '<div class="qmath">').replace(/<fieldset[\s\S]*$/, ""))}
+      <div class="p-h">4. Schéma statique</div><div class="qdraw">${drawLong(statOf(st))}</div>
+      <div class="p-h">5. Résultats</div>${res}`; },
+  clair() { const st = load(); if (st.choose) return ""; const { X, R } = model(st), so = structOf(st), CL = classeOf(st, X); return `Poids propre de la structure : ${fmt(so.g, 3)} t/ml ; superstructures : ${fmt(R.tD.p, 3)} t/ml (min ${fmt(R.tD.mn, 3)}, max ${fmt(R.tD.mx, 3)}) ; pont de ${CL.cl}${CL.cl === 1 ? "re" : "e"} classe, ${CL.nv} voie(s).`; },
   model, DEF, TYPES, expand
 };
 
