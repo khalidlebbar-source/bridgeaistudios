@@ -148,6 +148,25 @@ h1{font-family:'Cormorant Garamond',serif;font-size:24px;font-weight:400;line-he
 /* inputs */
 .in-h{font-size:10px;font-weight:500;color:var(--ink3);letter-spacing:.08em;text-transform:uppercase;margin:7px 0 2px}
 .in-h:first-child{margin-top:0}
+.grid.wide-in{grid-template-columns:minmax(540px,600px) minmax(0,1.1fr) minmax(0,1fr)}
+.in.gridin{display:block;padding:2px 0 3px}
+.grid.wide-in{grid-template-rows:auto 1fr}
+.wide-in #inputs{display:grid;grid-template-columns:1fr 1fr;column-gap:14px;align-content:start}
+.wide-in #inputs > *{grid-column:1/-1}
+.wide-in #inputs > .in:not(.gridin):not(.sel){grid-column:auto;grid-template-columns:1fr 62px 18px}
+.wide-in #inputs .in-h{margin:5px 0 0}
+.in.gridin .gin{gap:1px 3px}
+.in.gridin .gin input,.in.gridin .gin select{height:21px!important}
+.wide-in .in-foot{display:none}
+.gin-l{font-size:12px;color:var(--ink2);margin:2px 0 3px}
+.gin{display:grid;gap:2px 3px;align-items:center}
+.gin .gh{font-size:10px;color:var(--ink3);text-align:center;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.in.gridin .gin input,.in.gridin .gin select{height:23px;border-radius:5px;border:1px solid var(--border);background:var(--bg);padding:0 4px;font-size:11.5px;color:var(--in);font-weight:500;outline:none;width:100%;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.in.gridin .gin input.tt{text-align:left;font-weight:400}
+.in.gridin .gin select{text-align:left;padding:0 1px}
+.gx{border:0;background:none;color:var(--ink3);cursor:pointer;font-size:14px;line-height:1;padding:0}
+.gx:hover{color:var(--in)}
+.gadd{margin-top:4px;border:1px dashed var(--border);background:none;border-radius:5px;font-size:11px;color:var(--ink2);padding:2px 8px;cursor:pointer}
 .in{display:grid;grid-template-columns:1fr 88px 42px;align-items:center;gap:6px;padding:1.5px 0}
 .in label{font-size:12px;color:var(--ink2);line-height:1.25}
 .in label i{font-style:normal;color:var(--ink3);font-size:11px;margin-left:4px}
@@ -260,7 +279,7 @@ table.t td{text-align:right;padding:3px 6px;border-bottom:1px solid #f0ece6}
   #print.dense3 table.p-t .katex{font-size:.94em}#print.dense3 .p-chk{padding:2pt 6pt;font-size:8pt}
 }
 
-@media(max-width:1200px){.grid{grid-template-columns:minmax(260px,300px) 1fr}#c1{grid-row:auto}.kpi{grid-column:1/-1;order:-1}#c3{grid-column:1/-1}}
+@media(max-width:1200px){.grid{grid-template-columns:minmax(260px,300px) 1fr}.grid.wide-in{grid-template-columns:1fr}#c1{grid-row:auto}.kpi{grid-column:1/-1;order:-1}#c3{grid-column:1/-1}}
 @media(max-width:820px){
   body{height:auto;display:block}
   .layout{display:block}
@@ -517,13 +536,20 @@ function open(id, push = true) {
   const sib = (ORDER.includes(cur) ? ORDER : ALL).filter(c => c.cat === cur.cat), k = sib.indexOf(cur), pv = sib[k - 1], nx = sib[k + 1];
   $("#pn").innerHTML = (pv ? `<a href="#${pv.id}" title="${strip(pv.t).replace(/"/g, "")}">‹ Précédente</a>` : "") + (nx ? `<a href="#${nx.id}" title="${strip(nx.t).replace(/"/g, "")}">Suivante ›</a>` : "");
   const saved = ls.get("hb:" + cur.id, {});
-  vals = {}; cur.inputs.forEach(i => { if (i.k) vals[i.k] = saved[i.k] ?? String(i.v); });
+  vals = {}; cur.inputs.forEach(i => { if (i.k) vals[i.k] = saved[i.k] ?? (i.t === "grid" ? JSON.stringify(i.v) : String(i.v)); });
+  $("#grid").classList.toggle("wide-in", !!cur.wideIn);
   $("#cat").innerHTML = cur.cat; $("#cat").style.color = catColor(cur.cat); $("#cat").href = "#r:" + slug(cur.cat); $("#title").innerHTML = tx(cur.t); $("#desc").innerHTML = tx(cur.desc); $("#ref").innerHTML = tx(cur.ref);
   document.title = "HandBag — " + strip(cur.t);
   let h = `<div class="card-t">Données</div>`;
   cur.inputs.forEach(i => {
     if (i.h) { h += `<div class="in-h">${tx(i.h)}</div>`; return; }
     const lab = `<label for="i-${i.k}">${tx(i.l)}${i.s ? ` <i>${M(i.s)}</i>` : ""}</label>`;
+    if (i.t === "grid") { let rows; try { rows = JSON.parse(vals[i.k]); } catch (e) { rows = []; }
+      const cw = i.cols.map(c => c.w || "1fr").join(" ") + " 18px";
+      h += `<div class="in gridin">${i.l ? `<div class="gin-l">${tx(i.l)}</div>` : ""}<div class="gin" style="grid-template-columns:${cw}">${!rows.length ? "" : i.cols.map(c => `<div class="gh" title="${strip(c.l).replace(/"/g, "")}">${tx(c.h || c.l)}</div>`).join("") + "<div></div>"}${
+        rows.map((r, ri) => i.cols.map((c, ci) => c.t === "sel" ? `<select data-g="${i.k}" data-r="${ri}" data-c="${ci}">${c.o.map(([v, l]) => `<option value="${v}" ${String(r[ci] ?? "") === String(v) ? "selected" : ""}>${strip(l)}</option>`).join("")}</select>`
+          : `<input data-g="${i.k}" data-r="${ri}" data-c="${ci}" class="${c.t === "text" ? "tt" : ""}" ${c.t === "text" ? "" : 'inputmode="decimal"'} spellcheck="false" value="${String(r[ci] ?? "").replace(/"/g, "&quot;")}">`).join("") + `<button class="gx" data-gdel="${i.k}" data-r="${ri}" title="Supprimer la ligne">×</button>`).join("")
+      }</div><button class="gadd" data-gadd="${i.k}">+ ligne</button></div>`; return; }
     if (i.t === "sel") h += `<div class="in sel">${lab}<select id="i-${i.k}" data-k="${i.k}">${i.o.map(([v, l]) => `<option value="${v}" ${String(vals[i.k]) === String(v) ? "selected" : ""}>${strip(l)}</option>`).join("")}</select><span></span></div>`;
     else if (i.t === "list" || i.t === "text") h += `<div class="in list${String(vals[i.k]).length <= 13 && i.t === "list" && i.cols === 1 ? " short" : ""}">${lab}<input id="i-${i.k}" data-k="${i.k}" spellcheck="false" value="${String(vals[i.k]).replace(/"/g, "&quot;")}"><span class="u">${i.u || ""}</span></div>`;
     else h += `<div class="in">${lab}<input id="i-${i.k}" data-k="${i.k}" inputmode="decimal" value="${String(vals[i.k]).replace(".", ",")}"><span class="u">${i.u || ""}</span></div>`;
@@ -534,15 +560,25 @@ function open(id, push = true) {
   if (push) history.replaceState(null, "", "#" + cur.id);
   $("main").scrollTop = 0;
 }
+const gridRows = k => { try { return JSON.parse(vals[k]); } catch (e) { return []; } };
 $("#inputs").addEventListener("input", e => {
+  const ge = e.target.closest("[data-g]");
+  if (ge) { const k = ge.dataset.g, rows = gridRows(k); rows[+ge.dataset.r][+ge.dataset.c] = ge.value; vals[k] = JSON.stringify(rows); ls.set("hb:" + cur.id, vals); compute(); return; }
   const el = e.target.closest("[data-k]"); if (!el) return;
   vals[el.dataset.k] = el.value; ls.set("hb:" + cur.id, vals); compute();
+});
+$("#inputs").addEventListener("change", e => { if (e.target.matches("select[data-g]")) e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+$("#inputs").addEventListener("click", e => {
+  const a = e.target.closest("[data-gadd]"), d = e.target.closest("[data-gdel]"); if (!a && !d) return;
+  const k = (a || d).dataset.gadd || (a || d).dataset.gdel, inp = cur.inputs.find(x => x.k === k), rows = gridRows(k);
+  if (a) rows.push(inp.cols.map(c => c.def ?? "")); else rows.splice(+d.dataset.r, 1);
+  vals[k] = JSON.stringify(rows); ls.set("hb:" + cur.id, vals); const sc = $("#inputs").scrollTop; open(cur.id, false); $("#inputs").scrollTop = sc;
 });
 $("#reset").onclick = () => { try { localStorage.removeItem("hb:" + cur.id); } catch (e) {} open(cur.id, false); };
 
 function inputValues() {
   const I = {}; let bad = false;
-  cur.inputs.forEach(i => { if (!i.k) return; if (i.t === "sel" || i.t === "text") { I[i.k] = String(vals[i.k]); return; }
+  cur.inputs.forEach(i => { if (!i.k) return; if (i.t === "grid") { I[i.k] = gridRows(i.k); return; } if (i.t === "sel" || i.t === "text") { I[i.k] = String(vals[i.k]); return; }
     const v = i.t === "list" ? window.HANDBAG.parseList(vals[i.k], i.cols) : parse(vals[i.k]); const el = document.getElementById("i-" + i.k); const nok = v === null || (typeof v === "number" && isNaN(v)); el && el.classList.toggle("bad", nok); bad = bad || nok; I[i.k] = v; });
   return bad ? null : I;
 }
@@ -568,7 +604,7 @@ function compute() {
   const checksC = (r.checks || []).length ? card("Vérifications", `<div class="checks">${r.checks.map(c => `<div class="chk ${c.ok ? "ok" : "ko"}"><span>${tx(c.l)}${c.txt ? " — " + tx(c.txt) : ""}</span><b>${c.ok ? "Vérifié" : "Non vérifié"}</b></div>`).join("")}</div>`) : "";
   const figC = r.fig ? card("Schéma", `<div class="fig">${r.fig}</div>`, "figc") : "";
   const notesC = (r.notes || []).filter(Boolean).length ? card("Remarques", `<div class="notes">${r.notes.filter(Boolean).map(n => `<p>${tx(n)}</p>`).join("")}</div>`) : "";
-  const T = r.tables || [];
+  const T = (r.tables || []).filter(t => !t.printOnly);
   const tblC = T.map((t, i) => card(i === 0 && !stepsC ? "Calcul" : "Tableau", tableHTML(t)));
   // bandeau : synthèse + résultats clés
   const main = (r.steps || []).filter(s => s.r && typeof s.v === "number").slice(0, 5);
@@ -645,7 +681,8 @@ function printPage() {
   if (!last) return;
   const { I, r } = last, h = head(), d = h.date ? new Date(h.date + "T12:00").toLocaleDateString("fr-FR") : "";
   const e = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const inRows = cur.inputs.map(i => i.h ? `<tr><td colspan="3" style="font-weight:500;color:#7a5c1c;padding-top:3pt">${tx(i.h)}</td></tr>` :
+  const gridPrint = i => { const rows = gridRows(i.k); return `<tr><td colspan="3"><div style="font-weight:500;margin-top:2pt">${tx(i.l)}</div><table class="p-t" style="width:100%;font-size:.9em"><thead><tr>${i.cols.map(c => `<th>${tx(c.h || c.l)}</th>`).join("")}</tr></thead><tbody>${rows.map(r => `<tr>${i.cols.map((c, ci) => `<td class="pin" style="text-align:${c.t === "text" ? "left" : "right"}">${e(c.t === "sel" ? strip((c.o.find(o => String(o[0]) === String(r[ci] ?? "")) || [0, r[ci] ?? ""])[1]) : String(r[ci] ?? "").replace(/\./g, ","))}</td>`).join("")}</tr>`).join("")}</tbody></table></td></tr>`; };
+  const inRows = cur.inputs.filter(i => !(i.t === "grid" && cur.gridInTable) && !(i.h && cur.gridInTable && cur.inputs[cur.inputs.indexOf(i) + 1]?.t === "grid")).map(i => i.t === "grid" ? gridPrint(i) : i.h ? `<tr><td colspan="3" style="font-weight:500;color:#7a5c1c;padding-top:3pt">${tx(i.h)}</td></tr>` :
     (i.t === "list" || i.t === "text") && String(vals[i.k]).length > 34 ? `<tr><td colspan="3">${tx(i.l)}${i.s ? ` &nbsp;${M(i.s)}` : ""}${i.u ? ` (${i.u})` : ""}<div class="pin" style="text-align:left;font-size:.92em;line-height:1.3">${tx(i.t === "list" ? String(vals[i.k]).replace(/\./g, ",") : String(vals[i.k]))}</div></td></tr>` :
     `<tr><td>${tx(i.l)}${i.s ? ` &nbsp;${M(i.s)}` : ""}</td><td class="pin">${i.t === "sel" ? strip((i.o.find(o => String(o[0]) === String(vals[i.k])) || [0, vals[i.k]])[1]) : i.t === "text" ? tx(String(vals[i.k])) : i.t === "list" ? tx(String(vals[i.k]).replace(/\./g, ",")) : show(I[i.k], decimals(I[i.k]))}</td><td style="text-align:left">${i.u || ""}</td></tr>`);
   const inputs = inRows.join(""), long = inRows.length > 11, half = Math.ceil(inRows.length / 2);

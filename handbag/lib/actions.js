@@ -6,6 +6,16 @@
 const HB = root.HANDBAG, { PI, sqrt, pow, exp, min, max, abs, L, S, R, C, N, SEL, H, fmt } = HB.DSL;
 const { K, svg, T, P, Rc, Ci, arrow, dim, dimV, plot, range, logRange, gauge, udl, tag } = HB.FIG, KIT = HB.KIT;
 const f2 = (v, d = 2) => fmt(v, d), ln = Math.log;
+/* superstructures : saisie ligne à ligne */
+const { GRID } = HB.DSL;
+const num = t => { t = String(t ?? "").trim().replace(",", "."); return t === "" ? null : Number(t); };
+const kv = t => { const v = num(t); return v === null || isNaN(v) ? null : v; };
+const qlin = (dim, g) => { const d = String(dim ?? "").trim().replace(/,/g, "."), gg = num(g); const ab = d.split(/\s*[x×*]\s*/i).map(Number);
+  const q = ab.length === 2 ? ab[0] * ab[1] : Number(d) || 0; return gg === null || isNaN(gg) ? q : q * gg; };
+const COLS_L = [{ k: "el", l: "Élément", t: "text", w: "1fr" }, { k: "dim", l: "Poids, S ou a×b", h: "P, S ou a×b", t: "text", w: "80px" }, { k: "g", l: "γ (t/m³)", h: "γ", w: "40px" }, { k: "km", l: "k min", w: "44px", def: "0.95" }, { k: "kM", l: "k max", w: "44px", def: "1.05" },
+  { k: "mode", l: "C : concentrée de rive (PBA) ; R : répartie sur la poutre", h: "C/R", t: "sel", o: [["C", "C"], ["R", "R"]], w: "42px", def: "R" }, { k: "y", l: "Position y du CDG (m)", h: "y (m)", w: "52px" }];
+const COLS_S = [{ k: "el", l: "Élément", t: "text", w: "1fr" }, { k: "ep", l: "Épaisseur (m)", h: "ép. (m)", w: "52px" }, { k: "g", l: "γ (t/m³)", h: "γ", w: "40px" }, { k: "km", l: "k min", w: "44px", def: "0.80" }, { k: "kM", l: "k max", w: "44px", def: "1.20" },
+  { k: "y0", l: "Début depuis le bord gauche (m)", h: "début", w: "48px" }, { k: "a", l: "Largeur (m)", h: "largeur", w: "52px" }];
 const ALPHA = { 1: { Q1: 1, Qi: 1, q1: 1, qi: 1.2, qr: 1.2 }, 2: { Q1: 0.9, Qi: 0.8, q1: 0.7, qi: 1, qr: 1 }, 3: { Q1: 0.8, Qi: 0.5, q1: 0.5, qi: 1, qr: 1 }, EN: { Q1: 1, Qi: 1, q1: 1, qi: 1, qr: 1 } };
 const CLASSE = [["1", "1ère classe (AN)"], ["2", "2e classe (AN)"], ["3", "3e classe (AN)"], ["EN", "Valeurs recommandées EN (α = 1)"]];
 function lanes(w) { const n = w < 5.4 ? 1 : w < 6 ? 2 : Math.floor(w / 3), wl = w < 5.4 ? 3 : w < 6 ? w / 2 : 3; return { n, wl, wr: w - n * wl }; }
@@ -172,19 +182,82 @@ HB.add("Actions sur les ponts", [
   fig(I, g, r) { const rr = r.tables[0].rows; return KIT.barsH([{ l: "ELU trafic", v: rr[0][1], u: "", d: 0, c: K.red }, { l: "ELU thermique", v: rr[1][1], u: "", d: 0, c: K.red }, { l: "ELS caract.", v: rr[2][1], u: "", d: 0, c: K.gold }, { l: "ELS fréquent", v: rr[3][1], u: "", d: 0, c: K.blue }, { l: "ELS quasi perm.", v: rr[4][1], u: "", d: 0, c: K.teal }], { title: "Effets combinés (kN·m)", left: 92 }); },
   clair: (I, g) => `Pour le dimensionnement à la rupture, on retient ${f2(g("Eu"), 0)} kN·m ; en service, de ${f2(g("Eq"), 0)} (quasi permanent) à ${f2(g("Ec"), 0)} kN·m (caractéristique).` },
 
-{ id: "act-superstructures", t: "Charges permanentes de superstructures", ref: "NF EN 1991-1-1 — §5.2.3, tableau A.6 ; NF EN 1991-1-1/AN (coefficients min/max)",
-  desc: "Poids des équipements du tablier par mètre linéaire, avec les valeurs minimale et maximale à considérer pour le revêtement et l'étanchéité.",
-  inputs: [N("br", "Largeur revêtue", "m", 10.5, L`b_{rev}`), N("er", "Épaisseur nominale du revêtement", "cm", 8, L`e_{rev}`), N("gr", "Poids volumique de l'enrobé", "kN/m³", 24, L`\gamma_{rev}`),
-    N("ge", "Étanchéité", "kN/m²", 0.3, L`g_{\acute{e}t}`), N("tr", "Trottoirs, longrines (béton)", "kN/m", 12, L`g_{tr}`), N("co", "Corniches (2 côtés)", "kN/m", 6, L`g_{co}`), N("dr", "Dispositifs de retenue et garde-corps", "kN/m", 1.5, L`g_{dr}`),
-    SEL("maj", "Majoration du revêtement", [["1.4/0.8", "+40 % / −20 % (rechargement possible)"], ["1.2/0.8", "±20 % (épaisseur maîtrisée)"]], "1.4/0.8", "")],
+{ id: "act-superstructures", t: "Superstructures : q<sub>sup</sub> global et par poutre (bordereau VIPP)", wideIn: true, gridInTable: true,
+  ref: "Fascicule 61 titre II ; BPEL 91 — valeurs caractéristiques min / max des superstructures ; programme VIPP du SETRA (bordereau QSUP, PBA, DBA)",
+  desc: "Poids des superstructures par mètre de tablier (valeurs probable, minimale et maximale), puis répartition entre les poutres pour le bordereau VIPP : charges concentrées de rive et charge répartie de chaque poutre sur sa zone d'influence.",
+  inputs: [H("Géométrie du tablier"), N("B", "Largeur du tablier", "m", 10.5, "B"), N("n", "Nombre de poutres", "", 4, "n"), N("e", "Entraxe", "m", 3, "e"),
+    N("dg", "Bord G → axe poutre 1", "m", 0.75, L`d_g`), N("lg", "Bord G → bord G de Lc", "m", 2, L`l_g`), N("ld", "Bord D → bord D de Lc", "m", 0.5, L`l_d`),
+    H("A/ Éléments linéaires de rive"),
+    GRID("rg", "Côté gauche — P (t/ml) si γ vide, sinon S (m²/ml) ou a×b (m) ; y : CDG depuis le bord", COLS_L, [["Barrière BN4 + BLE", "0.165", "", "0.95", "1.05", "C", "0"], ["Corniche préfabriquée", "0.22", "2.5", "0.95", "1.05", "C", "0"], ["Mortier de pose corniche", "0.02x0.24", "2.4", "0.95", "1.05", "C", "0.12"], ["Contre-corniche", "0.30x0.41", "2.5", "0.95", "1.05", "C", "0.44"], ["Bordure de trottoir", "0.21x0.14", "2.4", "0.95", "1.05", "R", "1.9"], ["Mortier de pose bordure", "0.02x0.14", "2.4", "0.95", "1.05", "R", "1.9"], ["Béton maigre", "0.26x1.21", "2.4", "0.95", "1.05", "R", "1.2"]]),
+    GRID("rd", "Côté droit (y depuis le bord droit)", COLS_L, [["Longrine de rive", "0.28x0.29", "2.5", "0.95", "1.05", "C", "0.145"], ["Bordure de trottoir", "0.28x0.21", "2.4", "0.95", "1.05", "R", "0.3"], ["Mortier de pose bordure", "0.01x0.21", "2.4", "0.95", "1.05", "R", "0.3"]]),
+    H("B/ Éléments linéaires centraux (y depuis le bord gauche)"), GRID("ce", "", COLS_L, []),
+    H("C/ Éléments de surface — k min vide : max seul ; k max vide : min seul"),
+    GRID("su", "", COLS_S, [["Chape d'étanchéité", "0.005", "2.3", "0.80", "1.20", "0", "10.5"], ["Revêtement + rechargement (min)", "0.06", "2.3", "0.80", "", "2", "8"], ["Revêtement + rechargement (max)", "0.09", "2.3", "", "1.20", "2", "8"]])],
   calc(I) {
-    const [kM, km] = I.maj.split("/").map(Number), rev = I.br * I.er / 100 * I.gr, et = I.br * I.ge, fixe = I.tr + I.co + I.dr, gmax = kM * rev + 1.2 * et + fixe, gmin = km * rev + 0.8 * et + fixe;
-    return { steps: [S("rev", L`g_{rev}`, L`b_{rev}\,e_{rev}\,\gamma_{rev}`, rev, "kN/m", 2), S("et", L`g_{\acute{e}t}\,b`, "", et, "kN/m", 2), S("fixe", L`g_{\acute{e}q}`, L`g_{tr} + g_{co} + g_{dr}`, fixe, "kN/m", 2),
-      R("gmax", L`g_{sup,max}`, L`k_{max}\,g_{rev} + 1{,}2\,g_{\acute{e}t} + g_{\acute{e}q}`, gmax, "kN/m", 2), R("gmin", L`g_{sup,min}`, L`k_{min}\,g_{rev} + 0{,}8\,g_{\acute{e}t} + g_{\acute{e}q}`, gmin, "kN/m", 2), S("gnom", L`g_{sup,nom}`, "", rev + et + fixe, "kN/m", 2)],
-      notes: ["Poids volumiques usuels : enrobé 23 à 24 kN/m³, béton armé 25 kN/m³, asphalte coulé 24 kN/m³. Pour les éléments préfabriqués et les dispositifs de retenue, utiliser les poids du fabricant ; la variabilité est surtout celle du revêtement (§5.2.3 (3))."] };
+    const n = max(1, Math.round(I.n)), B = I.B, xs = Array.from({ length: n }, (_, i) => I.dg + i * I.e);
+    const zb = [0, ...xs.slice(0, -1).map((x, i) => (x + xs[i + 1]) / 2), B];                                  // limites des zones d'influence
+    const zone = y => { for (let i = 0; i < n; i++) if (y <= zb[i + 1] + 1e-9) return i; return n - 1; };
+    const lin = (rows, side) => (rows || []).filter(r => r && String(r[0] || r[1] || "").trim()).map(r => {
+      const w = qlin(r[1], r[2]), km = kv(r[3]), kM = kv(r[4]), y = num(r[6]) || 0;
+      return { el: r[0] || "", dim: String(r[1] ?? ""), g: r[2] ?? "", p: km === null && kM !== null ? 0 : w, mn: km === null ? (kM === null ? w : 0) : w * km, mx: kM === null ? (km === null ? w : 0) : w * kM, km, kM, mode: r[5] === "R" ? "R" : "C", side, yg: side === "d" ? B - y : y, y };
+    });
+    const A = [...lin(I.rg, "g"), ...lin(I.rd, "d")], Ce = lin(I.ce, "c").map(o => Object.assign(o, { mode: "R" }));
+    const Su = (I.su || []).filter(r => r && String(r[0] || r[1] || "").trim()).map(r => {
+      const q = (num(r[1]) || 0) * (num(r[2]) || 0), km = kv(r[3]), kM = kv(r[4]), y0 = num(r[5]) || 0, a = num(r[6]) || 0, w = q * a;
+      return { el: r[0] || "", dim: `${r[1] ?? ""}×${r[6] ?? ""}`, g: r[2] ?? "", mode: "S", y: y0, q, y0, a, km, kM, p: km === null && kM !== null ? 0 : w, mn: km === null ? (kM === null ? w : 0) : w * km, mx: kM === null ? (km === null ? w : 0) : w * kM };
+    });
+    const sum = (l, f) => l.reduce((t, o) => t + o[f], 0);
+    const gA = ["p", "mn", "mx"].map(f => sum(A, f)), gB = ["p", "mn", "mx"].map(f => sum(Ce, f)), gC = ["p", "mn", "mx"].map(f => sum(Su, f)), gD = [0, 1, 2].map(i => gA[i] + gB[i] + gC[i]);
+    /* répartition VIPP */
+    const conc = s => { const l = A.filter(o => o.side === s && o.mode === "C"), mn = sum(l, "mn"), mx = sum(l, "mx"), lc = s === "g" ? I.lg : I.ld, wt = mn > 0 ? "mn" : "mx";
+      const d = sum(l, wt) > 0 ? l.reduce((t, o) => t + o[wt] * (lc - o.y), 0) / sum(l, wt) : 0; return { mn, mx, d }; };
+    const cg = conc("g"), cd = conc("d");
+    const beams = xs.map((x, i) => ({ i, x, z0: zb[i], z1: zb[i + 1], rmn: 0, rmx: 0, smn: 0, smx: 0 }));
+    [...A.filter(o => o.mode === "R"), ...Ce].forEach(o => { const b = beams[zone(o.yg)]; b.rmn += o.mn; b.rmx += o.mx; });
+    Su.forEach(o => beams.forEach(b => { const ov = max(0, min(b.z1, o.y0 + o.a) - max(b.z0, o.y0)), w = o.q * ov;
+      b.smn += o.km === null ? (o.kM === null ? w : 0) : w * o.km; b.smx += o.kM === null ? (o.km === null ? w : 0) : w * o.kM; }));
+    beams.forEach(b => { b.qmn = b.rmn + b.smn; b.qmx = b.rmx + b.smx; });
+    const totMn = cg.mn + cd.mn + sum(beams, "qmn"), totMx = cg.mx + cd.mx + sum(beams, "qmx");
+    const dimTxt = o => String(o.dim).replace(/\./g, ",").replace(/x/gi, "×");
+    const row = o => [o.el + (o.side === "d" ? " (D)" : o.side === "g" ? " (G)" : ""), dimTxt(o), String(o.g).replace(".", ","), o.mode === "S" ? "—" : o.mode, o.y, o.p, o.km ?? "—", o.mn, o.kM ?? "—", o.mx];
+    const sub = (t, g) => [t, "", "", "", "", g[0], "", g[1], "", g[2]], hd = t => [t, "", "", "", "", "", "", "", "", ""];
+    const tab1 = { printOnly: true, title: "Détail des superstructures (t/ml)", head: ["Élément", "P, S, a×b / ép.×larg.", "γ", "C/R", "y (m)", "Probable", "k min", "Min.", "k max", "Max."], d: [0, 0, 0, 3, 3, 2, 3, 2, 3],
+      rows: [hd("A/ Éléments linéaires de rive"), ...A.map(row), sub("Total A", gA), ...(Ce.length ? [hd("B/ Éléments linéaires centraux"), ...Ce.map(row), sub("Total B", gB)] : []),
+        hd("C/ Éléments de surface"), ...Su.map(row), sub("Total C", gC), sub("D/ Total superstructures", gD)] };
+    const tab2 = { title: "Bordereau VIPP — par poutre (t/ml, m)", head: ["", "Zone (m)", "QSUP min", "QSUP max", "PBA min", "PBA max", "DBA"], d: [0, 4, 4, 4, 4, 3],
+      rows: beams.map(b => [`P${b.i + 1}`, `${fmt(b.z0, 2)}–${fmt(b.z1, 2)}`, b.qmn, b.qmx,
+        b.i === 0 ? cg.mn : b.i === n - 1 ? cd.mn : "—", b.i === 0 ? cg.mx : b.i === n - 1 ? cd.mx : "—", b.i === 0 ? cg.d : b.i === n - 1 ? cd.d : "—"]),
+      key: Object.fromEntries(beams.flatMap((b, i) => [["qmn" + (i + 1), [i, 2]], ["qmx" + (i + 1), [i, 3]]])) };
+    if (n === 1) { tab2.rows[0][4] = cg.mn + cd.mn; tab2.rows[0][5] = cg.mx + cd.mx; tab2.rows[0][6] = "—"; }
+    const ok = abs(totMn - gD[1]) < 1e-3 && abs(totMx - gD[2]) < 1e-3;
+    const t3 = g => `${fmt(g[0], 3)} / ${fmt(g[1], 3)} / ${fmt(g[2], 3)}`;
+    return { steps: [S("gA", L`q_A`, "~rive (prob. / min / max)", t3(gA), "t/ml", 0), ...(Ce.length ? [S("gB", L`q_B`, "~centraux", t3(gB), "t/ml", 0)] : []),
+        S("gC", L`q_C`, "~surface", t3(gC), "t/ml", 0),
+        R("qp", L`q_{sup}`, L`q_A + q_B + q_C`, gD[0], "t/ml", 3), R("qmin", L`q_{sup,min}`, L`\sum k_{min}\,q_i`, gD[1], "t/ml", 3), R("qmax", L`q_{sup,max}`, L`\sum k_{max}\,q_i`, gD[2], "t/ml", 3),
+        S("qkN", "", "~min / max en kN/m", `${fmt(gD[1] * 10, 2)} / ${fmt(gD[2] * 10, 2)}`, "kN/m", 0),
+        S("PBAG", L`P_{BAG}`, "~min / max ; $D_{BAG}$", `${fmt(cg.mn, 3)} / ${fmt(cg.mx, 3)} t/ml ; ${fmt(cg.d, 3)} m`, "", 0),
+        S("PBAD", L`P_{BAD}`, "~min / max ; $D_{BAD}$", `${fmt(cd.mn, 3)} / ${fmt(cd.mx, 3)} t/ml ; ${fmt(cd.d, 3)} m`, "", 0)],
+      tables: [tab2, tab1], vals: { totMn, totMx, gD, cg, cd, beams, xs, zb, B, Su },
+      checks: [C("Bordereau (concentrées + réparties) = total", ok, `${fmt(totMn, 3)} / ${fmt(totMx, 3)} t/ml`),
+        C("Charges concentrées hors de Lc ($D_{BA} \\ge 0$)", cg.d >= 0 && cd.d >= 0)],
+      notes: ["C : concentrée de rive, $D_{BA} = \\sum P_i\\,(l - y_i)/\\sum P_i$ depuis le bord de Lc. R : répartie sur la poutre dont la zone contient le CDG (rive : bord → mi-entraxe ; centrale : un entraxe)."] };
   },
-  fig(I, g) { return KIT.barsH([{ l: "revêtement", v: g("rev"), u: "kN/m", c: K.ink }, { l: "étanchéité", v: g("et"), u: "kN/m", c: K.mute }, { l: "équipements", v: g("fixe"), u: "kN/m", c: K.gold }, { l: "total max", v: g("gmax"), u: "kN/m", c: K.red }, { l: "total min", v: g("gmin"), u: "kN/m", c: K.blue }], { title: "Superstructures par mètre de tablier", left: 84 }); },
-  clair: (I, g) => `Les équipements pèsent entre ${f2(g("gmin"), 1)} et ${f2(g("gmax"), 1)} kN par mètre de tablier selon l'épaisseur réelle du revêtement.` },
+  fig(I, g, r) {
+    const v = r.vals; if (!v) return ""; const W = 400, H = 205, m = 22, sc = (W - 2 * m) / v.B, X = y => m + y * sc, top = 70;
+    let s = Rc(X(0), top, v.B * sc, 9, { f: "#e4e1da", c: K.ink, w: 0.8 });
+    v.Su.forEach((o, k) => { if (o.a > 0) s += Rc(X(o.y0), top - 4 - k * 0.5, o.a * sc, 3.5, { f: "#55585f", c: "#55585f", w: 0.3, op: .55 }); });
+    v.xs.forEach(x => { s += Rc(X(x) - 7, top + 9, 14, 52, { f: "#e4e1da", c: K.ink, w: 0.8 }) + Rc(X(x) - 13, top + 57, 26, 8, { f: "#e4e1da", c: K.ink, w: 0.8 }); });
+    v.zb.slice(1, -1).forEach(z => { s += P(`M${X(z)} ${top - 30}V${top + 80}`, { c: K.mute, w: 0.8, dash: "4 3" }); });
+    s += dim(X(I.lg), X(v.B - I.ld), top - 40, `Lc = ${fmt(v.B - I.lg - I.ld, 2)} m`, K.blue);
+    const cc = (x0, d, p, lbl, side) => { const xa = X(x0); return arrow(xa, top - 30, xa, top - 2, K.red, 1.8) + T(xa + side * 4, top - 22, `${lbl} = ${fmt(p, 3)}`, { a: side > 0 ? "start" : "end", s: 10, c: K.red, w: 500 }); };
+    if (v.cg.mx > 0) s += cc(I.lg - v.cg.d, v.cg.d, v.cg.mx, "PBAG", 1);
+    if (v.cd.mx > 0) s += cc(v.B - I.ld + v.cd.d, v.cd.d, v.cd.mx, "PBAD", -1);
+    v.beams.forEach(b => { s += T(X(b.x), top + 80, `P${b.i + 1}`, { a: "middle", s: 10.5, w: 500 }) + T(X(b.x), top + 93, `${fmt(b.qmn, 2)} / ${fmt(b.qmx, 2)}`, { a: "middle", s: 10, c: K.blue }); });
+    s += T(W / 2, H - 4, "t/ml — q répartie par poutre min / max ; zones d'influence en tirets", { a: "middle", s: 9.5, c: K.mute }) + dim(X(0), X(v.B), top + 108, `B = ${fmt(v.B, 2)} m`);
+    return svg(W, H, s);
+  },
+  clair: (I, g, r) => { const v = r.vals; return v ? `Superstructures : ${fmt(v.gD[0], 2)} t/ml (${fmt(v.gD[1], 2)} à ${fmt(v.gD[2], 2)}). Bordereau VIPP : rives ${fmt(v.cg.mx, 2)} et ${fmt(v.cd.mx, 2)} t/ml, poutres ${fmt(Math.min(...v.beams.map(b => b.qmx)), 2)} à ${fmt(Math.max(...v.beams.map(b => b.qmx)), 2)} t/ml (max).` : ""; } },
+
 
 { id: "act-choc", t: "Chocs de véhicules sur les piles", ref: "NF EN 1991-1-7 — §4.3.1, tableau 4.1 (valeurs recommandées), figure 4.2",
   desc: "Forces statiques équivalentes de choc d'un véhicule routier sur un appui situé en bordure de chaussée.",
