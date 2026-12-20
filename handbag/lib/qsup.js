@@ -450,7 +450,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qbar{display:flex;align-items:center;gap:8px;margin:0 0 6px}
 .qbar button{border:1px solid var(--border);background:var(--white);border-radius:8px;padding:5px 14px;font:inherit;font-size:12.5px;color:var(--ink2);cursor:pointer}
 .qbar button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
-.qbar .qtype{font-weight:600;font-size:13px;margin-right:4px}.qbar button.qlink{border:0;background:none;color:var(--ink3);text-decoration:underline;padding:0 4px}
+.qbar .qtysel{font-family:inherit;font-size:13px;font-weight:600;margin-right:6px;padding:5px 8px;border:1px solid #d8d2c4;border-radius:8px;background:#fff;cursor:pointer}.qbar .qtype{font-weight:600;font-size:13px;margin-right:4px}.qbar button.qlink{border:0;background:none;color:var(--ink3);text-decoration:underline;padding:0 4px}
 .qchoose{background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(45,107,228,.14),transparent 70%),#0c0e14;border-radius:16px;padding:22px 24px 24px;color:#fff}
 .qch-h{font-family:'Cormorant Garamond',Georgia,serif;font-size:30px;line-height:1.1}.qch-p{font-size:12.5px;color:#8892a4;margin:6px 0 16px;max-width:640px;line-height:1.55}
 .qcards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
@@ -656,7 +656,7 @@ function editorSVG(st) {
 }
 function tabDraw(st, X, R) {
   const d = DRW(st), sel = d.sel && d.cs[d.sel[0]] ? d.cs[d.sel[0]].pts[d.sel[1]] : null, so = structOf(st), sc = drawSec(st);
-  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée", dxf: "Section importée (DXF)" };
+  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée" };
   const mode = d.mode || "edit", btn = (k, l, on) => `<button type="button" data-ed="${k}" class="qedb${on ? " on" : ""}">${l}</button>`;
   const tools = `<div class="qedt">${btn("edit", "Modifier", mode === "edit")}${btn("add", "+ Contour béton", mode === "add")}${btn("hole", "+ Évidement", mode === "hole")}${btn("delv", "Supprimer le sommet")}${btn("delc", "Supprimer le contour")}${btn("reset", "Repartir du type…")}
     <span class="qedg">Grille <select data-edg="1">${["0.01", "0.05", "0.10", "0.25"].map(v => `<option value="${v}"${d.grid === v ? " selected" : ""}>${fmt(+v, 2)} m</option>`).join("")}</select></span></div>`;
@@ -823,7 +823,7 @@ function edPanel(st) {
   if (sel === "dalle") { const c = DRV(st), G = drGeom(st), f = c.FORME, enc = f <= 2, bomb = f === 1 || f === 3;
     const TH = (e, b) => `<path d="${b ? "M2 6 L32 4.4 L62 6" : "M2 5 L62 5"} ${e ? "L62 9 L48 10 L44 17 L20 17 L16 10 L2 9" : "L62 9 L46 17 L18 17 L2 9"} Z" class="ih"/>`;
     const I = (k, code, l, u) => fbox("dr." + k, code, l, u, IN("dr." + k, String(c[k])));
-    const fl = [I("H1", "H1", "Épaisseur au bord", "m"), ...(enc ? [I("H2", "H2", "Surépaisseur sous l'encorbellement", "m")] : []), I("H3", "H3", "Hauteur du flanc", "m"),
+    const fl = [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", st.deck.B)), I("H1", "H1", "Épaisseur au bord", "m"), ...(enc ? [I("H2", "H2", "Surépaisseur sous l'encorbellement", "m")] : []), I("H3", "H3", "Hauteur du flanc", "m"),
       ...(bomb ? [I("PENTE", "Pente", "Dévers en toit de l'extrados", "%")] : []), ...(enc ? [I("E1", "E1", "Largeur de l'encorbellement", "m")] : []), I("E2", "E2", "Projection du flanc", "m"),
       fbox("", "N", "Largeur de l'intrados (B − 2(E1+E2))", "m", `<input class="qi qcalc" data-calc="drN" value="${fmt(G.N, 3)}" readonly tabindex="-1">`)].join("");
     const A = G.A7, eq = `<div class="qmath qsm" id="qdreq">${KX(`\\text{HDALLE}_1 = ${fmt(A.HDALLE1, 3)} \\quad \\text{HDALLE}_2 = ${fmt(A.HDALLE2, 3)} \\quad \\text{HDALLE}_3 = ${fmt(A.HDALLE3, 3)}`, 1)}${KX(`\\text{EDALLE}_1 = ${fmt(A.EDALLE1, 3)} \\quad \\text{EDALLE}_2 = ${fmt(A.EDALLE2, 3)} \\quad \\text{EDALLE}_3 = ${fmt(A.EDALLE3, 3)}`, 1)}</div>`;
@@ -832,9 +832,12 @@ function edPanel(st) {
   return "";
 }
 const edFig = st => { const pt = st.pt || "m", bp = BM(st); return pt === "m" ? drawBeam(st, 0, "COUPE MINCE (SECTION COURANTE)") : pt === "e" ? drawBeam(st, nb(bp.epam) || 0, "COUPE ÉPAISSE (SUR APPUI)") : pt === "l" ? drawElev(st) : drawEnt(st); };
+const TYSEL = st => { const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
+  return `<select class="qtysel" data-ty="1" title="Type de tablier">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`; };
+const PD = st => { const P_ = st.pond || {}; return { sup: nb(P_.sup) ?? 1.02, inf: nb(P_.inf) ?? 0.98, s: P_.sup ?? "1.02", i: P_.inf ?? "0.98" }; };
 function tabStruct(st, X, R) {
   const so = structOf(st), D = st.deck, vipp = st.type === "vipp", ppba = st.type === "ppba";
-  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée", dxf: "Section importée (DXF)" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
+  const TY = { vipp: "Poutres VIPP", ppba: "Poutres PPBA", psida: "Dalle PSIDA", psidp: "Dalle PSIDP", draw: "Section dessinée" }, cur = st.type === "psid" ? (st.sub === "p" ? "psidp" : "psida") : st.type;
   const dx = st.dxf, layers = dx ? [...new Set(dx.raw.polys.map(q => q.layer))] : [];
   if (st.type === "draw") return tabDraw(st, X, R);
   if (st.type === "dxf" && dx) { const f2 = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
@@ -846,18 +849,18 @@ function tabStruct(st, X, R) {
     return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — coupe importée</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
       <section class="qpan qres1"><h4>Caractéristiques de la section</h4><div id="qsum">${sumStruct(st)}</div></section></div>
       <fieldset class="qfs"><legend>Coupe DXF de la structure porteuse</legend><div class="qfields">${f2}</div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`; }
-  const f = [fbox("", "TYPE", "Type de tablier", "", `<select class="qi qs" data-ty="1">${Object.entries(TY).map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`),
-    fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
+  const pd = PD(st), f = [...(st.type === "psid" ? [] : [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B))]),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`)] : []),
     fbox("deck.gb", "γb", "Poids volumique du béton", "t/m³", IN("deck.gb", String(so.gb))),
-    `<label class="qf"><span><code>DXF</code>Ou importer ta coupe AutoCAD</span><button type="button" class="qi qdxb" data-dxfbtn="1">Importer un DXF…</button></label>`].join("");
+    fbox("pond.sup", "PONDSUP", "Pondération supérieure du poids propre", "", IN("pond.sup", pd.s)), fbox("pond.inf", "PONDINF", "Pondération inférieure du poids propre", "", IN("pond.inf", pd.i))].join("");
+  if (st.type === "psid" && st.sel1 === undefined) st.sel1 = "dalle";   // la dalle s'ouvre directement (B et cotes)
   const sel = st.sel1 && ((st.sel1 === "dalle") === (st.type === "psid")) ? st.sel1 : null; st.sel1 = sel;
   const hint = st.type === "psid" ? "Clique sur la dalle pour choisir son type et ses cotes." : "Clique sur l'hourdis (bombement, dévers) ou sur une poutre (coupes mince, épaisse, longitudinale, entretoises).";
   return `<div class="qs1"><section class="qpan"><h4>Structure porteuse — clique sur un élément du dessin</h4><div class="qfig qown qclk${sel ? " sel-" + sel : ""}" id="qdraw">${drawCoupe(st, X, R, { bare: true })}</div></section>
     <section class="qpan qres1">${sel ? `<div class="qinsp">${edPanel(st)}</div>` : `<h4>Poids propre de la structure</h4><p class="qhint">${hint}</p>`}<div id="qsum" class="${sel ? "qsumc" : ""}">${sumStruct(st)}</div></section></div>
-    <fieldset class="qfs"><legend>Profil du tablier</legend><div class="qfields">${f}</div></fieldset><input type="file" id="qdxf" accept=".dxf" hidden>`;
+    <fieldset class="qfs"><legend>${st.type === "psid" ? "Poids volumique et pondérations" : "Profil du tablier"}</legend><div class="qfields">${f}</div></fieldset>`;
 }
-const sumStruct = st => { const so = structOf(st), PL = ppLoads(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}</div>
+const sumStruct = st => { const so = structOf(st), PL = ppLoads(st); return `<div class="qmath">${KX(`A = ${fmt(so.A, 3)}\\ \\text{m}^2 \\qquad v = ${fmt(so.v, 3)}\\ \\text{m} \\qquad I_G = ${fmt(so.IG, 4)}\\ \\text{m}^4`, 1)}${KX(`g_0 = A \\cdot \\gamma_b = ${fmt(so.A, 3)} \\times ${fmt(so.gb, 2)} = \\mathbf{${fmt(so.g, 3)}}\\ \\text{t/ml}`, 1)}${(() => { const pd = PD(st); return KX(`g_{max} = ${fmt(pd.sup, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.sup * so.g, 3)}}\\ \\text{t/ml} \\qquad g_{min} = ${fmt(pd.inf, 2)} \\times ${fmt(so.g, 3)} = \\mathbf{${fmt(pd.inf * so.g, 3)}}\\ \\text{t/ml}`, 1); })()}</div>
   <p class="qnote">v : distance du centre de gravité à la fibre supérieure ; I<sub>G</sub> : inertie de flexion. Section béton${st.type === "draw" ? " de la section dessinée (évidements déduits)." : st.type === "dxf" ? " de la coupe importée (évidements et conduits déduits)." : st.type === "vipp" || st.type === "ppba" ? " : hourdis + " + so.n + " poutres, section courante (prédalles non comprises)." : st.sub === "p" ? " : dalle, conduits déduits." : " : dalle."}</p>${PL.beams ? `<div class="qmath qsm">${KX(`A_{appui} = ${fmt(PL.Ab, 3)}\\ \\text{m}^2 \\Rightarrow \\Delta g = (A_{appui} - A)\\,\\gamma_b = ${fmt(PL.dq, 3)}\\ \\text{t/ml}`, 1)}${KX(`P_{about} = A_{appui}\\,\\gamma_b \\cdot \\text{ABOUT} = ${fmt(PL.Wab, 2)}\\ \\text{t} \\qquad P_{ent.\\,about} = ${fmt(PL.Wa, 2)}\\ \\text{t} \\qquad P_{ent.\\,int} = ${fmt(PL.Wi, 2)}\\ \\text{t}`, 1)}</div>
   <p class="qnote">Δg : sur LONGOUS depuis chaque appui (${PL.lin ? "plein sur EPAM/2 puis linéaire" : "brusque"}) ; P<sub>about</sub> et entretoises d'about : à l'aplomb des appuis ; ${PL.nInt} entretoise(s) intermédiaire(s) par travée, également réparties. Pris en compte à l'étape 5.</p>` : ""}`; };
 function tabClasse(st, X, R) {
@@ -948,7 +951,7 @@ const page = {
     const { X, R } = model(st), step = { s: 1, c: 2, g: 2, v: 2, l: 3, m: 4, r: 5 }[st.tab] || 1;
     const STEPS = [["s", "Structure porteuse"], ["c", "Superstructures"], ["l", "Largeurs et classe"], ["m", "Schéma statique"], ["r", "Résultats"]];
     const sub2 = step === 2 ? `<span class="qsub2">${[["c", "Coupe"], ["g", "Détail Q<sub>sup</sub>"], ...(vipp ? [["v", "Par poutre"]] : [])].map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}</span>` : "";
-    el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${STEPS.map(([k, l], i) => `<button data-tab="${k}" class="qstp${step === i + 1 ? " on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}${sub2}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
+    el.innerHTML = `<div class="qbar">${TYSEL(st)}${STEPS.map(([k, l], i) => `<button data-tab="${k}" class="qstp${step === i + 1 ? " on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}${sub2}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
       <div class="qsheet">${st.tab === "s" ? tabStruct(st, X, R) : st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : st.tab === "v" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}` : st.tab === "l" ? tabClasse(st, X, R) : st.tab === "m" ? tabStat(st) : tabRes(st, X, R)}</div>`;
     fit(el);
     if (st.tab === "s" && st.type === "draw") bindEditor(el, st, () => { const sc = drawSec(st); if (sc.B > 0) st.deck.B = String(+sc.B.toFixed(3)); save(st); }, () => rerender());
