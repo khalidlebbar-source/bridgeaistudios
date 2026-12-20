@@ -322,6 +322,15 @@ function drawCoupe(st, X, R, opt = {}) {
     const ch = [0, ...xs, B]; for (let k = 0; k < ch.length - 1; k++) dim([ch[k], -h], [ch[k + 1], -h], "h", -9, SCH ? (k === 0 ? "EEXTG" : k === ch.length - 2 ? "EEXTD" : "ENTRAPOUT") : f2(ch[k + 1] - ch[k]), k === 0 ? "l" : undefined); }
   if (opt.bare) { dim([0, 0.1], [B, 0.1], "h", 6, "B = " + f2(B)); if (st.type !== "vipp" && st.type !== "psid") DK.xs.forEach((x, i) => text([x, -h - 0.12], "P" + (i + 1), { dy: 3.2, ht: 2.6 }));
     const yo_ = yoOf(st); if (yo_) { shearScene(P, yo_); if (st.type !== "psid") { const hd = HD(st); text([yo_.xf ?? B / 2, 0.12], hd.prof === "bomb" ? `bombement ${fmt(nb(hd.p) ?? 2.5, 1)} %` : `dévers ${fmt(nb(hd.p) ?? 2.5, 1)} %`, { ht: 2.4, dy: 0 }); } else text([B / 2, 0.15], `bombement ${fmt(drGeom(st).p * 100, 2)} %`, { ht: 2.4, dy: 0 }); }
+    if (st.type === "psid") { const G = drGeom(st), b = G.bomb, yI = -G.H, yE = -b - G.H1;   // cotations de la dalle réelle
+      const mm = B * 1.3 / 133, ch = G.enc ? [0, G.E1, G.E1 + G.E2] : [0, G.E2], lb = G.enc ? ["E1", "E2"] : ["E2"];   // encorbellement à gauche (coupe symétrique), intrados N sur une 2e ligne
+      for (let k = 0; k < ch.length - 1; k++) if (ch[k + 1] - ch[k] > 1e-3) dim([ch[k], yI], [ch[k + 1], yI], "h", -7, `${lb[k]} = ${f2(ch[k + 1] - ch[k])}`);
+      if (G.N > 1e-3) dim([G.E1 + G.E2, yI], [B - G.E1 - G.E2, yI], "h", -14, `N = ${f2(G.N)}`);
+      const vv = [[-b, yE, "H1"], ...(G.enc && G.H2 > 1e-3 ? [[yE, yE - G.H2, "H2"]] : []), [yE - G.H2, yI, "H3"]].filter(r => abs(r[0] - r[1]) > 1e-3);
+      const xd = -5 * mm, gap = 3.6 * mm; let yl = vv.map(r => (r[0] + r[1]) / 2);   // étiquettes horizontales écartées, reliées par un trait de rappel
+      for (let k = 1; k < yl.length; k++) yl[k] = Math.min(yl[k], yl[k - 1] - gap); const sh_ = (vv.reduce((a, r) => a + (r[0] + r[1]) / 2, 0) - yl.reduce((a, y) => a + y, 0)) / yl.length; yl = yl.map(y => y + sh_);
+      vv.forEach(([y1, y2, l], k) => { dim([0, y2], [0, y1], "v", -5, ""); const ym = (y1 + y2) / 2; line([xd, ym], [xd - 2 * mm, yl[k]], "lead"); line([xd - 2 * mm, yl[k]], [xd - 3 * mm, yl[k]], "lead"); text([xd - 3.4 * mm, yl[k]], `${l} = ${f2(abs(y1 - y2))}`, { anchor: "end", ht: 2.4, dy: -0.8 }); });
+      dim([B, yI], [B, 0], "v", 6, `H = ${f2(G.H)}`); }
     return C.toSVG({ P }, { width: 1000, kp: opt.kp || 7.5, pad: 8, id: "qb", dims: true }); }
   mark("deck", [[0, 0], [B, 0], [B, -h], [0, -h]]);
   /* ── chape et revêtement (ép. max, trait pointillé : ép. min) ── */
