@@ -453,7 +453,10 @@ const CSS = `
 .qbar .qstp{display:inline-flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}.qbar .qstp i{width:18px;height:18px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:10.5px;color:var(--ink3)}
 .qbar .qstp.on i{background:var(--gold);border-color:var(--gold);color:#fff}.qbar .qstp.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .qsub2{display:inline-flex;gap:4px;margin-left:8px;padding-left:10px;border-left:1px solid var(--border)}.qbar .qsub2 button{padding:3px 10px;font-size:12px}.qbar .qsub2 button.on{background:var(--gold-bg);color:var(--ink);border-color:var(--gold)}
-.qs1{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:10px}.qs3{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:10px}.qs5{display:grid;grid-template-columns:1fr;gap:10px}
+.qs1{display:grid;grid-template-columns:1.6fr 1fr;gap:12px;margin-bottom:10px}.qs3{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;margin-bottom:10px}.qs5{display:grid;grid-template-columns:1fr;gap:10px}.qrvw{position:relative;padding-bottom:4px}.qrvw svg{display:block;width:100%}.qrcs{position:relative;height:var(--qrh,330px)}
+.qrc{position:absolute;top:2px;transform:translateX(-50%);border:1px solid #ece4cf;border-radius:8px;background:#fff;padding:3px 5px 4px;font-size:10.5px;box-shadow:0 1px 3px rgba(0,0,0,.04)}
+.qrc>b{display:block;text-align:center;font-size:11.5px;color:var(--gold);margin-bottom:1px}.qrc table{width:100%;border-collapse:collapse}.qrc th.qrs{text-align:center;font-size:9px;color:var(--gold);border-bottom:1px solid #ece4cf}.qrc th{font-weight:500;color:var(--ink3);font-size:9.5px;text-align:right;padding:0 2px}
+.qrc td{padding:1px 2px;text-align:right;font-variant-numeric:tabular-nums;color:var(--ink2);white-space:nowrap}.qrc td:first-child{text-align:left;color:var(--ink);padding-right:5px}.qrc tr.qrt td{border-top:1px solid #d9cfb4;font-weight:700;color:var(--ink)}
 .qs1 .qfig svg,.qs3 .qfig svg{max-height:calc(100vh - 430px)}.qlong{min-height:170px}.qlong svg{max-height:calc(100vh - 330px);width:100%}
 .qmath{font-size:13px;line-height:1.2}.qmath .katex-display{margin:6px 0;text-align:left}.qmath .katex-display>.katex{text-align:left}.qsm{font-size:12px}
 .qres5 td,.qres5 th{text-align:right;white-space:nowrap}.qres5 th.ql,.qres5 td.qtx{text-align:left}.qres5 td.qmx{background:#fdf3dc}
@@ -788,8 +791,8 @@ function resultsOf(st, X, R) {
     const RG = PT.fixe(S, Ls.flatMap((L, i) => spanLoads(PL, L, Ls.slice(0, i).reduce((a, b) => a + b, 0)))).appuis.map(a => a.R / 10), RQp = fx(qs.p), RQn = fx(qs.mn), RQx = fx(qs.mx), gm = Ls.reduce((t, L) => { const W = spanWeight(PL, L); return t + W.g0L + W.ame + W.about + W.ent + qs.p * L; }, 0) / Ls.reduce((a, b) => a + b, 0), MB = PT.mobile(S, Object.assign({}, cfg, { g: gm * 10 }), mods), LI = PT.lignes(S);
     const co = MB.co, wq = (+(nb(lt.ps) ?? 0.15)) * 10 * CL.wtr;
     S.app.forEach((a, j) => { const gk = k0 + j, side = SG.groups.length > 1 && gk > 0 && gk < SG.n ? (j === 0 ? " d" : j === Ls.length ? " g" : "") : "";
-      const trv = wq > 0 ? PT.envRepartie(LI.app[j].R, wq).max.v / 10 : 0, q = {}; mods.forEach(m => q[m] = MB.res[m].app[j].R.max / 10);
-      lines.push({ name: apName(gk, SG.n) + side, G: RG[j], Qp: RQp[j], Qn: RQn[j], Qx: RQx[j], q, tr: trv }); });
+      const et = wq > 0 ? PT.envRepartie(LI.app[j].R, wq) : null, trv = et ? et.max.v / 10 : 0, trn = et ? Math.min(0, et.min.v / 10) : 0, q = {}, qn = {}; mods.forEach(m => { q[m] = MB.res[m].app[j].R.max / 10; qn[m] = Math.min(0, MB.res[m].app[j].R.min / 10); });
+      lines.push({ name: apName(gk, SG.n) + side, x: Ls.slice(0, j).reduce((a, b) => a + b, 0) + SG.L.slice(0, k0).reduce((a, b) => a + b, 0), side: side.trim(), G: RG[j], Qp: RQp[j], Qn: RQn[j], Qx: RQx[j], q, qn, tr: trv, trn }); });
     Ls.forEach((L, i) => { const ax = [{ d: 0, P: 6 }, { d: 4.5, P: 12 }, { d: 6, P: 12 }, { d: 10.5, P: 6 }, { d: 15, P: 12 }, { d: 16.5, P: 12 }], mx = (a, L) => Math.max(...a.map(x => a.filter(y => y.d >= x.d - 1e-9 && y.d <= x.d + L + 1e-9).reduce((t, y) => t + y.P, 0)));
       const W = spanWeight(PL, L), G = W.g0L + W.ame + W.about + W.ent + qs.p * L, SBc = co.bc * co.nf * mx(ax, L), SBt = co.bt * co.nt * mx([{ d: 0, P: 16 }, { d: 1.35, P: 16 }], L);
       spans.push({ i: k0 + i, L, W, G, SBc, dBc: co.deltas.BC[i], SBt, dBt: co.deltas.BT[i], dMc: co.deltas.MC120[i], d: { MC80: co.deltas.MC80[i], MC120: co.deltas.MC120[i], ME80: co.deltas.ME80 ? co.deltas.ME80[i] : 1, ME120: co.deltas.ME120 ? co.deltas.ME120[i] : 1 } }); });
@@ -994,12 +997,27 @@ function tabRes(st, X, R) {
   const cols = RS.mods.map(k => [k, CHG.find(c => c[0] === k)[1] + (["AL", "CD", "CE"].includes(k) ? "" : "×δ")]);
   const t2 = `<table class="qtab qres5"><thead><tr class="qh2"><th class="ql">Appui</th><th>G<sub>0</sub></th><th>Q<sub>sup</sub> min</th><th>Q<sub>sup</sub> max</th><th>G max</th>${cols.map(c => `<th>${c[1]}</th>`).join("")}<th>Trottoirs</th><th>Q max</th></tr></thead><tbody>
     ${RS.lines.map(l => { const qm = Math.max(...cols.map(c => l.q[c[0]])); return `<tr><td class="qtx"><b>${l.name}</b></td><td class="qo">${f2_(l.G)}</td><td class="qo">${f2_(l.Qn)}</td><td class="qo">${f2_(l.Qx)}</td><td class="qo"><b>${f2_(l.G + l.Qx)}</b></td>${cols.map(c => `<td class="qo${l.q[c[0]] === qm ? " qmx" : ""}">${f2_(l.q[c[0]])}</td>`).join("")}<td class="qo">${f2_(l.tr)}</td><td class="qo"><b>${f2_(qm + l.tr)}</b></td></tr>`; }).join("")}</tbody></table>`;
-  const co = RS.co;
+  const co = RS.co, pd = PD(st), Lt = RS.SG.L.reduce((a, b) => a + b, 0), W = 1000, pad = 70, sc = (W - 2 * pad) / Lt, X0 = x => pad + x * sc;
+  const joints = new Set(); { let a = 0; RS.SG.groups.forEach(g => { a += g; if (a < RS.SG.n) joints.add(a); }); }
+  const sx = [0]; RS.SG.L.forEach(L => sx.push(sx[sx.length - 1] + L));
+  let ev = ""; RS.SG.L.forEach((L, i) => { const a = X0(sx[i]), b = X0(sx[i + 1]), ga = i === 0 || joints.has(i) ? 3 : 0, gb = i === RS.SG.n - 1 || joints.has(i + 1) ? 3 : 0;
+    ev += `<rect x="${a + ga}" y="22" width="${b - a - ga - gb}" height="9" fill="url(#qrh)" stroke="#1a1a1a" stroke-width=".8"/><text x="${(a + b) / 2}" y="14" text-anchor="middle" font-size="10.5" fill="#555">T${i + 1} — ${fmt(L, 2)} m</text>`; });
+  sx.forEach((x, k) => { const t = c => `<path d="M${c} 31l-5 9h10z" fill="#fff" stroke="#1a1a1a" stroke-width=".7"/>`; ev += joints.has(k) ? t(X0(x) - 4) + t(X0(x) + 4) : t(X0(x)); });
+  const sp = Math.min(...RS.SG.L) * sc;
+  const rows = [["G", l => l.G * pd.inf, l => l.G * pd.sup], ["Q<sub>sup</sub>", l => l.Qn, l => l.Qx],
+    ...RS.mods.map(k => [CHG.find(c => c[0] === k)[1] + (["AL", "CD", "CE"].includes(k) ? "" : "×δ"), l => l.qn[k], l => l.q[k]]), ...(RS.lines.some(l => l.tr > 0) ? [["Trottoirs", l => l.trn, l => l.tr]] : [])];
+  const tot = l => { const mx = RS.mods.length ? Math.max(...RS.mods.map(k => l.q[k])) : 0, mn = RS.mods.length ? Math.min(...RS.mods.map(k => l.qn[k])) : 0; return [l.G * pd.inf + l.Qn + mn + l.trn, l.G * pd.sup + l.Qx + mx + l.tr]; };
+  const grp = []; RS.lines.forEach(l => { const g = grp.find(o => Math.abs(o.x - l.x) < 1e-6); if (g) g.ls.push(l); else grp.push({ x: l.x, ls: [l] }); });   // appui à deux lignes d'appareils (joint) : une seule étiquette, colonnes g / d
+  const cards = grp.map(g => { const two = g.ls.length > 1, cw = Math.max(two ? 150 : 100, Math.min(two ? 250 : 160, sp - 10)), nm = g.ls[0].name.replace(/ [gd]$/, "");
+    const cell = (l, f) => `<td>${f2_(f(l))}</td>`, hd = two ? `<tr><th></th>${g.ls.map(l => `<th colspan="2" class="qrs">${l.side === "g" ? "côté gauche" : "côté droit"}</th>`).join("")}</tr>` : "";
+    return `<div class="qrc" style="left:${(X0(g.x) / W * 100).toFixed(3)}%;width:${cw}px"><b>${nm}</b><table><thead>${hd}<tr><th></th>${g.ls.map(() => "<th>min</th><th>max</th>").join("")}</tr></thead><tbody>
+      ${rows.map(r => `<tr><td>${r[0]}</td>${g.ls.map(l => cell(l, r[1]) + cell(l, r[2])).join("")}</tr>`).join("")}<tr class="qrt"><td>Total</td>${g.ls.map(l => { const T = tot(l); return `<td>${f2_(T[0])}</td><td>${f2_(T[1])}</td>`; }).join("")}</tr></tbody></table></div>`; }).join("");
+  const vis = `<section class="qpan qrv"><h4>Réactions d'appui par ligne — valeurs caractéristiques (t)</h4><div class="qrvw"><svg viewBox="0 0 ${W} 44" xmlns="http://www.w3.org/2000/svg" font-family="Arial,sans-serif"><defs><pattern id="qrh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#b5b5b5" stroke-width=".7"/></pattern></defs>${ev}</svg><div class="qrcs" style="--qrh:${(rows.length + 1) * 18 + 60}px">${cards}</div></div>
+    <p class="qnote">G : structure porteuse pondérée (${fmt(pd.inf, 2)} / ${fmt(pd.sup, 2)}) ; Q<sub>sup</sub> min / max ; charges d'exploitation par lignes d'influence, majorées par δ sauf A(l) et convois D, E ; min : soulèvement éventuel (0 si aucun). Total max = G max + Q<sub>sup</sub> max + charge routière la plus défavorable + trottoirs.</p></section>`;
   return `<div class="qs5"><section class="qpan"><h4>Poids des travées et majoration dynamique (art. 5.5)</h4>${t1}
       <div class="qmath qsm">${KX(`\\delta = 1 + \\dfrac{0{,}4}{1 + 0{,}2\\,L} + \\dfrac{0{,}6}{1 + 4\\,G/S}`, 1)}</div>
       <p class="qnote">Pont de ${RS.CL.cl}${RS.CL.cl === 1 ? "re" : "e"} classe, ${co.nv} voie(s) de ${f3_(co.vlarg)} m : a<sub>1</sub> = ${f2_(co.a1)}, a<sub>2</sub> = ${f3_(co.a2)}, Bc : ${co.nf} file(s), b<sub>c</sub> = ${f2_(co.bc)}${bt ? `, Bt : ${co.nt} tandem(s), b<sub>t</sub> = ${f2_(co.bt)}` : ""}. S = charge B maximale placée sur la travée (b<sub>c</sub> ou b<sub>t</sub> compris).</p></section>
-    <section class="qpan"><h4>Réactions d'appui par ligne d'appareils (t) — valeurs caractéristiques</h4>${t2}
-      <p class="qnote">G<sub>0</sub> : structure porteuse. Charges d'exploitation par lignes d'influence (A(l) sur les lobes les plus défavorables, convois Bc à 2 camions par file), majorées par δ (le plus grand des travées adjacentes). ${RS.SG.groups.length > 1 ? "« g » / « d » : lignes d'appareils à gauche / à droite du joint." : ""} Q max = max des systèmes + trottoirs.</p></section></div>`;
+    ${vis}</div>`;
 }
 const KEY = "hb:act-superstructures:v3";
 /* pas de défilement : la feuille est réduite pour tenir dans la hauteur de l'écran */
