@@ -39,7 +39,9 @@ function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, 
 function expand(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = v(D.B), BM = beamsOf(D), n = BM.n, e = BM.e;
   const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, wc = S.cor === "none" ? 0 : v(S.corL), wcc = v(S.ccL), wbm = S.tr === "1" ? v(S.bmL) : 0, wbd = S.tr === "1" ? v(S.bdL) : 0;
-    const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}; rows.push(Object.assign(E(n, P, Sx, a, b, g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), { gen: key(k) })); };
+    const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
+      if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
+      rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
     if (S.ret !== "none") R("ret", RET[S.ret][0], S.ret === "gba" ? "" : S.retP, S.ret === "gba" ? S.retP : "", "", "", S.ret === "gba" ? "2.5" : "", true, 0);
     if (S.cor !== "none") { R("cor", S.cor === "pre" ? "Corniche préfabriquée" : "Corniche coulée en place", "", S.corS, "", "", "2.5", true, 0); if (v(S.morE) > 0) R("mor", "Mortier de pose", "", "", S.morE, S.corL, "2.4", true, wc / 2); }
     if (wcc > 0) R("cc", S.cor === "none" ? "Contre corniche (longrine)" : "Contre corniche", "", "", S.ccH, S.ccL, "2.5", true, wc + wcc / 2);
@@ -48,10 +50,10 @@ function expand(st) {
     return { rows, lc: wc + wcc + wbm + wbd, wc, wcc, wbm, wbd };
   };
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
-  const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep" })];
+  const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep", gp: "gg.c_sep" }, (st.gg || {}).c_sep != null ? { g: st.gg.c_sep } : {})];
   const sf = st.surf, kk = k => st.kk[k] || {};
-  const su = [Object.assign(E("Chape d'étanchéité", "", "", String(B), sf.chE, sf.chG, kk("s_ch").km ?? "0.80", kk("s_ch").kM ?? "1.20", { x: "0" }), { gen: "s_ch" }),
-    Object.assign(E("Revêtement + Rechargement", "min", "", String(+Lc.toFixed(4)), sf.reMin, sf.reG, kk("s_rm").km ?? "0.80", "", { x: String(G.lc) }), { gen: "s_rm" }),
+  const su = [Object.assign(E("Chape d'étanchéité", "", "", String(B), sf.chE, sf.chG, kk("s_ch").km ?? "0.80", kk("s_ch").kM ?? "1.20", { x: "0" }), { gen: "s_ch", gp: "surf.chG" }),
+    Object.assign(E("Revêtement + Rechargement", "min", "", String(+Lc.toFixed(4)), sf.reMin, sf.reG, kk("s_rm").km ?? "0.80", "", { x: String(G.lc) }), { gen: "s_rm", gp: "surf.reG" }),
     Object.assign(E("", "max", "", String(+Lc.toFixed(4)), sf.reMax, sf.reG, "", kk("s_rM").kM ?? "1.20", { x: String(G.lc) }), { gen: "s_rM" })];
   const dg = BM.xs[0];
   return { geo: { B: String(B), n: String(n), e: String(e), dg: String(dg), lg: String(G.lc), ld: String(Dd.lc) }, Lc, G, D: Dd,
@@ -105,7 +107,7 @@ const HEADG = `<tr class="qh1"><th></th><th colspan="5">Poids et géométrie</th
   <tr class="qh3"><th></th><th>t/ml</th><th>m²/ml</th><th>m</th><th>m</th><th>t/m³</th><th>t/ml</th><th>k</th><th>t/ml</th><th>k</th><th>t/ml</th><th></th></tr>`;
 /* une ligne du tableau Global : éléments issus de la coupe en noir (non modifiables ici), lignes ajoutées en rouge */
 function rowG(key, i, r, o, xkey, xi, surf) {
-  const g = r.gen, f = c => g ? `<td>${TXT(r[c])}</td>` : c === "P" && surf ? `<td><select class="qi qs" data-p="${xkey}.${xi}.P"><option value="" ${!r.P ? "selected" : ""}></option><option value="min" ${r.P === "min" ? "selected" : ""}>min</option><option value="max" ${r.P === "max" ? "selected" : ""}>max</option></select></td>` : `<td>${IN(`${xkey}.${xi}.${c}`, r[c])}</td>`;
+  const g = r.gen, f = c => g ? (r[c + "p"] ? `<td>${IN(r[c + "p"], r[c], "qk")}</td>` : `<td>${TXT(r[c])}</td>`) : c === "P" && surf ? `<td><select class="qi qs" data-p="${xkey}.${xi}.P"><option value="" ${!r.P ? "selected" : ""}></option><option value="min" ${r.P === "min" ? "selected" : ""}>min</option><option value="max" ${r.P === "max" ? "selected" : ""}>max</option></select></td>` : `<td>${IN(`${xkey}.${xi}.${c}`, r[c])}</td>`;
   const k = c => g ? (r[c] === "" ? "<td></td>" : `<td>${IN(`kk.${g}.${c}`, r[c], "qk")}</td>`) : `<td>${IN(`${xkey}.${xi}.${c}`, r[c], "qk")}</td>`;
   return `<tr class="${g ? "qgen" : ""}"><td class="qn">${g ? `<span class="qgn">${esc(r.n)}</span>` : IN(`${xkey}.${xi}.n`, r.n, "qt")}</td>${f("P")}${f("S")}${f("a")}${f("b")}${f("g")}
     <td class="qo" data-o="${key}.${i}.p">${f3(o.p)}</td>${k("km")}<td class="qo" data-o="${key}.${i}.mn">${f3(o.mn)}</td>${k("kM")}<td class="qo" data-o="${key}.${i}.mx">${f3(o.mx)}</td>
@@ -125,7 +127,7 @@ function tabGlobal(X, R) {
   ${sec("C/ ÉLÉMENTS DE SURFACE")}${rowsG(X, R, "su", "xs", true)}${addRow("xs")}${totRow(R.tC, "tC")}
   <tr class="qsec qd"><td colspan="6">D/ TOTAL SUPERSTRUCTURES</td><td class="qo" data-o="tD.p">${f3(R.tD.p)}</td><td></td><td class="qo" data-o="tD.mn">${f3(R.tD.mn)}</td><td></td><td class="qo" data-o="tD.mx">${f3(R.tD.mx)}</td><td></td></tr>
   <tr class="qkn"><td colspan="6">soit, en kN/ml (1 t = 10 kN)</td><td class="qo" data-o="tD.pk">${fmt(R.tD.p * 10, 2)}</td><td></td><td class="qo" data-o="tD.mnk">${fmt(R.tD.mn * 10, 2)}</td><td></td><td class="qo" data-o="tD.mxk">${fmt(R.tD.mx * 10, 2)}</td><td></td></tr>
-  </tbody></table><p class="qnote">Les éléments en noir viennent de la coupe type (onglet « Coupe type ») ; seuls leurs coefficients k se modifient ici. Les éléments ajoutés se saisissent en rouge.</p>`;
+  </tbody></table><p class="qnote">Les éléments en noir viennent de la coupe type (onglet « Coupe type »)  : leur géométrie se modifie sur la coupe ; ici se saisissent en rouge les poids (dispositifs de retenue), les poids volumiques γ, les coefficients k et les éléments ajoutés.</p>`;
 }
 
 function tabVipp(st, X, R) {
@@ -166,7 +168,7 @@ function tabVipp(st, X, R) {
 /* ── coupe type : saisie et dessin en temps réel ── */
 /* ── saisie de la coupe type : comme la « Saisie guidée » du VIPP-EL (tuiles par rive, schéma de principe, votre ouvrage, saisie en ligne) ── */
 const FR = [ // [clé, code, libellé, unité, élément (surbrillance), type, options]
-  ["ret", "RET", "Dispositif de retenue", "", "ret", "sel", RET], ["retP", "PRET", "Poids (GBA : section)", "t/ml", "ret"],
+  ["ret", "RET", "Dispositif de retenue", "", "ret", "sel", RET],
   ["cor", "COR", "Corniche", "", "cor", "sel", { pre: ["Préfabriquée"], cip: ["Coulée en place"], none: ["Aucune"] }], ["corS", "CORS", "Corniche : section", "m²", "cor"],
   ["corL", "CORL", "Corniche : largeur", "m", "cor"], ["corH", "CORH", "Corniche : hauteur", "m", "cor"], ["morE", "EMOR", "Mortier de pose", "m", "cor"],
   ["ccH", "CCH", "Contre-corniche : haut.", "m", "cc"], ["ccL", "CCL", "Contre-corniche : larg.", "m", "cc"],
@@ -190,8 +192,8 @@ function fieldsCoupe(st) {
   return [fbox("deck.B", "B", "Largeur totale", "m", IN("deck.B", D.B)),
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`), fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))]
       : st.type === "ppba" ? [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))] : [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))]),
-    fbox("surf.chE", "ECH", "Chape : épaisseur", "m", IN("surf.chE", sf.chE)), fbox("surf.chG", "γCH", "Chape : poids vol.", "t/m³", IN("surf.chG", sf.chG)),
-    fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax)), fbox("surf.reG", "γREV", "Revêtement : poids vol.", "t/m³", IN("surf.reG", sf.reG)),
+    fbox("surf.chE", "ECH", "Chape : épaisseur", "m", IN("surf.chE", sf.chE)), 
+    fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax)),
     fbox("sep", "SEP", "Séparateur central", "", sel("sep", st.sep, Object.fromEntries(Object.entries(SEP).map(([k, l]) => [k, [l]])))), fbox("sepS", "SEPS", "Séparateur : section", "m²", IN("sepS", st.sepS), st.sep === "none")].join("");
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
@@ -399,7 +401,7 @@ const page = {
     }
     const vipp = st.type === "vipp"; if (!vipp && st.tab === "v") st.tab = "c";
     const { X, R } = model(st);
-    const tabs = [["c", "Coupe type"], ["g", "Global"], ...(vipp ? [["v", "VIPP"]] : [])];
+    const tabs = [["c", "Coupe type"], ["g", "Global"], ...(vipp ? [["v", "Par poutre"]] : [])];
     el.innerHTML = `<div class="qbar"><span class="qtype">${tlab(st)}</span>${tabs.map(([k, l]) => `<button data-tab="${k}" class="${st.tab === k ? "on" : ""}">${l}</button>`).join("")}<span class="qouv">Ouvrage :<input class="qi qt" data-p="ouvrage" value="${esc(st.ouvrage)}"></span></div>
       <div class="qsheet">${st.tab === "c" ? tabCoupe(st, X, R) : st.tab === "g" ? `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES</div>${tabGlobal(X, R)}` : `<div class="qtitle">DÉTAIL DE CALCUL DES SUPERSTRUCTURES À RENTRER AU BORDEREAU VIPP</div>${tabVipp(st, X, R)}`}</div>`;
     fit(el);
