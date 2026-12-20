@@ -38,7 +38,7 @@ function beamsOf(D) { const v = t => nb(t) ?? 0, B = max(v(D.B), 0), n = max(1, 
 /* coupe type → lignes du tableau (même forme que les classeurs) */
 function expand(st) {
   const v = t => nb(t) ?? 0, D = st.deck, B = v(D.B), BM = beamsOf(D), n = BM.n, e = BM.e;
-  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, wc = S.cor === "none" ? 0 : v(S.corL), wcc = v(S.ccL), wbm = S.tr === "1" ? v(S.bmL) : 0, wbd = S.tr === "1" ? v(S.bdL) : 0;
+  const side = (S, sd) => { const rows = [], key = k => sd + "_" + k, wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), wbm = S.tr === "1" ? v(S.bmL) : 0, wbd = S.tr === "1" ? v(S.bdL) : 0;
     const R = (k, n, P, Sx, a, b, g, c, y) => { const kk = st.kk[key(k)] || {}, gg = (st.gg || {})[key(k)], ex = { gen: key(k) };
       if (g !== "") ex.gp = "gg." + key(k); if (k === "ret") { if (S.ret === "gba") ex.Sp = sd + ".retP"; else ex.Pp = sd + ".retP"; }
       rows.push(Object.assign(E(n, P, Sx, a, b, g === "" ? "" : gg ?? g, kk.km ?? "0.95", kk.kM ?? "1.05", { c: st.cr[key(k)] ?? c, k: String(+y.toFixed(4)) }), ex)); };
@@ -50,7 +50,7 @@ function expand(st) {
     return { rows, lc: wc + wcc + wbm + wbd, wc, wcc, wbm, wbd };
   };
   const G = side(st.g, "g"), Dd = side(st.d, "d"), Lc = B - G.lc - Dd.lc;
-  const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep", gp: "gg.c_sep" }, (st.gg || {}).c_sep != null ? { g: st.gg.c_sep } : {})];
+  const ce = st.sep === "none" ? [] : [Object.assign(E(SEP[st.sep], "", st.sepS, "", "", "2.5", (st.kk["c_sep"] || {}).km ?? "0.95", (st.kk["c_sep"] || {}).kM ?? "1.05", { x: String(B / 2) }), { gen: "c_sep", gp: "gg.c_sep", Sp: "sepS" }, (st.gg || {}).c_sep != null ? { g: st.gg.c_sep } : {})];
   const sf = st.surf, kk = k => st.kk[k] || {};
   const su = [Object.assign(E("Chape d'étanchéité", "", "", String(B), sf.chE, sf.chG, kk("s_ch").km ?? "0.80", kk("s_ch").kM ?? "1.20", { x: "0" }), { gen: "s_ch", gp: "surf.chG" }),
     Object.assign(E("Revêtement + Rechargement", "min", "", String(+Lc.toFixed(4)), sf.reMin, sf.reG, kk("s_rm").km ?? "0.80", "", { x: String(G.lc) }), { gen: "s_rm", gp: "surf.reG" }),
@@ -177,12 +177,15 @@ const FR = [ // [clé, code, libellé, unité, élément (surbrillance), type, o
 const ICO = (k, d) => `<svg viewBox="0 0 74 48" aria-hidden="true"${d ? ' style="transform:scaleX(-1)"' : ""}><path class="i-slab" d="M10 30 H72 V38 H26 L18 44 H10 Z"/>${
   k === "COR" ? '<path class="i-cor" d="M18 24 H11 Q3 24 3 33 Q3 44 10 45 H12 V30 H18 Z"/><rect class="i-lon" x="18" y="24" width="10" height="6"/>'
   : k === "BN4" ? '<rect class="i-lon" x="10" y="25" width="16" height="5"/><path class="i-steel" d="M12 25 H19 V4 H16 Z"/><rect class="i-rail" x="19" y="17.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="10.5" width="5" height="3.2" rx=".8"/><rect class="i-rail" x="19" y="3.4" width="5" height="3.2" rx=".8"/>'
+  : k === "CC" ? '<rect class="i-cc" x="10" y="21" width="16" height="9"/><path class="i-rev" d="M26 30 H72 V28.6 H26 Z"/>'
   : k === "TR" ? '<path class="i-tro" d="M10 30 V24 H46 L48 25 V30 Z"/><rect class="i-bord" x="42" y="24" width="6" height="6"/><path class="i-rev" d="M48 30 H72 V28.6 H48 Z"/>'
   : '<path class="i-gba" d="M10 30 V8 H17 L19 21 L28 28 V30 Z"/><path class="i-rev" d="M28 30 H72 V28.6 H28 Z"/>'}</svg>`;
-const tilesOf = (S, sd) => { const T = { COR: S.cor !== "none", BN4: ["bn4", "bn4a", "bn1", "gc"].includes(S.ret), TR: S.tr === "1", GBA: S.ret === "gba" };
+const tilesOf = (S, sd) => { const T = { CC: S.cc !== "0", COR: S.cor !== "none", BN4: ["bn4", "bn4a", "bn1", "gc"].includes(S.ret), TR: S.tr === "1", GBA: S.ret === "gba" };
   const t = (k, l) => `<button type="button" class="qtile${T[k] ? " on" : ""}" data-tile="${sd}:${k}" role="checkbox" aria-checked="${T[k]}">${ICO(k, sd === "d")}<span><i></i>${l}</span></button>`;
-  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${t("COR", "Corniche")}${t("BN4", "GC / BN4")}${t("TR", "Trottoir")}${t("GBA", "GBA")}</div>`; };
-const offF = (S, k) => (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.tr !== "1" && /^(bm|bd|mb)/.test(k)) || (S.ret === "none" && k === "retP");
+  return `<div class="qedge"><b>${sd === "g" ? "◀ Gauche" : "Droite ▶"}</b>${t("COR", "Corniche")}${t("CC", "Contre-corn.")}${t("BN4", "GC / BN4")}${t("TR", "Trottoir")}${t("GBA", "GBA")}</div>`; };
+const sepTile = st => { const on = st.sep !== "none";
+  return `<div class="qsepw"><button type="button" class="qtile qsept${on ? " on" : ""}" data-sep="1" role="checkbox" aria-checked="${on}"><svg viewBox="0 0 74 30" aria-hidden="true"><path class="i-rev" d="M2 26 H72 V24.6 H2 Z"/><path class="i-slab" d="M2 26 H72 V30 H2 Z"/><path class="i-gba" d="M31 24.6 L43 24.6 L39.5 17 L38.6 5 L35.4 5 L34.5 17 Z"/></svg><span><i></i>Séparateur central</span></button>${on ? sel("sep", st.sep, Object.fromEntries(Object.entries(SEP).filter(([k]) => k !== "none").map(([k, l]) => [k, [l]]))) : ""}</div>`; };
+const offF = (S, k) => (S.cc === "0" && /^cc[HL]$/.test(k)) || (S.cor === "none" && /^cor[SLH]$|^morE$/.test(k)) || (S.tr !== "1" && /^(bm|bd|mb)/.test(k)) || (S.ret === "none" && k === "retP");
 const sel = (path, v, o) => `<select class="qi qs" data-p="${path}">${Object.entries(o).map(([k, l]) => `<option value="${k}" ${String(v) === k ? "selected" : ""}>${l[0]}</option>`).join("")}</select>`;
 const fbox = (path, code, lbl, u, inner, off) => `<label class="qf${off ? " off" : ""}" data-f="${path}"><span><code>${code}</code>${lbl}${u ? `<em>${u}</em>` : ""}</span>${inner}</label>`;
 function fieldsCoupe(st) {
@@ -193,12 +196,11 @@ function fieldsCoupe(st) {
     ...(vipp ? [fbox("deck.n", "NPOUT", "Nombre de poutres", "", IN("deck.n", D.n)), fbox("deck.eg", "EEXTG", "Encorbellement gauche", "m", IN("deck.eg", String(+beamsOf(D).eg.toFixed(3)))), fbox("deck.ed", "EEXTD", "Encorbellement droit", "m", IN("deck.ed", String(+beamsOf(D).ed.toFixed(3)))), fbox("", "ENTRAPOUT", "Entraxe (calculé)", "m", `<input class="qi qcalc" id="qentr" value="${fmt(beamsOf(D).e, 3)}" readonly tabindex="-1">`), fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))]
       : st.type === "ppba" ? [fbox("deck.hh", "HHOUR", "Hourdis", "m", IN("deck.hh", D.hh)), fbox("deck.hp", "HPOUT", "Hauteur des poutres", "m", IN("deck.hp", D.hp))] : [fbox("deck.hh", "EDAL", "Épaisseur de la dalle", "m", IN("deck.hh", D.hh))]),
     fbox("surf.chE", "ECH", "Chape : épaisseur", "m", IN("surf.chE", sf.chE)), 
-    fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax)),
-    fbox("sep", "SEP", "Séparateur central", "", sel("sep", st.sep, Object.fromEntries(Object.entries(SEP).map(([k, l]) => [k, [l]])))), fbox("sepS", "SEPS", "Séparateur : section", "m²", IN("sepS", st.sepS), st.sep === "none")].join("");
+    fbox("surf.reMin", "EREV", "Revêtement : ép. min", "m", IN("surf.reMin", sf.reMin)), fbox("surf.reMax", "EREV", "Revêtement : ép. max", "m", IN("surf.reMax", sf.reMax))].join("");
 }
 const hlOf = p => { if (!p) return null; const m = p.match(/^([gd])\.(\w+)$/); if (m) { const f = FR.find(r => r[0] === m[2]); return f ? m[1] + ":" + f[4] : null; }
   return /^surf\.re/.test(p) ? "rev" : /^surf\.ch/.test(p) ? "ch" : /^sep/.test(p) ? "sep" : /^deck\./.test(p) ? "deck" : null; };
-const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.g = Object.assign({}, d.g, { cor: st.g.cor, ret: st.g.ret, tr: st.g.tr }); d.d = Object.assign({}, d.d, { cor: st.d.cor, ret: st.d.ret, tr: st.d.tr });
+const schemaOf = (st, hl) => { const d = DEF(st.type); d.sub = st.sub; d.sep = st.sep; d.g = Object.assign({}, d.g, { cor: st.g.cor, ret: st.g.ret, tr: st.g.tr, cc: st.g.cc }); d.d = Object.assign({}, d.d, { cor: st.d.cor, ret: st.d.ret, tr: st.d.tr, cc: st.d.cc });
   ["g", "d"].forEach(sd => { const S = d[sd]; if (S.tr === "1" && !(nb(S.bmL) > 0)) Object.assign(S, { bmE: "0.26", bmL: "1.0" }); if (S.cor !== "none" && !(nb(S.corL) > 0)) S.corL = "0.24"; });
   const m = model(d); return drawCoupe(d, m.X, m.R, { schema: true, hl }); };
 /* coupe type : dessinée par le moteur du Bridge Composer (composer/draw.js : mêmes calques, hachures et formes que les plans KLE) */
@@ -210,7 +212,7 @@ function drawCoupe(st, X, R, opt = {}) {
   const rect = (x0, y0, x1, y1, lay) => abs(x1 - x0) > 1e-4 && abs(y1 - y0) > 1e-4 && poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]], lay);
   const line = (a, b, lay) => P.push({ k: "poly", pts: [a, b], lay, closed: false });
   const text = (p, s_, o) => P.push(Object.assign({ k: "text", p, s: s_, ht: 2.6, anchor: "middle", lay: "texte", dy: 0 }, o || {}));
-  const lead = (a, b, s_, anc) => { line(a, b, "lead"); line(b, [b[0] + (anc === "end" ? -0.25 : 0.25), b[1]], "lead"); text([b[0] + (anc === "end" ? -0.28 : 0.28), b[1]], s_, { anchor: anc === "end" ? "end" : "start", dy: 0.7, ht: 2.4 }); };
+  const LDR = [], lead = (a, b, s_, anc) => LDR.push({ a, b: [b[0], b[1]], s: s_, anc: anc === "end" ? "end" : "start" });
   const dim = (a, b, dir, off, s_, side) => P.push({ k: "dim", a, b, dir, off, s: s_, side });
   const f2 = x => fmt(x, 2);
   /* ── tablier ── */
@@ -241,7 +243,7 @@ function drawCoupe(st, X, R, opt = {}) {
   let yTop = eM + 0.3;
   const side = (S, o) => {
     const xe = o < 0 ? 0 : B, xi = d => xe - o * d, an = o < 0 ? "end" : "start", sd = o < 0 ? "g" : "d", mk = (k, pts) => mark(sd + ":" + k, pts);
-    const wc = S.cor === "none" ? 0 : v(S.corL), wcc = v(S.ccL), hcc = v(S.ccH), tr = S.tr === "1", wbm = tr ? v(S.bmL) : 0, wbd = tr ? v(S.bdL) : 0;
+    const wc = S.cor === "none" ? 0 : v(S.corL), wcc = S.cc === "0" ? 0 : v(S.ccL), hcc = S.cc === "0" ? 0 : v(S.ccH), tr = S.tr === "1", wbm = tr ? v(S.bmL) : 0, wbd = tr ? v(S.bdL) : 0;
     const yT = hcc > 0 ? hcc : 0.24;
     if (wc > 0) {                  // corniche préfabriquée arrondie, enveloppant la rive du hourdis (plans KLE)
       const H = max(v(S.corH), 0.3), yB = yT - H, ry = H / 2, yc = yT - ry, rx = Math.min(0.27 * ry / 0.30, 0.35), c = [[xi(wc), yT]];
@@ -254,7 +256,7 @@ function drawCoupe(st, X, R, opt = {}) {
       if (wbm > 0 && eb > 0) { rect(xi(x1), 0, xi(x1 + wbm), eb, "vuB"); mk("bm", [[xi(x1), 0], [xi(x1 + wbm), 0], [xi(x1 + wbm), eb], [xi(x1), eb]]);
         const nf = Math.max(0, Math.min(4, Math.floor((wbm - 0.25) / 0.22))); if (eb >= 0.16) for (let k = 0; k < nf; k++) { const cx = xi(x1 + 0.17 + k * 0.22), pts = []; for (let j = 0; j < 18; j++) { const t = j * Math.PI / 9; pts.push([cx + 0.065 * Math.cos(t), eb / 2 + 0.065 * Math.sin(t)]); } poly(pts, "four"); } }
       if (wbd > 0) { rect(xi(x1 + wbm), 0, xi(x1 + wbm + wbd), mb, "grisF"); rect(xi(x1 + wbm), mb, xi(x1 + wbm + wbd), mb + v(S.bdH), "lr"); mk("bd", [[xi(x1 + wbm), 0], [xi(x1 + wbm + wbd), 0], [xi(x1 + wbm + wbd), mb + v(S.bdH)], [xi(x1 + wbm), mb + v(S.bdH)]]);
-        lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.8], "Bordure", o < 0 ? "start" : "end"); }
+        lead([xi(x1 + wbm + wbd / 2), mb + v(S.bdH) * 0.7], [xi(x1 + wbm + wbd / 2 + 0.45), mb + v(S.bdH) + 0.55], "Bordure", o < 0 ? "start" : "end"); }
     }
     const yb = wcc > 0 ? hcc : yT;
     if (S.ret !== "none") mk("ret", [[xi(wc), yb], [xi(wc + max(wcc, 0.6)), yb], [xi(wc + max(wcc, 0.6)), yb + 1.05], [xi(wc), yb + 1.05]]);
@@ -275,10 +277,19 @@ function drawCoupe(st, X, R, opt = {}) {
   };
   const ch = []; side(st.g, -1); side(st.d, 1);
   if (["dba", "gba", "mvl"].includes(st.sep)) { const xp = B / 2, yb = eM; mark("sep", [[xp - 0.35, yb], [xp + 0.35, yb], [xp + 0.35, yb + 0.85], [xp - 0.35, yb + 0.85]]); poly(st.sep === "mvl" ? [[xp - 0.25, yb], [xp + 0.25, yb], [xp + 0.25, yb + 0.6], [xp - 0.25, yb + 0.6]] : [[xp - 0.30, yb], [xp + 0.30, yb], [xp + 0.12, yb + 0.25], [xp + 0.08, yb + 0.80], [xp - 0.08, yb + 0.80], [xp - 0.12, yb + 0.25]], "beton"); }
-  lead([Lg + (B - Lg - Ld) * 0.22, eM], [Lg + (B - Lg - Ld) * 0.22 + 0.5, eM + 0.75], SCH ? "Revêtement EREV" : `Revêtement ${fmt(em * 100, 0)} à ${fmt(eM * 100, 0)} cm`, "start");
-  lead([Lg + (B - Lg - Ld) * 0.55, 0.003], [Lg + (B - Lg - Ld) * 0.55 + 0.5, eM + 0.32], SCH ? "Chape ECH" : `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
+  lead([Lg + (B - Lg - Ld) * 0.30, eM], [Lg + (B - Lg - Ld) * 0.30 + 0.5, eM + 0.6], SCH ? "Revêtement EREV" : `Revêtement ${fmt(em * 100, 0)} à ${fmt(eM * 100, 0)} cm`, "start");
+  lead([Lg + (B - Lg - Ld) * 0.70, 0.003], [Lg + (B - Lg - Ld) * 0.70 + 0.5, eM + 0.4], SCH ? "Chape ECH" : `Chape ${fmt(v(st.surf.chE) * 1000, 0)} mm`, "start");
   /* ── cotes : rives, chaussée Lc, largeur totale ── */
-  const yd = max(yTop, eM + 1.35);   // cotes au-dessus des repères (revêtement, chape, bordures)
+  /* repères : étiquettes remontées tant qu'elles touchent une autre étiquette ou un équipement (aucun chevauchement) */
+  const kp0 = opt.kp || 7.5, sc0 = (1000 - 16) / (B + 1.6), th = 2.4 * kp0 / sc0, tw = t => String(t).length * 2.4 * kp0 * 0.56 / sc0;
+  const boxes = [], hit = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+  P.forEach(q => { if (q.k === "poly" && ["beton", "bn4", "ble", "gc"].includes(q.lay) && q.pts.length > 2) { const xs_ = q.pts.map(p => p[0]), ys_ = q.pts.map(p => p[1]); if (max(...ys_) > 0.05) boxes.push([Math.min(...xs_), Math.min(...ys_), max(...xs_), max(...ys_)]); } });
+  LDR.sort((p, q) => p.b[1] - q.b[1]).forEach(L => { const w = tw(L.s), x0 = L.anc === "end" ? L.b[0] - 0.28 - w : L.b[0] + 0.28;
+    let bx = [x0 - 0.05, L.b[1] - th * 0.25, x0 + w + 0.05, L.b[1] + th * 1.05];
+    for (let k = 0; k < 30 && boxes.some(o => hit(o, bx)); k++) { L.b[1] += th * 0.6; bx = [bx[0], L.b[1] - th * 0.25, bx[2], L.b[1] + th * 1.05]; }
+    boxes.push(bx); yTop = max(yTop, bx[3] + 0.05);
+    line(L.a, L.b, "lead"); line(L.b, [L.b[0] + (L.anc === "end" ? -0.25 : 0.25), L.b[1]], "lead"); text([L.b[0] + (L.anc === "end" ? -0.28 : 0.28), L.b[1]], L.s, { anchor: L.anc, dy: 0.7, ht: 2.4 }); });
+  const yd = max(yTop, eM + 1.2);   // cotes au-dessus des repères (revêtement, chape, bordures)
   dim([0, yd], [Lg, yd], "h", 3, SCH ? "RIVE G" : f2(Lg), "l"); dim([Lg, yd], [B - Ld, yd], "h", 3, SCH ? "Lc" : "Lc = " + f2(B - Lg - Ld)); dim([B - Ld, yd], [B, yd], "h", 3, SCH ? "RIVE D" : f2(Ld));
   dim([0, yd], [B, yd], "h", 10, SCH ? "largeur totale B" : "B = " + f2(B));
   line([B / 2, yd + 0.2], [B / 2, -h - 0.3], "axe");
@@ -287,7 +298,7 @@ function drawCoupe(st, X, R, opt = {}) {
 const sumCoupe = (st, R) => `<div class="qtiles"><div><small>q<sub>sup</sub> probable</small><b>${fmt(R.tD.p, 3)}</b> t/ml</div><div><small>q<sub>sup,min</sub></small><b>${fmt(R.tD.mn, 3)}</b> t/ml</div><div><small>q<sub>sup,max</sub></small><b>${fmt(R.tD.mx, 3)}</b> t/ml</div>
   ${st.type === "vipp" ? `<div><small>PBAG / PBAD max</small><b>${fmt(R.CG.mx, 3)} / ${fmt(R.CD.mx, 3)}</b> t/ml</div>` : ""}</div><p class="qnote">Rive gauche ${fmt(R.G.lg, 2)} m · chaussée Lc ${fmt(R.G.B - R.G.lg - R.G.ld, 2)} m · rive droite ${fmt(R.G.ld, 2)} m</p>`;
 const RTAB = [["t", "Tablier et chaussée"], ["g", "Rive gauche"], ["d", "Rive droite"]];
-const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${tilesOf(st.d, "d")}</div></section>
+const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qmid"><div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${sepTile(st)}</div>${tilesOf(st.d, "d")}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
   <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "t") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "t")) + 1} / 3</span></div>
   <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "t"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
@@ -347,7 +358,9 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qpan h4{font-size:10.5px;letter-spacing:.16em;color:var(--ink3);font-weight:500;margin:0 0 4px;text-transform:uppercase}
 .qsch{display:flex;gap:8px;align-items:stretch}.qfig{flex:1 1 auto;min-width:0;display:flex;align-items:center;justify-content:center}
 .qfig svg{width:100%;height:auto;max-height:calc(100vh - 390px);min-height:170px}.qown{border:1px solid #f0ebe0;border-radius:9px;height:calc(100% - 20px)}
-.qsch .qfig{border:1px dashed #e4dccb;border-radius:9px}
+.qsch .qfig{border:1px dashed #e4dccb;border-radius:9px}.qmid{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:5px}
+.qsepw{display:flex;align-items:center;justify-content:center;gap:8px}.qsepw .qsept{flex-direction:row;align-items:center;gap:6px;padding:2px 10px 2px 4px}.qsepw .qsept svg{width:52px;max-height:22px}
+.qsepw select.qi{width:auto;border:1px solid #e4dccb;border-radius:7px;height:26px;padding:0 6px;font-size:12px}
 .qedge{flex:0 0 76px;display:flex;flex-direction:column;gap:4px;justify-content:center}
 .qedge>b{font-size:12px;color:var(--gold);font-weight:700;text-align:center;background:var(--gold-bg);border:1px solid var(--gold-border);border-radius:6px;padding:3px 0;white-space:nowrap}
 .qtile{display:flex;flex-direction:column;align-items:stretch;gap:1px;padding:3px 4px 4px;border:1px solid var(--border);border-radius:8px;background:#fff;cursor:pointer;font:inherit}
@@ -358,7 +371,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qtile.on i::after{content:'';width:5px;height:3px;border:solid #fff;border-width:0 0 1.6px 1.6px;transform:translateY(-1px) rotate(-45deg)}
 .qtile:not(.on) svg{opacity:.5}
 .qtile .i-slab{fill:#f3eee4;stroke:#3d4250;stroke-width:.8}.qtile .i-lon{fill:#f6c27a;stroke:#7a4a10;stroke-width:.6}.qtile .i-steel{fill:#5d6474}.qtile .i-rail{fill:#8a91a0}
-.qtile .i-tro{fill:#ebe5d8;stroke:#3d4250;stroke-width:.6}.qtile .i-bord{fill:#6e6e6e;stroke:#3d4250;stroke-width:.6}.qtile .i-gba{fill:#dcd5c7;stroke:#3d4250;stroke-width:.7}.qtile .i-rev{fill:#4a4e5a}.qtile .i-cor{fill:#6e6e6e;stroke:#1e1e1e;stroke-width:.6}
+.qtile .i-tro{fill:#ebe5d8;stroke:#3d4250;stroke-width:.6}.qtile .i-bord{fill:#6e6e6e;stroke:#3d4250;stroke-width:.6}.qtile .i-gba{fill:#dcd5c7;stroke:#3d4250;stroke-width:.7}.qtile .i-rev{fill:#4a4e5a}.qtile .i-cc{fill:#f6c27a;stroke:#7a4a10;stroke-width:.7}.qtile .i-cor{fill:#6e6e6e;stroke:#1e1e1e;stroke-width:.6}
 .qsubt{display:flex;align-items:center;gap:6px;margin:8px 0 6px;padding-bottom:6px;border-bottom:1px solid #ece8e0}
 .qsubt button{display:flex;align-items:center;gap:7px;border:1px solid var(--border);background:#fff;border-radius:8px;padding:4px 12px 4px 6px;font:inherit;font-size:13px;color:var(--ink2);cursor:pointer}
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
@@ -422,10 +435,12 @@ const page = {
     el.onclick = e => { const b = e.target.closest("button"); if (!b) return;
       if (b.dataset.tile) { const [sd, k] = b.dataset.tile.split(":"), S = st[sd], BN = ["bn4", "bn4a", "bn1", "gc"];
         if (k === "COR") { if (S.cor === "none") S.cor = S._cor || "pre"; else { S._cor = S.cor; S.cor = "none"; } }
+        else if (k === "CC") S.cc = S.cc === "0" ? "1" : "0";
         else if (k === "TR") S.tr = S.tr === "1" ? "0" : "1";
         else if (k === "BN4") { if (BN.includes(S.ret)) { S._ret = S.ret; S.ret = "none"; } else S.ret = BN.includes(S._ret) ? S._ret : "bn4"; S.retP = S.ret === "none" ? "0" : RET[S.ret][1]; }
         else if (k === "GBA") { S.ret = S.ret === "gba" ? "none" : "gba"; S.retP = S.ret === "gba" ? "0.25" : "0"; }
         st.ct = sd; rerender(); return; }
+      if (b.dataset.sep) { if (st.sep === "none") st.sep = st._sep && st._sep !== "none" ? st._sep : "gba"; else { st._sep = st.sep; st.sep = "none"; } st._hl = st.sep === "none" ? null : "sep"; rerender(); return; }
       if (b.dataset.ct) { st.ct = b.dataset.ct; st._hl = null; rerender(); return; }
       if (b.dataset.retype) { if (confirm("Changer de type d'ouvrage ? La saisie actuelle sera remplacée par la coupe type du nouveau type.")) { save({ choose: true }); this.render(el); } return; }
       if (b.dataset.tab) { st.tab = b.dataset.tab; rerender(); }
