@@ -281,8 +281,7 @@ const RTAB = [["g", "Rive gauche"], ["d", "Rive droite"], ["t", "Tablier et chau
 const tabCoupe = (st, X, R) => `<div class="qtop"><section class="qpan"><h4>Schéma de principe</h4><div class="qsch">${tilesOf(st.g, "g")}<div class="qfig" id="qschema">${schemaOf(st, st._hl)}</div>${tilesOf(st.d, "d")}</div></section>
   <section class="qpan"><h4>Votre ouvrage</h4><div class="qfig qown" id="qdraw">${drawCoupe(st, X, R, { hl: st._hl })}</div></section></div>
   <div class="qsubt">${RTAB.map(([k, l], i) => `<button data-ct="${k}" class="${(st.ct || "g") === k ? "on" : ""}"><i>${i + 1}</i>${l}</button>`).join("")}<span>page ${RTAB.findIndex(r => r[0] === (st.ct || "g")) + 1} / 3</span></div>
-  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "g"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset>
-  <fieldset class="qfs qres"><legend>Résultats</legend><div id="qsum">${sumCoupe(st, R)}</div></fieldset></div>`;
+  <div class="qbot"><fieldset class="qfs"><legend>${{ g: "Équipements de la rive gauche", d: "Équipements de la rive droite", t: "Tablier, chaussée et séparateur" }[st.ct || "g"]}</legend><div class="qfields">${fieldsCoupe(st)}</div></fieldset></div>`;
 
 const CSS = `
 #custom{display:none}#custom.on{display:block}
@@ -356,7 +355,7 @@ main:has(#custom.on){gap:6px;padding-top:8px}main:has(#custom.on) .head .desc{di
 .qsubt button i{width:20px;height:20px;border-radius:50%;border:1px solid var(--border);display:grid;place-items:center;font-style:normal;font-size:11px;color:var(--ink3)}
 .qsubt button.on{border-color:var(--gold);background:var(--gold-bg);color:var(--ink)}.qsubt button.on i{background:var(--gold);border-color:var(--gold);color:#fff}
 .qsubt span{margin-left:auto;font-size:12px;color:var(--ink3)}
-.qbot{display:grid;grid-template-columns:1fr 330px;gap:12px;align-items:stretch}
+.qbot{display:grid;grid-template-columns:1fr;gap:12px;align-items:stretch}
 .qfs{border:1px solid #ece4cf;border-radius:12px;padding:4px 12px 10px;margin:0;min-width:0}.qfs legend{font-size:10.5px;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;padding:0 6px;font-weight:600}
 .qres{background:#fdf8ee}.qres .qtiles{margin-top:2px}.qres .qtiles div{padding:4px 10px}.qres .qtiles b{font-size:16px}
 .qfields{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px 10px}
@@ -401,7 +400,7 @@ const page = {
     const rerender = () => { save(st); const f = document.activeElement?.dataset?.p; this.render(el); if (f) { const n = el.querySelector(`[data-p="${f}"]`); if (n) { n.focus(); if (n.setSelectionRange) { const v = n.value; n.setSelectionRange(v.length, v.length); } } } };
     el.oninput = e => { const t = e.target; if (!t.dataset.p || t.tagName === "SELECT") return; setP(st, t.dataset.p, t.value); save(st); if (t.dataset.p === "ouvrage") return;
       const m = model(st);
-      if (st.tab === "c") { el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); el.querySelector("#qsum").innerHTML = sumCoupe(st, m.R); }
+      if (st.tab === "c") { el.querySelector("#qdraw").innerHTML = drawCoupe(st, m.X, m.R, { hl: st._hl }); }
       else if (st.tab === "g") { el.querySelectorAll("[data-o]").forEach(c => { const [k, i, f] = c.dataset.o.split("."); let v;
           if (f) v = m.R[k][+i]?.[f]; else { const T = m.R[k]; v = i === "pk" ? fmt(T.p * 10, 2) : i === "mnk" ? fmt(T.mn * 10, 2) : i === "mxk" ? fmt(T.mx * 10, 2) : T[i]; }
           c.textContent = f3(v); }); }
