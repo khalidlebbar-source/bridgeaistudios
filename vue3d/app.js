@@ -1,0 +1,166 @@
+// Visionneuse 3D de ferraillage. Lien : /vue3d/#<id>.<cle> — la maquette est chiffree (AES-GCM), la cle ne quitte pas le navigateur.
+import * as THREE from 'three';
+import { OrbitControls } from '/vendor/three/OrbitControls.js';
+const $ = i => document.getElementById(i);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const COUL = { HA10: '#16a04a', HA12: '#0aa3c2', HA14: '#2b49e0', HA16: '#c421b4', HA20: '#23272e', HA25: '#8a929e', HA32: '#51606f', DX10: '#a3161c' };
+const KG = { 10: .617, 12: .888, 14: 1.208, 16: 1.578, 20: 2.466, 25: 3.854, 32: 6.313 };
+const fr = (v, n = 2) => v.toLocaleString('fr-FR', { minimumFractionDigits: n, maximumFractionDigits: n });
+addEventListener('hashchange', () => location.reload());
+
+async function ouvrir() {
+  const m = /^#([a-z0-9]{8,})\.([A-Za-z0-9]{16,})$/.exec(location.hash);
+  if (!m) throw 'Ce lien est incomplet. Demande le lien entier à la personne qui te l’a transmis.';
+  const r = await fetch(`d/${m[1]}.bin`);
+  if (!r.ok) throw 'Cette maquette n’est plus disponible.';
+  const b = await r.arrayBuffer();
+  const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[2])), 'AES-GCM', false, ['decrypt']);
+  let c;
+  try { c = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); } catch { throw 'La clé du lien n’est pas la bonne. Vérifie que le lien a été copié en entier.'; }
+  return new Response(new Blob([c]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
+}
+
+function demarrer(D) {
+  document.title = D.titre + ' — Maquette 3D'; $('titre').textContent = D.titre; $('sous').textContent = D.sous;
+  // repere du modele : X vers le remblai, Y en travers, Z vers le haut -> three : (Y, Z, -X)
+  const cv = $('vue'), ren = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+  ren.setPixelRatio(Math.min(devicePixelRatio, 2)); ren.setClearColor('#eceff3');
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 1, .1, 200), ctl = new OrbitControls(cam, cv);
+  ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.zoomToCursor = true; ctl.minDistance = .3; ctl.maxDistance = 900;
+  sc.add(new THREE.HemisphereLight('#ffffff', '#8c96a5', 2.1));
+  const s1 = new THREE.DirectionalLight('#fff', 2.2); cam.add(s1); s1.position.set(-3, 5, 4); sc.add(cam);
+
+  // ------------------------------------------------------------ barres
+  const N = 8, C = [], S = []; for (let i = 0; i < N; i++) { C.push(Math.cos(2 * Math.PI * i / N)); S.push(Math.sin(2 * Math.PI * i / N)); }
+  const a = new THREE.Vector3(), t = new THREE.Vector3(), t0 = new THREE.Vector3(), u = new THREE.Vector3(), v = new THREE.Vector3(), q = new THREE.Quaternion();
+  function tubes(L, r) {
+    let np = 0, ni = 0; for (const b of L) { const n = b.length / 3; np += n * N + 2; ni += (n - 1) * N * 6 + 2 * N * 3; }
+    const P = new Float32Array(np * 3), M = new Float32Array(np * 3), I = new Uint32Array(ni); let p = 0, k = 0;
+    const put = (x, y, z, nx, ny, nz) => { P[p * 3] = x; P[p * 3 + 1] = y; P[p * 3 + 2] = z; M[p * 3] = nx; M[p * 3 + 1] = ny; M[p * 3 + 2] = nz; return p++; };
+    for (const b of L) {
+      const n = b.length / 3, G = i => [b[i * 3 + 1] / 1e4, b[i * 3 + 2] / 1e4, -b[i * 3] / 1e4], d0 = p;
+      for (let i = 0; i < n; i++) {
+        const g = G(i), h = G(Math.min(i + 1, n - 1)), e = G(Math.max(i - 1, 0)); t.set(h[0] - e[0], h[1] - e[1], h[2] - e[2]).normalize();
+        if (!i) { u.set(0, 1, 0); if (Math.abs(t.y) > .9) u.set(1, 0, 0); u.cross(t).normalize(); } else { q.setFromUnitVectors(t0, t); u.applyQuaternion(q); }
+        t0.copy(t); v.crossVectors(t, u);
+        for (let j = 0; j < N; j++) { const x = u.x * C[j] + v.x * S[j], y = u.y * C[j] + v.y * S[j], z = u.z * C[j] + v.z * S[j]; put(g[0] + x * r, g[1] + y * r, g[2] + z * r, x, y, z); }
+        if (i) for (let j = 0; j < N; j++) { const A = d0 + (i - 1) * N + j, B = d0 + (i - 1) * N + (j + 1) % N; I[k++] = A; I[k++] = B; I[k++] = A + N; I[k++] = B; I[k++] = B + N; I[k++] = A + N; }
+      }
+      for (const [i, s] of [[0, -1], [n - 1, 1]]) {
+        const g = G(i), w = G(i ? n - 2 : 1), c = put(...g, g[0] - w[0], g[1] - w[1], g[2] - w[2]), o = d0 + i * N;
+        for (let j = 0; j < N; j++) { const A = o + j, B = o + (j + 1) % N; I[k++] = c; if (s > 0) { I[k++] = A; I[k++] = B; } else { I[k++] = B; I[k++] = A; } }
+      }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(M, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+    g.computeBoundingBox(); g.computeBoundingSphere(); return g;
+  }
+  const plan = new THREE.Plane(), R = []; let h = 0;
+  for (const g of D.g) for (const i of g.i) {
+    const teinte = [205, 340, 130, 265, 18, 175, 300, 95, 230, 0][h % 10] + (Math.floor(h / 10) * 7) % 21, r = { ...i, g, cd: COUL[i.t], cr: `hsl(${teinte}, 62%, ${36 + (h % 3) * 7}%)`, on: true }; h++;
+    r.m = new THREE.Mesh(tubes(i.b, i.d / 2000), new THREE.MeshStandardMaterial({ color: r.cd, roughness: .55, metalness: .15 })); r.m.userData.r = r; sc.add(r.m);
+    const b = i.b[Math.floor(i.b.length / 2)], n = b.length / 3, c = Math.floor(n / 2), d = Math.max(c - 1, 0); r.p = new THREE.Vector3((b[c * 3 + 1] + b[d * 3 + 1]) / 2e4, (b[c * 3 + 2] + b[d * 3 + 2]) / 2e4, -(b[c * 3] + b[d * 3]) / 2e4);
+    r.kg = i.nb * i.l * KG[i.d]; delete r.b; R.push(r);
+  }
+  // ------------------------------------------------------------ beton
+  const beton = new THREE.Group(), mb = new THREE.MeshStandardMaterial({ color: '#b9b4a8', transparent: true, opacity: .14, side: THREE.DoubleSide, depthWrite: false, roughness: 1 }), ml = new THREE.LineBasicMaterial({ color: '#3b4352', transparent: true, opacity: .75 }), mp = ml.clone(); mp.opacity = .3; sc.add(beton);
+  const w = p => new THREE.Vector3(p[1], p[2], -p[0]);
+  for (const s of D.s) {
+    const A = s.a.map(w), B = s.b.map(w), n = A.length, V = [...A, ...B], I = [], L = [];
+    const nn = new THREE.Vector3(); for (let i = 0; i < n; i++) nn.add(new THREE.Vector3().crossVectors(A[i], A[(i + 1) % n])); nn.normalize();
+    const e1 = A[1].clone().sub(A[0]).normalize(), e2 = nn.clone().cross(e1);
+    for (const f of THREE.ShapeUtils.triangulateShape(A.map(x => new THREE.Vector2(x.dot(e1), x.dot(e2))), [])) I.push(...f, ...f.map(x => x + n));
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; I.push(i, j, i + n, j, j + n, i + n); L.push(A[i], A[j], B[i], B[j]); if (s.k !== 'P' || i % 12 === 0) L.push(A[i], B[i]); }
+    const g = new THREE.BufferGeometry().setFromPoints(V); g.setIndex(I); const x = g.toNonIndexed(); x.computeVertexNormals();
+    const m = new THREE.Mesh(x, mb); m.renderOrder = 2; beton.add(m, new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(L), s.k === 'P' ? mp : ml));
+  }
+  const bt = new THREE.Box3(); for (const r of R) bt.union(r.m.geometry.boundingBox);
+
+  // ------------------------------------------------------------ rendu a la demande
+  let sale = true; const dessiner = () => { sale = true; };
+  const etq = $('etq'), pt = new THREE.Vector3(); let vol = null;
+  const W = () => cv.parentElement.clientWidth, H = () => cv.parentElement.clientHeight;
+  new ResizeObserver(() => { ren.setSize(W(), H(), false); cam.aspect = W() / H(); cam.updateProjectionMatrix(); dessiner(); }).observe(cv.parentElement);
+  ctl.addEventListener('change', dessiner);
+  function boucle(ts) {
+    requestAnimationFrame(boucle);
+    if (vol) { const k = Math.min((ts - (vol.t ??= ts)) / vol.d, 1), s = k * k * (3 - 2 * k); cam.position.lerpVectors(vol.p0, vol.p1, s); ctl.target.lerpVectors(vol.c0, vol.c1, s); if (k === 1) vol = null; sale = true; }
+    ctl.update(); if (!sale) return; sale = false; const dd = cam.position.distanceTo(ctl.target); cam.near = Math.max(.05, dd - 30); cam.far = dd + 40; cam.updateProjectionMatrix(); ren.render(sc, cam);
+    if (!etq.hidden) for (const r of R) if (r.e) { pt.copy(r.p).project(cam); const vis = r.on && pt.z < 1 && (!coupe() || plan.distanceToPoint(r.p) > 0); r.e.hidden = !vis; if (vis) r.e.style.transform = `translate(${(pt.x + 1) / 2 * W()}px,${(1 - pt.y) / 2 * H()}px) translate(-50%,-50%)`; }
+  }
+  const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  function cadrer(dir, lent = true, plat) { // plat : projection sans perspective, comme sur un plan
+    if (plat != null && cam.fov !== (plat ? 3 : 32)) { cam.fov = plat ? 3 : 32; lent = false; }
+    const b = new THREE.Box3(); let k = 0; for (const r of R) if (r.on) { b.union(r.m.geometry.boundingBox); k++; } if (!k) b.copy(bt);
+    const c = b.getCenter(new THREE.Vector3()), d = (dir || cam.position.clone().sub(ctl.target)).clone().normalize();
+    // distance telle que les 8 sommets tiennent dans l'ecran
+    const z = d, x = new THREE.Vector3(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); const y = z.clone().cross(x), ty = Math.tan(cam.fov * Math.PI / 360) * .88, tx = ty * cam.aspect; let D0 = .8;
+    for (let i = 0; i < 8; i++) { const p = new THREE.Vector3(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c), e = p.dot(z); D0 = Math.max(D0, e + Math.abs(p.dot(x)) / tx, e + Math.abs(p.dot(y)) / ty); }
+    vol = { p0: cam.position.clone(), p1: c.clone().addScaledVector(d, D0), c0: ctl.target.clone(), c1: c, d: lent && !calme ? 550 : 1 };
+  }
+  const VUE = { iso: [-.62, .42, .78], oued: [0, .0001, 1], remb: [0, .0001, -1], cote: [-1, .0001, 0], haut: [0, 1, .0001] };
+
+  // ------------------------------------------------------------ panneau
+  let sel = null, seul = null, avant = null, mode = 'd';
+  const col = r => mode === 'd' ? r.cd : r.cr;
+  const dia = [...new Set(R.map(r => r.t))].sort((x, y) => x.slice(0, 2) === y.slice(0, 2) ? x.slice(2) - y.slice(2) : x < y ? 1 : -1);
+  for (const d of dia) { const s = el('span'), i = el('i'); i.style.background = COUL[d]; s.append(i, d); $('leg').append(s); }
+  for (const g of D.g) {
+    const G = R.filter(r => r.g === g), t = el('div', 'grp'), n = el('button', 'nom', g.t), k = el('small'), s = el('button', 'seul', 'Seul'); g.k_ = k; g.s_ = s; g.R = G;
+    n.title = 'Afficher ou masquer tout le groupe'; n.onclick = () => { quitte(); const v = !G.every(r => r.on); G.forEach(r => r.on = v); maj(); };
+    s.setAttribute('aria-label', g.t + ' seul'); s.onclick = () => isoler(G, g); t.append(n, k, s); $('liste').append(t);
+    for (const r of G) {
+      const d = el('div', 'rep'), l = el('button', 'ligne'), x = el('div', 'tx'), s = el('button', 'seul', 'Seul'); r.d_ = d; r.l_ = l; r.s_ = s;
+      l.append(el('span', 'num', r.n), x); x.append(el('b', '', `${r.nb} ${r.t}`), el('span', '', `${r.e ? 'esp. ' + fr(r.e) + ' · ' : ''}L = ${fr(r.l)} m`));
+      l.onclick = () => { quitte(); r.on = !r.on; if (!r.on && sel === r) choisir(null); maj(); }; s.setAttribute('aria-label', `Repère ${r.n} seul`); s.onclick = () => isoler([r], r); d.append(l, s); $('liste').append(d);
+      r.e_ = r.e; r.e = el('i', '', r.n); etq.append(r.e);
+    }
+  }
+  function maj() {
+    let kg = 0; for (const r of R) { r.m.visible = r.on; const c = col(r); r.m.material.color.set(sel === r ? '#d4142a' : c); r.m.material.emissive.set(sel === r ? '#5a0610' : '#000'); r.d_.classList.toggle('on', r.on); r.d_.classList.toggle('sel', sel === r); r.d_.style.setProperty('--c', c); r.e.style.setProperty('--c', c); r.l_.setAttribute('aria-pressed', r.on); r.s_.classList.toggle('on', seul === r); if (r.on) kg += r.kg; }
+    for (const g of D.g) { g.k_.textContent = `${g.R.filter(r => r.on).length}/${g.R.length}`; g.s_.classList.toggle('on', seul === g); }
+    $('total').replaceChildren(el('b', '', fr(kg, 0) + ' kg')); $('leg').hidden = mode !== 'd'; etq.hidden = !$('num').checked; dessiner();
+  }
+  const quitte = () => { seul = avant = null; $('ou').textContent = 'Repère par repère'; };
+  function isoler(L, q) {
+    if (seul === q) { if (avant) R.forEach((r, i) => r.on = avant[i]); quitte(); choisir(null); }
+    else { avant ??= R.map(r => r.on); seul = q; R.forEach(r => r.on = L.includes(r)); choisir(null, 1); if (L.length === 1) { fiche(L[0]); $('ou').textContent = `Repère ${q.n} · ${q.g.t}`; L[0].d_.scrollIntoView({ block: 'nearest' }); } else $('ou').textContent = q.t; }
+    maj(); cadrer();
+  }
+  function pas(s) { const i = R.indexOf(seul), j = i < 0 ? (s > 0 ? 0 : R.length - 1) : (i + s + R.length) % R.length; isoler([R[j]], R[j]); }
+  $('prec').onclick = () => pas(-1); $('suiv').onclick = () => pas(1);
+  function fiche(r) {
+    const f = $('fiche'); f.hidden = !r; if (!r) return; f.style.setProperty('--c', r.cd);
+    const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Fermer'); x.onclick = () => { choisir(null); maj(); };
+    const dl = el('dl'), li = (k, v) => dl.append(el('dt', '', k), el('dd', '', v)); li('Acier', r.t); li('Nombre', r.nb); if (r.e_) li('Espacement', fr(r.e_) + ' m'); li('Longueur', fr(r.l) + ' m'); li('Masse', fr(r.kg, 1) + ' kg');
+    const b = el('div', 'lig'), m = el('button', 'bt', 'Masquer'), s = el('button', 'bt', seul === r ? 'Tout revoir' : 'Voir seul'); m.onclick = () => { quitte(); r.on = false; choisir(null); maj(); }; s.onclick = () => isoler([r], r); b.append(m, s);
+    f.replaceChildren(x, el('h2', '', 'Repère ' + r.n), el('p', '', r.g.t), dl, b);
+  }
+  function choisir(r, garde) { sel = r; if (r || !garde) fiche(r); else $('fiche').hidden = true; }
+  $('tout').onclick = () => { quitte(); R.forEach(r => r.on = true); choisir(null); maj(); cadrer(); }; $('rien').onclick = () => { quitte(); R.forEach(r => r.on = false); choisir(null); maj(); };
+  document.querySelectorAll('[data-coul]').forEach(b => b.onclick = () => { mode = b.dataset.coul; document.querySelectorAll('[data-coul]').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); }); maj(); });
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => cadrer(new THREE.Vector3(...VUE[b.dataset.v]), true, b.dataset.v !== 'iso')); $('cadrer').onclick = () => cadrer();
+  $('num').onchange = maj;
+  $('beton').oninput = e => { const o = e.target.value / 100; mb.opacity = o; mb.depthWrite = o > .97; beton.visible = o > 0; dessiner(); };
+  // coupes : A-A (plan en travers fixe, on regarde vers le mur gauche), B-B (depuis l'oued), en plan (depuis le haut)
+  const coupe = () => $('axe').value;
+  function couper() {
+    const k = coupe(), p = $('pos').value / 1000; $('pos').disabled = !k;
+    if (k) { const [e, s] = { y: ['x', 1], x: ['z', -1], z: ['y', -1] }[k], c = bt.min[e] + (bt.max[e] - bt.min[e]) * (k === 'x' ? 1 - p : p); plan.normal.set(0, 0, 0); plan.normal[e] = s; plan.constant = -s * c; }
+    ren.clippingPlanes = k ? [plan] : []; dessiner();
+  }
+  $('axe').onchange = () => { $('pos').value = { x: 1000 * (1 - (-3 - bt.min.z) / (bt.max.z - bt.min.z)), y: 470, z: 500 }[coupe()] ?? 500; couper(); const k = coupe(); if (k) cadrer(new THREE.Vector3(...{ y: [-1, .0001, 0], x: [0, .0001, 1], z: [0, 1, .0001] }[k]), true, true); else cadrer(new THREE.Vector3(...VUE.iso), true, false); }; $('pos').oninput = couper;
+  // choix d'une barre au clic
+  const ray = new THREE.Raycaster(), xy = new THREE.Vector2(); let bas = null;
+  cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; document.body.classList.remove('ouvert'); });
+  cv.addEventListener('pointerup', e => {
+    if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 5) return; const b = cv.getBoundingClientRect(); let r = null;
+    for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { xy.set((e.clientX + dx - b.left) / b.width * 2 - 1, 1 - (e.clientY + dy - b.top) / b.height * 2); ray.setFromCamera(xy, cam); const i = ray.intersectObjects(R.filter(r => r.on).map(r => r.m), false).find(i => !coupe() || plan.distanceToPoint(i.point) >= 0); if (i) { r = i.object.userData.r; break; } }
+    choisir(r); maj(); if (r) r.d_.scrollIntoView({ block: 'nearest' });
+  });
+  cv.addEventListener('wheel', () => { vol = null; }, { passive: true });
+  addEventListener('keydown', e => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') pas(1); else if (e.key === 'ArrowLeft') pas(-1); else if (e.key === 'Escape') { if (seul) isoler([], seul); else { choisir(null); maj(); } } });
+  $('menu').onclick = () => $('menu').setAttribute('aria-expanded', document.body.classList.toggle('ouvert'));
+  ren.setSize(W(), H(), false); cam.aspect = W() / H(); cam.updateProjectionMatrix(); cam.position.set(...VUE.iso.map(x => x * 30)); ctl.target.copy(bt.getCenter(new THREE.Vector3())); maj(); cadrer(new THREE.Vector3(...VUE.iso), false);
+  requestAnimationFrame(boucle); $('voile').hidden = true;
+}
+ouvrir().then(demarrer).catch(e => { console.error(e); $('etat').textContent = typeof e === 'string' ? e : 'La maquette ne peut pas s’ouvrir dans ce navigateur. Essaie avec une version récente de Chrome, Edge ou Safari.'; });

@@ -23,6 +23,15 @@
   ],
   "headers": [
     {
+      "source": "/vue3d/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive"
+        }
+      ]
+    },
+    {
       "source": "/api/espace",
       "headers": [
         {
