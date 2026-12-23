@@ -177,6 +177,14 @@ function demarrer(D) {
     for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { xy.set((e.clientX + dx - b.left) / b.width * 2 - 1, 1 - (e.clientY + dy - b.top) / b.height * 2); ray.setFromCamera(xy, cam); const i = ray.intersectObjects(R.filter(r => r.on).map(r => r.m), false).find(i => !coupe() || plan.distanceToPoint(i.point) >= 0); if (i) { r = i.object.userData.r; break; } }
     choisir(r); maj(); if (r) r.d_.scrollIntoView({ block: 'nearest' });
   });
+  // main : deplacer au lieu de tourner (bouton, touche H, ou Espace maintenu)
+  let main = false; const outil = (m, garde) => {
+    if (!garde) main = m; ctl.mouseButtons.LEFT = m ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.mouseButtons.RIGHT = m ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; ctl.touches.ONE = m ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; cv.classList.toggle('main', m);
+    for (const [i, v] of [['main', m], ['tourner', !m]]) { $(i).classList.toggle('on', v); $(i).setAttribute('aria-pressed', v); }
+  };
+  $('main').onclick = () => outil(true); $('tourner').onclick = () => outil(false);
+  addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagName) && e.code === 'Space' || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) outil(true, 1); } else if (e.key === 'h' || e.key === 'H') outil(!main); });
+  addEventListener('keyup', e => { if (e.code === 'Space') outil(main); });
   cv.addEventListener('wheel', () => { vol = null; }, { passive: true });
   addEventListener('keydown', e => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') pas(1); else if (e.key === 'ArrowLeft') pas(-1); else if (e.key === 'Escape') { if (seul) isoler([], seul); else { choisir(null); maj(); } } });
   $('menu').onclick = () => $('menu').setAttribute('aria-expanded', document.body.classList.toggle('ouvert'));

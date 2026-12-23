@@ -48,11 +48,13 @@ main{position:relative;overflow:hidden}
 canvas{display:block;width:100%;height:100%;touch-action:none}
 .barre{position:absolute;display:flex;gap:6px;flex-wrap:wrap}
 .vues{top:12px;left:12px}.barre .bt{box-shadow:0 1px 2px #0c0e1414}
-.bas{right:12px;bottom:12px}
+.bas{right:12px;bottom:12px;justify-content:flex-end}
 .regl{border-top:1px solid var(--line);padding-top:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;font-size:13px}
 .regl select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:#fff}
 input[type=range]{accent-color:var(--ink);width:100%}
 .pas{display:flex;align-items:center;gap:6px;background:#fffffff2;border:1px solid var(--line);border-radius:10px;padding:6px}
+.outil .bt{display:flex;align-items:center;gap:7px}.outil svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+canvas.main{cursor:grab}canvas.main:active{cursor:grabbing}
 .pas span{min-width:112px;text-align:center;font-size:13px}
 #fiche{position:absolute;top:12px;right:12px;width:246px;background:#fff;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0c0e141f}
 #fiche h2{font-size:17px;font-weight:500;padding-right:26px}
@@ -74,7 +76,7 @@ input[type=range]{accent-color:var(--ink);width:100%}
  #menu{display:block;color:#fff;border-color:#444b5c;background:none}
  aside{position:fixed;inset:52px 0 0 0;z-index:5;width:min(372px,88vw);transform:translateX(-101%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 40px #0005}
  body.ouvert aside{transform:none;visibility:visible}
- #fiche{top:auto;bottom:76px;right:12px;left:12px;width:auto}
+ #fiche{top:auto;bottom:128px;right:12px;left:12px;width:auto}
  .vues .bt{padding:6px 9px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -108,6 +110,7 @@ input[type=range]{accent-color:var(--ink);width:100%}
   </div>
   <section id="fiche" hidden aria-live="polite"></section>
   <div class="barre bas">
+    <div class="pas outil"><button class="bt on" id="tourner" aria-pressed="true" title="Tourner la maquette"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg>Tourner</button><button class="bt" id="main" aria-pressed="false" title="Déplacer la maquette (ou maintenir Espace)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-3.500a1.5 1.5 0 0 1 3 0V15a6.500 6.500 0 0 1-6.500 6.500h-1.700a6 6 0 0 1-4.700-2.300L3.900 14.700a1.500 1.500 0 0 1 2.300-1.900L8 14.500"/></svg>Main</button></div>
     <div class="pas"><button class="bt" id="prec" aria-label="Repère précédent">◀</button><span id="ou">Repère par repère</span><button class="bt" id="suiv" aria-label="Repère suivant">▶</button></div>
   </div>
 </main>
