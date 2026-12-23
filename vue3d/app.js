@@ -123,11 +123,11 @@ function demarrer(D) {
   for (const g of D.g) {
     const G = R.filter(r => r.g === g), t = el('div', 'grp'), n = el('button', 'nom', g.t), k = el('small'), s = el('button', 'seul', 'Seul'); g.k_ = k; g.s_ = s; g.R = G;
     n.title = 'Afficher ou masquer tout le groupe'; n.onclick = () => { quitte(); const v = !G.every(r => r.on); G.forEach(r => r.on = v); maj(); };
-    s.setAttribute('aria-label', g.t + ' seul'); s.onclick = () => isoler(G, g); t.append(n, k, s); $('liste').append(t);
+    s.setAttribute('aria-label', g.t + ' seul'); s.onclick = () => isoler(G, g); t.append(n, k, s); const liste = $(g.k === 'X' ? 'liste2' : 'liste'); liste.append(t);
     for (const r of G) {
       const d = el('div', 'rep'), l = el('button', 'ligne'), x = el('div', 'tx'), s = el('button', 'seul', 'Seul'); r.d_ = d; r.l_ = l; r.s_ = s;
-      l.append(el('span', 'num', r.n), x); if (r.nom) x.append(el('b', '', r.nom), el('span', '', r.det)); else x.append(el('b', '', r.di ? `${r.nb} ${r.nb > 1 ? 'tubes' : 'tube'} d’auscultation ${r.t.slice(5)}` : `${r.nb} ${r.t}`), el('span', '', `${r.par ? r.par + ' par pieu · ' : ''}${r.e ? 'esp. ' + fr(r.e) + ' · ' : ''}L = ${fr(r.l)} m`));
-      l.onclick = () => { quitte(); r.on = !r.on; if (!r.on && sel === r) choisir(null); maj(); }; s.setAttribute('aria-label', `Repère ${r.n} seul`); s.onclick = () => isoler([r], r); d.append(l, s); $('liste').append(d);
+      l.append(el('span', 'num', r.n), x); if (r.nom) x.append(el('b', '', r.nom), el('span', '', r.det)); else x.append(el('b', '', r.di ? `Tube ${r.t.slice(5)}, ${r.par} par pieu` : r.par ? `${r.par} ${r.t} par pieu` : `${r.nb} ${r.t}`), el('span', '', `${r.e ? 'esp. ' + fr(r.e) + ' · ' : ''}L = ${fr(r.l)} m`));
+      l.onclick = () => { quitte(); r.on = !r.on; if (!r.on && sel === r) choisir(null); maj(); }; s.setAttribute('aria-label', `Repère ${r.n} seul`); s.onclick = () => isoler([r], r); d.append(l, s); liste.append(d);
       r.e_ = r.e; r.e = el('i', '', r.n); etq.append(r.e);
     }
   }
@@ -136,14 +136,16 @@ function demarrer(D) {
     for (const g of D.g) { g.k_.textContent = `${g.R.filter(r => r.on).length}/${g.R.length}`; g.s_.classList.toggle('on', seul === g); }
     $('total').replaceChildren(el('b', '', fr(kg, 0) + ' kg')); $('leg').hidden = mode !== 'd'; etq.hidden = !$('num').checked; dessiner();
   }
-  const quitte = () => { seul = avant = null; $('ou').textContent = 'Repère par repère'; };
+  const quitte = () => { seul = avant = null; $('ou').textContent = $('ou2').textContent = 'Repère par repère'; };
   function isoler(L, q) {
     if (seul === q) { if (avant) R.forEach((r, i) => r.on = avant[i]); quitte(); choisir(null); }
-    else { avant ??= R.map(r => r.on); seul = q; R.forEach(r => r.on = L.includes(r)); choisir(null, 1); if (L.length === 1) { fiche(L[0]); $('ou').textContent = q.nom || `Repère ${q.n} · ${q.g.t}`; L[0].d_.scrollIntoView({ block: 'nearest' }); } else $('ou').textContent = q.t; }
+    else { const ou = $(L[0].g.k === 'X' ? 'ou2' : 'ou'); $('ou').textContent = $('ou2').textContent = 'Repère par repère'; avant ??= R.map(r => r.on); seul = q; R.forEach(r => r.on = L.includes(r)); choisir(null, 1); if (L.length === 1) { fiche(L[0]); ou.textContent = q.nom || (q.di ? 'Tube ' + q.t.slice(5) : `Repère ${q.n}` + (q.g.k === 'X' ? '' : ' · ' + q.g.t)); L[0].d_.scrollIntoView({ block: 'nearest' }); } else ou.textContent = q.t; }
     maj(); cadrer();
   }
-  function pas(s) { const i = R.indexOf(seul), j = i < 0 ? (s > 0 ? 0 : R.length - 1) : (i + s + R.length) % R.length; isoler([R[j]], R[j]); }
-  $('prec').onclick = () => pas(-1); $('suiv').onclick = () => pas(1);
+  function pas(s, L = R) { const i = L.indexOf(seul), j = i < 0 ? (s > 0 ? 0 : L.length - 1) : (i + s + L.length) % L.length; isoler([L[j]], L[j]); }
+  const RC = R.filter(r => r.g.k !== 'X'), X = R.filter(r => r.g.k === 'X'); $('pan2').hidden = $('menu2').hidden = !X.length; document.body.classList.toggle('deux', !!X.length);
+  $('prec2').onclick = () => pas(-1, X); $('suiv2').onclick = () => pas(1, X);
+  $('prec').onclick = () => pas(-1, RC); $('suiv').onclick = () => pas(1, RC);
   function fiche(r) {
     const f = $('fiche'); f.hidden = !r; if (!r) return; f.style.setProperty('--c', r.cd);
     const x = el('button', 'x', '×'); x.setAttribute('aria-label', 'Fermer'); x.onclick = () => { choisir(null); maj(); };
@@ -157,7 +159,7 @@ function demarrer(D) {
   $('tout').onclick = () => { quitte(); R.forEach(r => r.on = true); choisir(null); maj(); cadrer(); }; $('rien').onclick = () => { quitte(); R.forEach(r => r.on = false); choisir(null); maj(); };
   document.querySelectorAll('[data-coul]').forEach(b => b.onclick = () => { mode = b.dataset.coul; document.querySelectorAll('[data-coul]').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); }); maj(); });
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => cadrer(new THREE.Vector3(...VUE[b.dataset.v]), true, !/iso|tout/.test(b.dataset.v), null, b.dataset.v === 'tout')); $('cadrer').onclick = () => cadrer();
-  const X = R.filter(r => r.g.k === 'X'); $('tete').hidden = !X.length;
+  $('tete').hidden = !X.length;
   $('tete').onclick = () => { const g = D.g.find(g => g.k === 'X'); if (seul !== g) isoler(X, g); const b = new THREE.Box3(); X.forEach(r => b.union(r.bb)); b.min.y = b.max.y - 3.4; b.max.x = b.min.x + 5.6; cadrer(new THREE.Vector3(-.45, .5, .85), true, false, b); };
   $('num').onchange = maj;
   $('beton').oninput = e => { const o = e.target.value / 100; mb.opacity = o; mb.depthWrite = o > .97; beton.visible = o > 0; dessiner(); };
@@ -171,7 +173,7 @@ function demarrer(D) {
   $('axe').onchange = () => { $('pos').value = { x: 1000 * (1 - (-3 - bt.min.z) / (bt.max.z - bt.min.z)), y: 1000 * (5 - bt.min.x) / (bt.max.x - bt.min.x), z: 1000 * (4.3 - bt.min.y) / (bt.max.y - bt.min.y) }[coupe()] ?? 500; couper(); const k = coupe(); if (k) cadrer(new THREE.Vector3(...{ y: [-1, .0001, 0], x: [0, .0001, 1], z: [0, 1, .0001] }[k]), true, true); else cadrer(new THREE.Vector3(...VUE.iso), true, false); }; $('pos').oninput = couper;
   // choix d'une barre au clic
   const ray = new THREE.Raycaster(), xy = new THREE.Vector2(); let bas = null;
-  cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; document.body.classList.remove('ouvert'); });
+  cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; document.body.classList.remove('ouvert', 'ouvert2'); });
   cv.addEventListener('pointerup', e => {
     if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 5) return; const b = cv.getBoundingClientRect(); let r = null;
     for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { xy.set((e.clientX + dx - b.left) / b.width * 2 - 1, 1 - (e.clientY + dy - b.top) / b.height * 2); ray.setFromCamera(xy, cam); const i = ray.intersectObjects(R.filter(r => r.on).map(r => r.m), false).find(i => !coupe() || plan.distanceToPoint(i.point) >= 0); if (i) { r = i.object.userData.r; break; } }
@@ -186,8 +188,8 @@ function demarrer(D) {
   addEventListener('keydown', e => { if (/INPUT|SELECT|BUTTON/.test(e.target.tagName) && e.code === 'Space' || /INPUT|SELECT/.test(e.target.tagName)) return; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) outil(true, 1); } else if (e.key === 'h' || e.key === 'H') outil(!main); });
   addEventListener('keyup', e => { if (e.code === 'Space') outil(main); });
   cv.addEventListener('wheel', () => { vol = null; }, { passive: true });
-  addEventListener('keydown', e => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (e.key === 'ArrowRight') pas(1); else if (e.key === 'ArrowLeft') pas(-1); else if (e.key === 'Escape') { if (seul) isoler([], seul); else { choisir(null); maj(); } } });
-  $('menu').onclick = () => $('menu').setAttribute('aria-expanded', document.body.classList.toggle('ouvert'));
+  addEventListener('keydown', e => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (/^Arrow(Right|Left)$/.test(e.key)) pas(e.key === 'ArrowRight' ? 1 : -1, X.includes(seul) ? X : RC); else if (e.key === 'Escape') { if (seul) isoler([], seul); else { choisir(null); maj(); } } });
+  for (const [m, c, z] of [['menu', 'ouvert', 'ouvert2'], ['menu2', 'ouvert2', 'ouvert']]) $(m).onclick = () => { document.body.classList.remove(z); $(m).setAttribute('aria-expanded', document.body.classList.toggle(c)); };
   ren.setSize(W(), H(), false); cam.aspect = W() / H(); cam.updateProjectionMatrix(); cam.position.set(...VUE.iso.map(x => x * 30)); ctl.target.copy(bt.getCenter(new THREE.Vector3())); maj(); cadrer(new THREE.Vector3(...VUE.tout), false, false, null, true);
   requestAnimationFrame(boucle); $('voile').hidden = true;
 }
