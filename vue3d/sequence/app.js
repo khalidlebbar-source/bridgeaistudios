@@ -57,7 +57,8 @@ function demarrer(D) {
       m.computeBoundingSphere(); m.computeBoundingBox(); r.bb.union(m.boundingBox); r.ms.push(m);
       if (!r.p) { m.getMatrixAt(n >> 1, m4); const c = Math.floor(j.p.length / 6) * 3; r.p = V3(j.p[c + 1] / 1e4, j.p[c + 2] / 1e4, -j.p[c] / 1e4).applyMatrix4(m4); }
     }
-    if (i.b.length) { const m = new THREE.Mesh(tubes(i.b, i.d / 2000, i.t === 'Gaine' ? 14 : 6), r.mat); m.geometry.computeBoundingBox(); r.bb.union(m.geometry.boundingBox); r.ms.push(m); { const N = i.t === 'Gaine' ? 14 : 6, f = [0]; for (const b of i.b) f.push(f.at(-1) + (b.length / 3 - 1) * N * 6 + 2 * (N - 2) * 3); m.userData = { n: i.b.length, f }; } if (!r.p) { const b = i.b[i.b.length >> 1], c = Math.floor(b.length / 6) * 3; r.p = V3(b[c + 1] / 1e4, b[c + 2] / 1e4, -b[c] / 1e4); } }
+    if (i.b.length) { const m = new THREE.Mesh(tubes(i.b, i.d / 2000, i.t === 'Gaine' ? 16 : 6), r.mat); m.geometry.computeBoundingBox(); r.bb.union(m.geometry.boundingBox); r.ms.push(m); { const N = i.t === 'Gaine' ? 16 : 6, f = [0]; for (const b of i.b) f.push(f.at(-1) + (b.length / 3 - 1) * N * 6 + 2 * (N - 2) * 3); m.userData = { n: i.b.length, f };
+      if (i.t === 'Gaine') { const I = m.geometry.index.array, J = new Uint32Array(I.length), S = i.b[0].length / 3 - 1, k = N * 6, nb = i.b.length, g = [0]; let o = 0; for (let s = 0; s < S; s++) { for (let q = 0; q < nb; q++) { J.set(I.subarray(f[q] + s * k, f[q] + s * k + k), o); o += k; } g.push(o); } for (let q = 0; q < nb; q++) { J.set(I.subarray(f[q] + S * k, f[q + 1]), o); o += 2 * (N - 2) * 3; } g[S] = o; m.geometry.setIndex(new THREE.BufferAttribute(J, 1)); m.userData = { n: S, f: g }; } } if (!r.p) { const b = i.b[i.b.length >> 1], c = Math.floor(b.length / 6) * 3; r.p = V3(b[c + 1] / 1e4, b[c + 2] / 1e4, -b[c] / 1e4); } }
     r.m = new THREE.Group(); for (const m of r.ms) { m.userData.r = r; r.m.add(m); } sc.add(r.m);
     r.kg = i.nom ? 0 : i.nb * i.l * KG[i.d]; delete r.i; delete r.b; R.push(r);
   }
@@ -112,14 +113,17 @@ function demarrer(D) {
     }
   }
   const cN = new THREE.Color(), cR = new THREE.Color('#e0102a'), cG = new THREE.Color('#c3c9d2');
+  function front(r, x) { // instances deja atteintes par le front x
+    r.m.visible = true; for (const m of r.ms) { const u = m.userData; if (u.f) continue; let a = 0, b = u.fin ?? u.n; while (a < b) { const k = a + b >> 1; if (u.base[k * 16 + 12] >= x) a = k + 1; else b = k; } m.count = Math.max(0, a - u.lo); }
+  }
   function montrer(r, lo, hi) { // fractions posees, de C0 vers C4
     r.m.visible = hi > lo;
     for (const m of r.ms) { const u = m.userData, a = Math.round(lo * u.n), b = Math.round(hi * u.n); if (u.f) { m.geometry.setDrawRange(u.f[a], u.f[b] - u.f[a]); continue; }
       if (u.lo !== a) { m.instanceMatrix.array.set(u.base.subarray(a * 16)); m.instanceMatrix.needsUpdate = true; u.lo = a; } m.count = Math.max(0, b - a); }
   }
   function teinter(r, c, lo = 2) { // au-dela de la fraction lo : en rouge, c'est ce qu'on pose
-    r.mat.color.set(lo < 1 ? cR : c); if (lo >= 1 && seq.on && seq.k < E.length - 1) r.mat.color.lerp(cG, .5); r.mat.emissive.set(lo < 1 ? '#4a0008' : '#000');
-    for (const m of r.ms) { const u = m.userData; if (u.f) continue; const k0 = Math.round(lo * u.n) - u.lo; cN.set(c); if (seq.on && seq.k < E.length - 1) cN.lerp(cG, .5); for (let k = 0; k < u.n; k++) m.setColorAt(k, k >= k0 ? cR : cN); m.instanceColor.needsUpdate = true; }
+    r.mat.color.set(lo < 1 ? cR : c); if (lo >= 1 && seq.on) r.mat.color.lerp(cG, .5); r.mat.emissive.set(lo < 1 ? '#4a0008' : '#000');
+    for (const m of r.ms) { const u = m.userData; if (u.f) continue; const k0 = Math.round(lo * u.n) - u.lo; cN.set(c); if (seq.on) cN.lerp(cG, E[seq.k][0].startsWith('Gaines') ? .72 : .5); for (let k = 0; k < u.n; k++) m.setColorAt(k, k >= k0 ? cR : cN); m.instanceColor.needsUpdate = true; }
   }
   function maj() {
     if (seq.on) return etape();
@@ -142,31 +146,37 @@ function demarrer(D) {
   E.forEach((e, i) => { // ce qui est pose dans l'etape, et la boite a cadrer
     let nb = 0, d = new Set(), b = new THREE.Box3(); e.p = e[2].map(([n, a, z]) => { const r = parN[n]; nb += Math.round(r.nb * (z - a)); d.add(r.t); for (const m of r.ms) { const u = m.userData; if (u.f) b.union(m.geometry.boundingBox); else for (let k = Math.round(a * u.n), K = Math.round(z * u.n), s = Math.max(1, K - k >> 5); k < K; k += s) { const q = k * 16; b.expandByPoint(V3(u.base[q + 12], .1, u.base[q + 14])); } } return { r, a, z }; });
     if (b.isEmpty()) b.copy(bt); else { b.min.y = 0; b.max.y = .9; b.min.z -= 4; b.max.z += 4; const l = b.max.x - b.min.x; if (l < 15) { b.min.x -= (15 - l) / 2; b.max.x += (15 - l) / 2; } }
-    e.long = b.max.x - b.min.x > 40 && e.p.length > 0; e.b = b; e.t = e.p.length ? `${nb.toLocaleString('fr-FR')} ${e[2][0][0] === 'G' ? 'gaines Ø 86' : 'barres · ' + [...d].join(', ')}` : '';
+    e.long = b.max.x - b.min.x > 40 && e.p.length > 0 && !e[3]; e.b = b; e.t = e.p.length ? `${nb.toLocaleString('fr-FR')} ${e[2][0][0] === 'G' ? 'gaines Ø 86' : 'barres · ' + [...d].join(', ')}` : '';
     const o = el('option', '', `${i + 1}. ${e[0]}`); o.value = i; $('saut').append(o); });
+  const axe0 = f => bt.max.x + .5 - f * (bt.max.x - bt.min.x + 1);
+  function hausse(k) { if (beton.scale.y === k) return; beton.scale.y = k; for (const r of R) r.m.scale.y = k; }
   function etape() { // etat exact a l'instant (k, f)
-    const S = new Map(); if ($('smode').value === 'plus') for (let i = 0; i < seq.k; i++) for (const { r, z } of E[i].p) S.set(r, [0, z, 2]);
+    const V = E[seq.k][3], S = new Map(); hausse(V === 'elev' ? 4 : 1); if (!V && $('smode').value === 'plus') for (let i = 0; i < seq.k; i++) for (const { r, z } of E[i].p) S.set(r, [0, z, 2]);
     for (const { r, a, z } of E[seq.k].p) S.set(r, $('smode').value === 'plus' ? [0, a + (z - a) * seq.f, a] : [a, a + (z - a) * seq.f, a]);
-    if (seq.k === E.length - 1) for (const e of E) for (const { r } of e.p) S.set(r, [0, 1, 2]);
-    let kg = 0; for (const r of R) { const s = S.get(r) || [0, 0, 2]; montrer(r, s[0], s[1]); if (seq.neuf) teinter(r, col(r), s[2]); r.on = s[1] > s[0]; kg += r.kg * (s[1] - s[0]);
+    let kg = 0; for (const r of R) { const s = S.get(r) || [0, 0, 2]; montrer(r, s[0], s[1]); if (s[2] < 2 && seq.f < 1 && E[seq.k].long && r.t !== 'Gaine') { montrer(r, s[0], E[seq.k].p.find(p => p.r === r).z); for (const m of r.ms) m.userData.fin = m.count + m.userData.lo; front(r, axe0(seq.f)); for (const m of r.ms) delete m.userData.fin; } if (seq.neuf) teinter(r, col(r), s[2]); r.on = s[1] > s[0]; kg += r.kg * (s[1] - s[0]);
       if (seq.neuf) { const c = col(r); r.d_.classList.toggle('on', r.on || s[2] < 2); r.d_.classList.toggle('sel', s[2] < 2); r.d_.style.setProperty('--c', c); r.e_.style.setProperty('--c', c); r.s_.classList.remove('on'); } }
     if (seq.neuf) { for (const g of D.g) { g.k_.textContent = `${g.R.filter(r => r.on || r.d_.classList.contains('sel')).length}/${g.R.length}`; g.s_.classList.remove('on'); }
       const e = E[seq.k]; $('stitre').textContent = e[0]; $('scons').textContent = e[1]; $('snum').textContent = `${seq.k + 1}/${E.length}`; $('snb').textContent = e.t; $('avance').value = seq.k; $('saut').value = seq.k; if (e.p[0]) e.p[0].r.d_.scrollIntoView({ block: 'nearest' }); }
     $('total').replaceChildren(el('b', '', fr(kg / 1000, 1) + ' t')); $('leg').hidden = mode !== 'd'; etq.hidden = !$('num').checked; seq.neuf = false; dessiner();
   }
   function aller(k, f = 0, cam_ = true) {
-    if (!seq.on) sansCoupe(); seq.on = true; document.body.classList.add('seq'); seul = avant = null; choisir(null); seq.k = Math.max(0, Math.min(E.length - 1, k)); seq.f = E[seq.k].p.length ? f : 1; seq.att = 0; seq.neuf = true; etape();
-    if (cam_ && $('suivre').checked) cadrer(seq.k && seq.k < E.length - 1 ? V3(-.12, 1, .95) : iso, true, false, E[seq.k].long && seq.f < 1 ? fen(0) : E[seq.k].b);
+    if (!seq.on) sansCoupe(); seq.on = true; document.body.classList.add('seq'); seul = avant = null; choisir(null); seq.k = Math.max(0, Math.min(E.length - 1, k)); seq.f = E[seq.k].p.length && !E[seq.k][3] ? f : 1; seq.att = 0; seq.neuf = true; etape();
+    if (cam_ && $('suivre').checked) if (seq.f < 1 && E[seq.k].long && E[seq.k][2][0][0] === 'G') rail(0); else { const V = E[seq.k][3], h4 = bt.clone(); h4.max.y = 3.8; if (V === 'plan') cadrer(V3(0, 1, .0001), true, true, bt); else if (V) cadrer(V3(0, .0001, 1), true, true, h4); else cadrer(seq.k ? V3(-.12, 1, .95) : iso, true, false, E[seq.k].long && seq.f < 1 ? fen(0) : seq.k === 1 ? bt : E[seq.k].b); }
     seq.c = null;
   }
-  const axe = f => { const s = 6 + f * 72, t = D.TH0 - s / D.R0; return V3(D.R0 * Math.sin(t), .45, -(D.R0 * Math.cos(t) - D.R0)); }, fen = f => new THREE.Box3().setFromCenterAndSize(axe(f), V3(17, .9, 13));
+  function rail(f) { // la camera avance derriere le bout des gaines, dans l'axe du tablier
+    const s = Math.max(4, Math.min(82, f * 85 - .5)), P = (s, z) => { const t = D.TH0 - s / D.R0; return V3(D.R0 * Math.sin(t), z, -(D.R0 * Math.cos(t) - D.R0)); };
+    vol = null; if (cam.fov !== 32) cam.fov = 32; cam.position.copy(P(s - 7.5, 3)); ctl.target.copy(P(s - 1.2, .15)); dessiner();
+  }
+  const axe = f => { const s = -3 + f * 84, t = D.TH0 - s / D.R0; return V3(D.R0 * Math.sin(t), .45, -(D.R0 * Math.cos(t) - D.R0)); }, fen = f => new THREE.Box3().setFromCenterAndSize(axe(f), V3(17, .9, 13));
   function jouer(v) { seq.joue = v; $('lect').textContent = v ? 'Pause' : 'Lecture'; $('lect').setAttribute('aria-pressed', v); }
-  function finSeq() { jouer(false); if (!seq.on) return; seq.on = false; document.body.classList.remove('seq'); }
+  function finSeq() { jouer(false); if (!seq.on) return; hausse(1); seq.on = false; document.body.classList.remove('seq'); }
   function avancer(dt) { // appele a chaque image
     if (!seq.on) return; const v = +$('vit').value;
     if (seq.f < 1) { const e = E[seq.k]; seq.f = Math.min(1, seq.f + dt * v / (e.long ? 9 : 3.2)); etape();
+      if (e.long && e[2][0][0] === 'G') { if ($('suivre').checked) rail(seq.f); return; }
       if (e.long && $('suivre').checked && !vol) { const c = axe(seq.f); if (seq.c) { c.clone().sub(seq.c).toArray().forEach((d, i) => { const q = 'xyz'[i]; cam.position[q] += d; ctl.target[q] += d; }); } seq.c = c; } return; }
-    if (!seq.joue) return; seq.att += dt * v; if (seq.att < 1.6) return; if (seq.k === E.length - 1) jouer(false); else aller(seq.k + 1);
+    if (!seq.joue) return; seq.att += dt * v; if (seq.att < (E[seq.k][3] ? 5 : 1.6)) return; if (seq.k === E.length - 1) jouer(false); else aller(seq.k + 1);
   }
   const pas = s => { jouer(false); if (!seq.on) return aller(seq.k, 1); if (s > 0 && seq.f < 1) { seq.f = 1; return etape(); } aller(seq.k + s, s > 0 ? 0 : 1); };
   $('prec').onclick = () => pas(-1); $('suiv').onclick = () => pas(1); $('debut').onclick = () => { jouer(false); aller(0); };
