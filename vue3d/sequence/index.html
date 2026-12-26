@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maquette 3D du ferraillage — BridgeAI Studios</title>
+<meta name="robots" content="noindex, nofollow, noarchive"><meta name="referrer" content="no-referrer"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600&family=Outfit:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;min-width:0}
+:root{--ink:#14171f;--mut:#5f6778;--line:#dde1e7;--bg:#eceff3;--pan:#fff;--nuit:#0c0e14;--or:#c9a84c;--sel:#d4142a}
+html,body{height:100%}
+body{font:400 14px/1.4 Outfit,system-ui,sans-serif;color:var(--ink);background:var(--bg);display:grid;grid-template:52px minmax(0,1fr)/344px minmax(0,1fr);overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0}
+:focus-visible{outline:2px solid #2d6be4;outline-offset:1px}
+[hidden]{display:none!important}
+header{grid-column:1/-1;background:var(--nuit);color:#fff;display:flex;align-items:center;gap:18px;padding:0 18px}
+header a{font:400 20px 'Cormorant Garamond',serif;color:#fff;text-decoration:none;white-space:nowrap}
+header a b{color:var(--or);font-weight:400}
+header div{border-left:1px solid #333846;padding-left:18px;line-height:1.25;overflow:hidden}
+header h1{font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header p{font-size:13px;color:#a7afbf;font-weight:300;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+aside{background:var(--pan);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+.haut{padding:12px 14px;border-bottom:1px solid var(--line);display:grid;gap:10px}
+.lig{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.bt{border:1px solid var(--line);border-radius:7px;padding:6px 11px;min-height:34px;background:#fff}
+.bt:hover{border-color:#9aa3b2}.bt.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.gr{flex:1}
+#liste,#liste2{overflow:auto;flex:1;padding-bottom:20px;scrollbar-width:thin}
+.grp{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:#f5f6f8;border-block:1px solid var(--line);padding:0 8px 0 14px;z-index:1;margin-top:-1px}
+.grp button.nom{flex:1;text-align:left;font-weight:500;min-height:38px}
+.grp small{color:var(--mut);font-size:13px}
+.rep{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:10px;padding:0 8px 0 14px;border-bottom:1px solid #eff1f4}
+.rep:hover{background:#f7f9fc}.rep.sel{background:#fdeef0}
+.rep .act{display:contents;text-align:left}
+.rep button.ligne{grid-column:1/3;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;text-align:left;min-height:44px}
+.num{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--c);color:var(--ink);font-weight:500;font-size:13px;background:#fff}
+.on>.ligne .num{background:var(--c);color:#fff}
+.rep:not(.on) .tx{opacity:.5}
+.tx b{font-weight:500}.tx span{display:block;font-size:13px;color:var(--mut)}
+.seul{border:1px solid transparent;border-radius:6px;padding:4px 9px;min-height:32px;color:var(--mut);font-size:13px}
+.seul:hover,.seul.on{border-color:var(--ink);color:var(--ink)}.seul.on{background:var(--ink);color:#fff}
+main{position:relative;overflow:hidden}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.barre{position:absolute;display:flex;gap:6px;flex-wrap:wrap}
+.vues{top:12px;left:12px}.barre .bt{box-shadow:0 1px 2px #0c0e1414}
+.bas{right:12px;bottom:12px;justify-content:flex-end}
+.regl{border-top:1px solid var(--line);padding-top:10px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;align-items:center;font-size:13px}
+.regl select{border:1px solid var(--line);border-radius:6px;padding:4px 6px;background:#fff}
+input[type=range]{accent-color:var(--ink);width:100%}
+.pas{display:flex;align-items:center;gap:6px;background:#fffffff2;border:1px solid var(--line);border-radius:10px;padding:6px}
+.outil .bt{display:flex;align-items:center;gap:7px}.outil svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+canvas.main{cursor:grab}canvas.main:active{cursor:grabbing}
+.pas span{min-width:112px;text-align:center;font-size:13px}
+#fiche{position:absolute;top:12px;right:12px;width:246px;background:#fff;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px #0c0e141f}
+#fiche h2{font-size:17px;font-weight:500;padding-right:26px}
+#fiche p{color:var(--mut);font-size:13px;margin-bottom:8px}
+#fiche dl{display:grid;grid-template-columns:auto auto;gap:3px 10px;margin-bottom:10px}
+#fiche dd{text-align:right;font-weight:500}#fiche dt{color:var(--mut)}
+#fiche .x{position:absolute;top:4px;right:4px;width:34px;height:34px;font-size:20px;color:var(--mut)}
+#etq{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#etq i{position:absolute;left:0;top:0;min-width:26px;height:26px;padding:0 5px;border-radius:13px;background:#fff;border:2px solid var(--c);font:500 13px/22px Outfit,sans-serif;text-align:center}
+#leg{display:flex;gap:4px 12px;flex-wrap:wrap;font-size:13px;color:var(--mut)}
+#leg i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#total{font-size:13px;color:var(--mut)}#total b{color:var(--ink);font-weight:500;font-size:16px}
+#voile{position:fixed;inset:0;background:var(--nuit);color:#fff;display:grid;place-content:center;text-align:center;gap:10px;z-index:9;padding:24px}
+#voile h1{font:400 34px 'Cormorant Garamond',serif}#voile h1 b{color:var(--or);font-weight:400}#voile p{color:#b6bdcb;max-width:46ch}
+#menu,#menu2{display:none}
+@media(max-width:980px){
+ body,body.deux{grid-template-columns:minmax(0,1fr)}
+ header{gap:10px;padding:0 10px}header a{display:none}header div{border:0;padding:0;flex:1}
+ #menu,#menu2{display:block;color:#fff;border-color:#444b5c;background:none}
+ aside{position:fixed;inset:52px 0 0 0;z-index:5;width:min(372px,88vw);transform:translateX(-101%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 40px #0005}
+ body.ouvert aside{transform:none;visibility:visible}
+ #fiche{top:auto;bottom:80px;right:12px;left:12px;width:auto}
+ .vues .bt{padding:6px 9px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+:root{color-scheme:light}
+#ap i{position:absolute;left:0;top:0;padding:2px 9px;border-radius:7px;background:var(--nuit);color:#fff;font:500 14px/20px Outfit,sans-serif}
+#ap{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+#ctl{font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding:10px 14px}#ctl b{color:#12703a;font-weight:500}
+#fiche .no{color:var(--ink);font-size:13px;margin:0 0 10px}
+.vues{right:12px;max-width:calc(100% - 24px)}
+#charge{height:4px;width:240px;background:#2b3040;border-radius:2px;margin:6px auto;overflow:hidden}#charge i{display:block;height:100%;width:0;background:var(--or)}
+@media(max-width:980px){.bas .outil{display:none}#menu2{display:none}}
+#seq{position:absolute;left:12px;right:12px;bottom:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:0 6px 24px #0c0e141f;display:grid;gap:8px}
+#seq .st{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:14px;align-items:center}#snum{font-size:22px;font-weight:500;color:var(--sel)}#stitre{font-size:18px;font-weight:500;line-height:1.25}#scons{color:var(--mut)}#snb{font-weight:500;text-align:right}
+#seq select{border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:36px;background:#fff;max-width:260px}#seq .lec{background:var(--sel);border-color:var(--sel);color:#fff;min-width:88px;font-weight:500}.sv{display:flex;gap:6px;align-items:center;font-size:13px}
+.dep{left:12px;top:58px}
+body:not(.seq) #seq .st{opacity:.45}
+@media(max-width:980px){.dep{display:none}#seq{padding:10px}#seq .st{grid-template-columns:auto minmax(0,1fr);gap:4px 10px}#snb{grid-column:1/-1;text-align:left;font-size:13px}#stitre{font-size:16px}#scons{font-size:13px}#saut,.sv,#debut{display:none}#fiche{bottom:210px!important}}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three/three.module.min.js","orbite":"/vendor/three/OrbitControls.js"}}</script>
+</head><body>
+<header><button id="menu" class="bt" aria-expanded="false">Repères</button><a href="/">Bridge<b>AI</b> Studios</a>
+<div><h1 id="titre"></h1><p id="sous"></p></div></header>
+<aside aria-label="Repères"><div class="haut">
+<div class="lig" id="pres"></div>
+<div class="lig"><button class="bt" id="rien">Tout masquer</button><span class="gr"></span><span id="total"></span></div>
+<div class="lig"><button class="bt on" data-coul="d" aria-pressed="true">Couleur par diamètre</button><button class="bt" data-coul="r" aria-pressed="false">Par repère</button></div>
+<div id="leg"></div>
+<div class="regl"><label for="beton">Béton</label><input id="beton" type="range" min="0" max="100" value="12">
+<label for="axe"><select id="axe" aria-label="Sens de la coupe"><option value="">Sans coupe</option><option value="b">Coupe suivant les barres</option><option value="t">Coupe d’équerre</option><option value="z">Coupe en plan</option></select></label><input id="pos" type="range" min="0" max="1000" value="500" disabled aria-label="Position de la coupe">
+<label for="num">Numéros</label><span><input id="num" type="checkbox"> <span id="ps"></span></span></div></div>
+<div id="liste"></div>
+<div id="ctl"></div></aside>
+<main><canvas id="vue" aria-label="Maquette 3D des armatures"></canvas><div id="ap" aria-hidden="true"></div><div id="etq" aria-hidden="true"></div>
+<div class="barre vues" id="vues"></div><section id="fiche" hidden aria-live="polite"></section>
+<div class="barre dep"><div class="pas outil"><button class="bt on" id="tourner" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 6.2M20 4v7h-7"/></svg>Tourner</button><button class="bt" id="main" aria-pressed="false" title="ou maintenir Espace"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 12.5V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v6m0-3.500a1.5 1.5 0 0 1 3 0V15a6.500 6.500 0 0 1-6.500 6.500h-1.700a6 6 0 0 1-4.700-2.300L3.900 14.700a1.500 1.500 0 0 1 2.300-1.900L8 14.500"/></svg>Main</button></div></div>
+<section id="seq" aria-label="Séquence de pose">
+<div class="st"><b id="snum"></b><div><h2 id="stitre" aria-live="polite"></h2><p id="scons"></p></div><span id="snb"></span></div>
+<input id="avance" type="range" min="0" value="0" aria-label="Étape">
+<div class="lig"><button class="bt" id="debut" aria-label="Revenir au début">Début</button><button class="bt" id="prec" aria-label="Étape précédente">◀</button><button class="bt lec" id="lect" aria-pressed="false">Lecture</button><button class="bt" id="suiv" aria-label="Étape suivante">▶</button>
+<select id="saut" aria-label="Aller à une étape"></select><span class="gr"></span>
+<select id="smode" aria-label="Affichage"><option value="plus">On ajoute à chaque étape</option><option value="seul">Étape seule</option></select>
+<select id="vit" aria-label="Vitesse"><option value=".5">Lent</option><option value="1" selected>Normal</option><option value="2.5">Rapide</option></select>
+<label class="sv"><input id="suivre" type="checkbox" checked> Suivre la pose</label></div></section></main>
+<div id="voile"><h1>Bridge<b>AI</b> Studios</h1><p id="etat">Ouverture de la maquette…</p></div>
+<script type="module" src="app.js"></script></body></html>
