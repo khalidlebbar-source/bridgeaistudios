@@ -121,7 +121,7 @@ function demarrer(D) {
   }
 
   // ------------------------------------------------------------ panneau
-  let sel = null, seul = null, avant = null, mode = 'd';
+  let sel = null, seul = null, avant = null, mode = 'd', cumul = -1;
   const col = r => mode === 'd' ? r.cd : r.cr;
   const dia = [...new Set(R.filter(r => !r.nom).map(r => r.di ? 'Tube' : r.t))].sort((x, y) => x.slice(0, 2) === y.slice(0, 2) ? x.slice(2) - y.slice(2) : x < y ? 1 : -1);
   for (const d of dia) { const s = el('span'), i = el('i'); i.style.background = COUL[d]; s.append(i, d === 'Tube' ? 'Tubes d’auscultation' : d); $('leg').append(s); }
@@ -141,13 +141,27 @@ function demarrer(D) {
     for (const g of D.g) { g.k_.textContent = `${g.R.filter(r => r.on).length}/${g.R.length}`; g.s_.classList.toggle('on', seul === g); }
     $('total').replaceChildren(el('b', '', fr(kg, 0) + ' kg')); $('leg').hidden = mode !== 'd'; etq.hidden = !$('num').checked; dessiner();
   }
-  const quitte = () => { seul = avant = null; $('ou').textContent = $('ou2').textContent = 'Repère par repère'; };
+  const finCumul = () => { cumul = -1; $('cumul').classList.remove('on'); $('cumul').setAttribute('aria-pressed', false); $('prec').setAttribute('aria-label', 'Repère précédent'); $('suiv').setAttribute('aria-label', 'Repère suivant'); };
+  const quitte = () => { finCumul(); seul = avant = null; $('ou').textContent = $('ou2').textContent = 'Repère par repère'; };
   function isoler(L, q) {
+    if (cumul >= 0) { finCumul(); R.forEach(r => r.on = true); }
     if (seul === q) { if (avant) R.forEach((r, i) => r.on = avant[i]); quitte(); choisir(null); }
     else { const ou = $(L[0].g.k === 'X' ? 'ou2' : 'ou'); $('ou').textContent = $('ou2').textContent = 'Repère par repère'; avant ??= R.map(r => r.on); seul = q; R.forEach(r => r.on = L.includes(r)); choisir(null, 1); if (L.length === 1) { fiche(L[0]); ou.textContent = q.nom || (q.di ? 'Tube ' + q.t.slice(5) : `Repère ${q.n}` + (q.g.k === 'X' ? '' : ' · ' + q.g.t)); L[0].d_.scrollIntoView({ block: 'nearest' }); } else ou.textContent = q.t; }
     maj(); cadrer();
   }
-  function pas(s, L = R) { const i = L.indexOf(seul), j = i < 0 ? (s > 0 ? 0 : L.length - 1) : (i + s + L.length) % L.length; isoler([L[j]], L[j]); }
+  // ajout un a un : les cumul premiers reperes sont affiches, le dernier ajoute est en rouge ; la vue ne bouge pas
+  function ajouter(n) {
+    cumul = Math.max(1, Math.min(n, RC.length)); seul = avant = null; R.forEach(r => r.on = false); RC.slice(0, cumul).forEach(r => r.on = true);
+    const r = RC[cumul - 1]; $('ou').textContent = `Repère ${r.n} · ${cumul}/${RC.length}`; choisir(r); maj(); r.d_.scrollIntoView({ block: 'nearest' });
+  }
+  $('cumul').onclick = () => {
+    if (cumul >= 0) { quitte(); R.forEach(r => r.on = true); choisir(null); maj(); cadrer(); return; }
+    quitte(); $('cumul').classList.add('on'); $('cumul').setAttribute('aria-pressed', true); $('prec').setAttribute('aria-label', 'Retirer le dernier repère'); $('suiv').setAttribute('aria-label', 'Ajouter le repère suivant'); ajouter(1);
+    const b = new THREE.Box3(); RC.forEach(r => b.union(r.bb || r.m.geometry.boundingBox)); cadrer(null, true, null, b);
+  };
+  function pas(s, L = R) {
+    if (cumul >= 0 && L === RC) return ajouter(cumul + s);
+    const i = L.indexOf(seul), j = i < 0 ? (s > 0 ? 0 : L.length - 1) : (i + s + L.length) % L.length; isoler([L[j]], L[j]); }
   const RC = R.filter(r => r.g.k !== 'X'), X = R.filter(r => r.g.k === 'X'); $('pan2').hidden = $('menu2').hidden = !X.length; document.body.classList.toggle('deux', !!X.length);
   $('prec2').onclick = () => pas(-1, X); $('suiv2').onclick = () => pas(1, X);
   $('prec').onclick = () => pas(-1, RC); $('suiv').onclick = () => pas(1, RC);
