@@ -106,7 +106,7 @@ function demarrer(D) {
     if (plat != null && cam.fov !== (plat ? 1 : 32)) { cam.fov = plat ? 1 : 32; lent = false; }
     const b = new THREE.Box3(); let k = 0; for (const r of R) if (r.on) { b.union(r.bb || r.m.geometry.boundingBox); k++; } if (!k) b.copy(bt); else if (!tot && R.some(r => r.on && r.g.k !== 'X')) b.min.y = Math.max(b.min.y, -4.5);
     if (boite) b.copy(boite);
-    b.max.y += (b.max.y - b.min.y) * .07; // laisse la place aux boutons du haut
+    const hb = b.max.y - b.min.y, pt_ = matchMedia('(max-width:980px)').matches; b.max.y += hb * (pt_ ? .12 : .07); if (pt_) b.min.y -= hb * .22; // laisse la place aux boutons
     const c = b.getCenter(new THREE.Vector3()), d = (dir || cam.position.clone().sub(ctl.target)).clone().normalize();
     // distance telle que les 8 sommets tiennent dans l'ecran
     const z = d, x = new THREE.Vector3(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); const y = z.clone().cross(x), ty = Math.tan(cam.fov * Math.PI / 360) * .88, tx = ty * cam.aspect; let D0 = .8;
@@ -178,7 +178,7 @@ function demarrer(D) {
   $('axe').onchange = () => { $('pos').value = D.vues ? 500 : { x: 1000 * (1 - (-3 - bt.min.z) / (bt.max.z - bt.min.z)), y: 1000 * (5 - bt.min.x) / (bt.max.x - bt.min.x), z: 1000 * (4.3 - bt.min.y) / (bt.max.y - bt.min.y) }[coupe()] ?? 500; couper(); const k = coupe(); if (k) cadrer(new THREE.Vector3(...{ y: [-1, .0001, 0], x: [0, .0001, 1], z: [0, 1, .0001] }[k]), true, true); else cadrer(new THREE.Vector3(...VUE.iso), true, false); }; $('pos').oninput = couper;
   // choix d'une barre au clic
   const ray = new THREE.Raycaster(), xy = new THREE.Vector2(); let bas = null;
-  cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; document.body.classList.remove('ouvert', 'ouvert2'); });
+  cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; });
   cv.addEventListener('pointerup', e => {
     if (!bas || Math.hypot(e.clientX - bas[0], e.clientY - bas[1]) > 5) return; const b = cv.getBoundingClientRect(); let r = null;
     for (const [dx, dy] of [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]]) { xy.set((e.clientX + dx - b.left) / b.width * 2 - 1, 1 - (e.clientY + dy - b.top) / b.height * 2); ray.setFromCamera(xy, cam); const i = ray.intersectObjects(R.filter(r => r.on).map(r => r.m), false).find(i => !coupe() || plan.distanceToPoint(i.point) >= 0); if (i) { r = i.object.userData.r; break; } }
@@ -194,7 +194,13 @@ function demarrer(D) {
   addEventListener('keyup', e => { if (e.code === 'Space') outil(main); });
   cv.addEventListener('wheel', () => { vol = null; }, { passive: true });
   addEventListener('keydown', e => { if (/INPUT|SELECT/.test(e.target.tagName)) return; if (/^Arrow(Right|Left)$/.test(e.key)) pas(e.key === 'ArrowRight' ? 1 : -1, X.includes(seul) ? X : RC); else if (e.key === 'Escape') { if (seul) isoler([], seul); else { choisir(null); maj(); } } });
-  for (const [m, c, z] of [['menu', 'ouvert', 'ouvert2'], ['menu2', 'ouvert2', 'ouvert']]) $(m).onclick = () => { document.body.classList.remove(z); $(m).setAttribute('aria-expanded', document.body.classList.toggle(c)); };
+  // telephone : volet ouvert = ecran partage, la maquette se recadre dans la place qui reste
+  const VOLET = [['menu', 'ouvert', $('menu').textContent], ['menu2', 'ouvert2', $('menu2').textContent]];
+  for (const [m, c] of VOLET) $(m).onclick = () => {
+    const o = !document.body.classList.contains(c);
+    for (const [n, d, t] of VOLET) { const x = o && d === c; document.body.classList.toggle(d, x); $(n).setAttribute('aria-expanded', x); $(n).textContent = x ? 'Fermer' : t; }
+    setTimeout(cadrer, 60);
+  };
   ren.setSize(W(), H(), false); cam.aspect = W() / H(); cam.updateProjectionMatrix(); cam.position.set(...VUE.iso.map(x => x * 30)); ctl.target.copy(bt.getCenter(new THREE.Vector3())); maj(); cadrer(new THREE.Vector3(...VUE.tout), false, false, null, true);
   requestAnimationFrame(boucle); $('voile').hidden = true;
 }

@@ -74,14 +74,28 @@ canvas.main{cursor:grab}canvas.main:active{cursor:grabbing}
 #voile h1{font:400 34px 'Cormorant Garamond',serif}#voile h1 b{color:var(--or);font-weight:400}#voile p{color:#b6bdcb;max-width:46ch}
 #menu,#menu2{display:none}
 @media(max-width:980px){
+ :root{--v:min(46dvh,420px)}
  body,body.deux{grid-template-columns:minmax(0,1fr)}
  header{gap:10px;padding:0 10px}header a{display:none}header div{border:0;padding:0;flex:1}
- #menu,#menu2{display:block;color:#fff;border-color:#444b5c;background:none}
- aside{position:fixed;inset:52px 0 0 0;z-index:5;width:min(372px,88vw);transform:translateX(-101%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 0 40px #0005}
- #pan2{inset:52px 0 0 auto;transform:translateX(101%)}
+ #menu,#menu2{display:block;color:#fff;border-color:#444b5c;background:none;min-width:84px}
+ #menu[aria-expanded=true],#menu2[aria-expanded=true]{background:#fff;color:var(--ink)}
+ /* repères sous la maquette : l'écran est partagé, rien ne cache la vue */
+ aside,#pan2{position:fixed;inset:auto 0 0 0;z-index:5;height:var(--v);display:block;overflow:auto;border:0;border-top:1px solid var(--line);transform:translateY(101%);visibility:hidden;transition:transform .2s,visibility .2s;box-shadow:0 -6px 24px #0c0e1424}
+ #liste,#liste2{overflow:visible}
  body.ouvert aside:not(#pan2),body.ouvert2 #pan2{transform:none;visibility:visible}
- #fiche{top:auto;bottom:128px;right:12px;left:12px;width:auto}
+ body.ouvert main,body.ouvert2 main{margin-bottom:var(--v)}
  .vues .bt{padding:6px 9px}
+ .outil .bt{font-size:0;gap:0;padding:6px 10px}.pas span{min-width:96px}
+ .bas{flex-wrap:nowrap;left:12px;right:12px;justify-content:space-between;bottom:10px}
+ #fiche{top:auto;bottom:70px;left:12px;right:12px;width:auto;padding:8px 12px}
+ #fiche h2{font-size:15px;display:inline}#fiche p{display:inline;margin:0 0 0 8px}
+ #fiche dl{display:flex;flex-wrap:wrap;gap:2px 14px;margin:4px 0 6px;font-size:13px}#fiche dt{display:none}
+ body.ouvert #fiche,body.ouvert2 #fiche{display:none}
+}
+@media(max-width:980px) and (orientation:landscape){
+ aside,#pan2{inset:52px auto 0 0;width:min(330px,46vw);height:auto;border-top:0;border-right:1px solid var(--line);transform:translateX(-101%)}
+ body.ouvert main,body.ouvert2 main{margin:0 0 0 min(330px,46vw)}
+ #fiche{left:auto;width:230px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
