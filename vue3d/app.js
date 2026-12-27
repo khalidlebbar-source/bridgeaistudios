@@ -106,7 +106,7 @@ function demarrer(D) {
     if (plat != null && cam.fov !== (plat ? 1 : 32)) { cam.fov = plat ? 1 : 32; lent = false; }
     const b = new THREE.Box3(); let k = 0; for (const r of R) if (r.on) { b.union(r.bb || r.m.geometry.boundingBox); k++; } if (!k) b.copy(bt); else if (!tot && R.some(r => r.on && r.g.k !== 'X')) b.min.y = Math.max(b.min.y, -4.5);
     if (boite) b.copy(boite);
-    const hb = b.max.y - b.min.y, pt_ = matchMedia('(max-width:980px)').matches; b.max.y += hb * (pt_ ? .12 : .07); if (pt_) b.min.y -= hb * .22; // laisse la place aux boutons
+    const hb = b.max.y - b.min.y, pt_ = matchMedia('(max-width:980px)').matches; b.max.y += hb * (pt_ ? .12 : .07); if (pt_) b.min.y -= Math.max(hb * .22, document.body.matches('.ouvert,.ouvert2') ? (b.max.x - b.min.x + b.max.z - b.min.z) * .07 : 0); // laisse la place aux boutons
     const c = b.getCenter(new THREE.Vector3()), d = (dir || cam.position.clone().sub(ctl.target)).clone().normalize();
     // distance telle que les 8 sommets tiennent dans l'ecran
     const z = d, x = new THREE.Vector3(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); const y = z.clone().cross(x), ty = Math.tan(cam.fov * Math.PI / 360) * .88, tx = ty * cam.aspect; let D0 = .8;
@@ -115,7 +115,7 @@ function demarrer(D) {
   }
   const VUE = { tout: [-.62, .3, .78], iso: [-.62, .42, .78], oued: [0, .0001, 1], remb: [0, .0001, -1], cote: [-1, .0001, 0], haut: [0, 1, .0001] };
   if (D.vues) { // libelles et coupes propres a l'ouvrage
-    if (D.ini) VUE.tout = VUE.iso = D.ini;
+    if (D.ini) VUE.tout = VUE.iso = innerHeight > innerWidth ? D.port || [-.42, .8, .72] : D.ini; // portrait : vue plus plongeante, qui remplit la hauteur
     document.querySelectorAll('[data-v]').forEach(b => { const n = D.vues[b.dataset.v]; b.hidden = !n; if (n) b.textContent = n; });
     for (const o of $('axe').options) if (D.coupes?.[o.value]) o.textContent = D.coupes[o.value];
   }
@@ -175,6 +175,7 @@ function demarrer(D) {
     f.replaceChildren(x, el('h2', '', r.nom || (r.di ? 'Tube d’auscultation' : 'Repère ' + r.n)), el('p', '', r.g.t), dl, b);
   }
   function choisir(r, garde) { sel = r; if (r || !garde) fiche(r); else $('fiche').hidden = true; }
+  $('reg').onclick = () => $('reg').setAttribute('aria-expanded', $('reg').parentElement.parentElement.classList.toggle('plus'));
   $('tout').onclick = () => { quitte(); R.forEach(r => r.on = true); choisir(null); maj(); cadrer(); }; $('rien').onclick = () => { quitte(); R.forEach(r => r.on = false); choisir(null); maj(); };
   document.querySelectorAll('[data-coul]').forEach(b => b.onclick = () => { mode = b.dataset.coul; document.querySelectorAll('[data-coul]').forEach(c => { c.classList.toggle('on', c === b); c.setAttribute('aria-pressed', c === b); }); maj(); });
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = () => cadrer(new THREE.Vector3(...VUE[b.dataset.v]), true, !/iso|tout/.test(b.dataset.v), null, b.dataset.v === 'tout')); $('cadrer').onclick = () => cadrer();
