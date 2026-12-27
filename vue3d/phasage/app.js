@@ -45,7 +45,7 @@ function demarrer(D) {
   const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), sol = D.lisse.includes(k), pe = D.peint.includes(k);
-    o.add(new THREE.Mesh(g, pe ? new THREE.MeshBasicMaterial({ color: '#fff', side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : new THREE.MeshLambertMaterial({ color: D.coul[k], side: 2, polygonOffset: true, polygonOffsetFactor: sol ? 2 : 1, polygonOffsetUnits: 1 })));
+    o.add(new THREE.Mesh(g, pe ? new THREE.MeshBasicMaterial({ color: D.coul[k], side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : new THREE.MeshLambertMaterial({ color: D.coul[k], side: 2, polygonOffset: true, polygonOffsetFactor: sol ? 2 : 1, polygonOffsetUnits: 1 })));
     if (!sol && !pe) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), trait)); o.visible = false; G[k] = o; sc.add(o);
   }
   const P = p => new THREE.Vector3(p[0], p[2], -p[1]);
@@ -65,6 +65,8 @@ function demarrer(D) {
   const A = new THREE.Vector3(), B = new THREE.Vector3();
   const sur = (q, d, r) => { d = Math.max(0, Math.min(q.L, d)); let j = 1; while (j < q.s.length - 1 && q.s[j] < d) j++; return r.lerpVectors(q.p[j - 1], q.p[j], (d - q.s[j - 1]) / (q.s[j] - q.s[j - 1])); };
   const roule = (F, dt) => { for (const q of F.V) { q.d = (q.d + q.v * dt) % q.L; const lo = q.m.children.length > 2 ? 14 : 4; sur(q, q.d, A); sur(q, q.d - lo, B); q.m.visible = q.d > lo + 1; q.m.position.copy(A); q.m.rotation.set(0, Math.atan2(-(A.z - B.z), A.x - B.x), 0); q.m.rotation.z = 0; } };
+  let remblai = true; const terre = g => /^h|^g2$|^t0r$|^z.*[rx]$/.test(g), voir = g => D.etapes[k].g.includes(g) && (remblai || !terre(g));
+  $('rem').onclick = () => { remblai = !remblai; $('rem').setAttribute('aria-pressed', remblai); $('rem').textContent = remblai ? 'Masquer le remblai' : 'Afficher le remblai'; for (const g in G) G[g].visible = voir(g); };
   const FL = D.chemins.map((c, i) => flotte(c, i === 1 || i === 2 ? 9 : 14)), FA = flotte(D.auto, 22); FA.o.visible = true;
   // etapes
   const N = D.etapes.length, pts = D.etapes.map((e, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', `Étape ${i + 1} : ${e.t}`); b.onclick = () => { stop(); va(i); }; $('points').append(b); return b; });
@@ -72,7 +74,7 @@ function demarrer(D) {
   const oeil = n => { const [e, c] = D.vues[n].map(P), r = cam.aspect < 1 ? 1 + (1 / cam.aspect - 1) * .75 : cam.aspect < 1.5 ? 1.12 : 1; return [c.clone().add(e.sub(c).multiplyScalar(r)), c]; };
   const va = (i, direct) => {
     if (i < 0 || i >= N) return; const avant = i === k + 1 && k >= 0; k = i; const e = D.etapes[i];
-    for (const g in G) { G[g].visible = e.g.includes(g); G[g].position.y = 0; }
+    for (const g in G) { G[g].visible = voir(g); G[g].position.y = 0; }
     FL.forEach((f, j) => { f.o.visible = j === e.c; });
     chute = avant && !calme && !direct ? { t: 0, g: e.n.filter(g => G[g]) } : null; if (chute) for (const g of chute.g) G[g].visible = false;
     $('num').textContent = `Étape ${i + 1} sur ${N}`; $('nom').textContent = e.t; $('txt').textContent = e.d; $('prec').disabled = i === 0; $('suiv').disabled = i === N - 1;

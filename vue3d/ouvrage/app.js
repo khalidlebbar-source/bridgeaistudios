@@ -45,16 +45,16 @@ function demarrer(D) {
   const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), tr = k === 'r2';
-    if (k[0] === 'l') { // marquages au sol : blanc uni, sans aretes
-      o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); G[k] = o; sc.add(o); continue;
+    if (k[0] === 'l' || k[0] === 'h') { // marquages au sol et hachures de talus : teinte unie, sans aretes
+      o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: D.coul[k], side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); G[k] = o; sc.add(o); continue;
     }
     o.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: D.coul[k], side: THREE.DoubleSide, transparent: tr, opacity: tr ? .55 : 1, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
-    o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), trait)); G[k] = o; sc.add(o);
+    if (k[0] !== 't' || k === 'te' || k === 'to') o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), trait)); G[k] = o; sc.add(o);
   }
   let vif = true; const dessine = () => { vif = true; };
   // structures
   const B = {}; let phase1 = false; const vu = {};
-  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (!phase1 || D.ph1.includes(g)) && (!D.dep || !D.dep[g] || vu[D.dep[g]]); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); B[p.id].hidden = phase1 && !p.g.some(g => D.ph1.includes(g)); B[p.id].style.display = B[p.id].hidden ? 'none' : ''; } dessine(); };
+  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (phase1 ? D.ph1.includes(g) : !(D.seul1 || []).includes(g)) && (!D.dep || !D.dep[g] || vu[D.dep[g]]); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); B[p.id].hidden = phase1 && !p.g.some(g => D.ph1.includes(g)); B[p.id].style.display = B[p.id].hidden ? 'none' : ''; } if (G.r2) { const m = G.r2.children[0].material, o = !!vu.tf; m.transparent = !o; m.opacity = o ? 1 : .55; m.depthWrite = o; m.needsUpdate = true; } dessine(); };
   let rt = false;
   for (const p of D.parts) {
     if (p.route && !rt) { rt = true; const h = document.createElement('p'); h.className = 'grp'; h.textContent = 'Routes'; $('liste').append(h); }
