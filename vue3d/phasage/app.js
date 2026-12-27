@@ -42,6 +42,9 @@ function demarrer(D) {
   const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(35, 1, .5, 2000), ctl = new OrbitControls(cam, cv);
   ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.minDistance = 8; ctl.maxDistance = 420; ctl.maxPolarAngle = 1.52;
   sc.add(new THREE.HemisphereLight('#ffffff', '#9aa2ae', 2.0)); const s1 = new THREE.DirectionalLight('#fff', 1.7); s1.position.set(60, 120, 50); sc.add(s1);
+  // un doigt ou clic gauche : tourner ou deplacer (pan)
+  const geste = p => { ctl.mouseButtons.LEFT = p ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.mouseButtons.RIGHT = p ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; ctl.touches.ONE = p ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; ctl.touches.TWO = p ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN; $('deplacer').setAttribute('aria-pressed', p); $('tourner').setAttribute('aria-pressed', !p); cv.style.cursor = p ? 'move' : 'grab'; };
+  $('tourner').onclick = () => geste(false); $('deplacer').onclick = () => geste(true); geste(false);
   const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), sol = D.lisse.includes(k), pe = D.peint.includes(k);

@@ -42,6 +42,9 @@ function demarrer(D) {
   ctl.enableDamping = true; ctl.dampingFactor = .12; ctl.minDistance = 2; ctl.maxDistance = 500;
   sc.add(new THREE.HemisphereLight('#ffffff', '#9aa2ae', 2.0));
   const s1 = new THREE.DirectionalLight('#fff', 1.7); s1.position.set(60, 120, -80); sc.add(s1);
+  // un doigt ou clic gauche : tourner ou deplacer (pan)
+  const geste = p => { ctl.mouseButtons.LEFT = p ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.mouseButtons.RIGHT = p ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; ctl.touches.ONE = p ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; ctl.touches.TWO = p ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN; $('deplacer').setAttribute('aria-pressed', p); $('tourner').setAttribute('aria-pressed', !p); cv.style.cursor = p ? 'move' : 'grab'; };
+  $('tourner').onclick = () => geste(false); $('deplacer').onclick = () => geste(true); geste(false);
   const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), tr = k === 'r2';
@@ -74,7 +77,7 @@ function demarrer(D) {
   };
   for (const n of Object.keys(V)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => aller(n); $('vues').append(b); }
   ctl.addEventListener('change', dessine); ctl.addEventListener('start', () => { vol = null; $('aide').style.display = 'none'; });
-  if (matchMedia('(hover:hover)').matches) $('aide').textContent = 'Clic gauche : tourner. Molette : zoomer. Clic droit : déplacer.';
+  if (matchMedia('(hover:hover)').matches) $('aide').textContent = 'Glisser : tourner ou déplacer. Molette : zoomer.';
   const taille = () => { const w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dessine(); };
   new ResizeObserver(taille).observe(cv.parentElement); taille(); maj();
   aller('Ensemble'); cam.position.copy(vol.e); ctl.target.copy(vol.c); vol = null; ctl.update();
