@@ -53,16 +53,14 @@ function demarrer(D) {
   }
   let vif = true; const dessine = () => { vif = true; };
   // structures
-  const B = {}; let phase1 = false; const vu = {};
-  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (phase1 ? D.ph1.includes(g) : !(D.seul1 || []).includes(g)) && (!D.dep || !D.dep[g] || vu[D.dep[g]]); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); B[p.id].hidden = phase1 && !p.g.some(g => D.ph1.includes(g)); B[p.id].style.display = B[p.id].hidden ? 'none' : ''; } if (G.r2) { const m = G.r2.children[0].material, o = !!vu.tf; m.transparent = !o; m.opacity = o ? 1 : .55; m.depthWrite = o; m.needsUpdate = true; } dessine(); };
+  const B = {}; const vu = {};
+  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (!D.dep || !D.dep[g] || vu[D.dep[g]]); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); } if (G.r2) { const m = G.r2.children[0].material, o = !!vu.tf; m.transparent = !o; m.opacity = o ? 1 : .55; m.depthWrite = o; m.needsUpdate = true; } dessine(); };
   let rt = false;
   for (const p of D.parts) {
     if (p.route && !rt) { rt = true; const h = document.createElement('p'); h.className = 'grp'; h.textContent = 'Routes'; $('liste').append(h); }
     vu[p.id] = !p.off; const b = document.createElement('button'); b.className = 'part'; const i = document.createElement('i'); i.style.background = D.coul[p.g.includes(p.id) ? p.id : p.g[0]];
     b.append(i, p.nom); b.onclick = () => { vu[p.id] = !vu[p.id]; maj(); }; B[p.id] = b; $('liste').append(b);
   }
-  const ph = v => { phase1 = v; $('ph1').className = v ? 'on' : ''; $('fin').className = v ? '' : 'on'; $('ph1').setAttribute('aria-pressed', v); $('fin').setAttribute('aria-pressed', !v); maj(); };
-  $('ph1').onclick = () => ph(true); $('fin').onclick = () => ph(false);
   // vues : [oeil, cible] en coordonnees du modele
   const O = D.org, M = (x, y, z) => new THREE.Vector3(x + O[0], z, -(y + O[1]));
   const V = {
