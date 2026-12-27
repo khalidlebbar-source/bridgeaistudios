@@ -114,6 +114,11 @@ function demarrer(D) {
     vol = { p0: cam.position.clone(), p1: c.clone().addScaledVector(d, D0), c0: ctl.target.clone(), c1: c, d: lent && !calme ? 550 : 1 };
   }
   const VUE = { tout: [-.62, .3, .78], iso: [-.62, .42, .78], oued: [0, .0001, 1], remb: [0, .0001, -1], cote: [-1, .0001, 0], haut: [0, 1, .0001] };
+  if (D.vues) { // libelles et coupes propres a l'ouvrage
+    if (D.ini) VUE.tout = VUE.iso = D.ini;
+    document.querySelectorAll('[data-v]').forEach(b => { const n = D.vues[b.dataset.v]; b.hidden = !n; if (n) b.textContent = n; });
+    for (const o of $('axe').options) if (D.coupes?.[o.value]) o.textContent = D.coupes[o.value];
+  }
 
   // ------------------------------------------------------------ panneau
   let sel = null, seul = null, avant = null, mode = 'd';
@@ -170,7 +175,7 @@ function demarrer(D) {
     if (k) { const [e, s] = { y: ['x', 1], x: ['z', -1], z: ['y', -1] }[k], c = bt.min[e] + (bt.max[e] - bt.min[e]) * (k === 'x' ? 1 - p : p); plan.normal.set(0, 0, 0); plan.normal[e] = s; plan.constant = -s * c; }
     ren.clippingPlanes = k ? [plan] : []; dessiner();
   }
-  $('axe').onchange = () => { $('pos').value = { x: 1000 * (1 - (-3 - bt.min.z) / (bt.max.z - bt.min.z)), y: 1000 * (5 - bt.min.x) / (bt.max.x - bt.min.x), z: 1000 * (4.3 - bt.min.y) / (bt.max.y - bt.min.y) }[coupe()] ?? 500; couper(); const k = coupe(); if (k) cadrer(new THREE.Vector3(...{ y: [-1, .0001, 0], x: [0, .0001, 1], z: [0, 1, .0001] }[k]), true, true); else cadrer(new THREE.Vector3(...VUE.iso), true, false); }; $('pos').oninput = couper;
+  $('axe').onchange = () => { $('pos').value = D.vues ? 500 : { x: 1000 * (1 - (-3 - bt.min.z) / (bt.max.z - bt.min.z)), y: 1000 * (5 - bt.min.x) / (bt.max.x - bt.min.x), z: 1000 * (4.3 - bt.min.y) / (bt.max.y - bt.min.y) }[coupe()] ?? 500; couper(); const k = coupe(); if (k) cadrer(new THREE.Vector3(...{ y: [-1, .0001, 0], x: [0, .0001, 1], z: [0, 1, .0001] }[k]), true, true); else cadrer(new THREE.Vector3(...VUE.iso), true, false); }; $('pos').oninput = couper;
   // choix d'une barre au clic
   const ray = new THREE.Raycaster(), xy = new THREE.Vector2(); let bas = null;
   cv.addEventListener('pointerdown', e => { vol = null; bas = [e.clientX, e.clientY]; document.body.classList.remove('ouvert', 'ouvert2'); });
