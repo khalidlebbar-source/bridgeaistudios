@@ -57,8 +57,8 @@ function demarrer(D) {
   const flotte = (chemins, vit) => {
     const o = new THREE.Group(), V = [];
     chemins.forEach((c, i) => {
-      const p = c.map(P), s = [0]; for (let j = 1; j < p.length; j++) s.push(s[j - 1] + p[j].distanceTo(p[j - 1])); const L = s.at(-1), n = Math.max(2, Math.round(L / 42));
-      for (let j = 0; j < n; j++) { const m = (j + i) % 3 === 0 ? camion() : auto(TE[(j * 2 + i) % TE.length]); o.add(m); V.push({ m, p, s, L, d: L * j / n + (i * 9) % 20, v: vit }); }
+      const p = c.map(P), s = [0]; for (let j = 1; j < p.length; j++) s.push(s[j - 1] + p[j].distanceTo(p[j - 1])); const L = s.at(-1), n = Math.max(3, Math.round(L / 30));
+      for (let j = 0; j < n; j++) { const m = (j + i) % 5 < 2 ? camion() : auto(TE[(j * 2 + i) % TE.length]); o.add(m); V.push({ m, p, s, L, d: L * j / n + (i * 9) % 20, v: vit }); }
     });
     o.visible = false; sc.add(o); return { o, V };
   };
