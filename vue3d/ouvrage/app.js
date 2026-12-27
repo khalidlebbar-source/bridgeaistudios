@@ -45,14 +45,19 @@ function demarrer(D) {
   const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), tr = k === 'r2';
+    if (k[0] === 'l') { // marquages au sol : blanc uni, sans aretes
+      o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); G[k] = o; sc.add(o); continue;
+    }
     o.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: D.coul[k], side: THREE.DoubleSide, transparent: tr, opacity: tr ? .55 : 1, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
     o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), trait)); G[k] = o; sc.add(o);
   }
   let vif = true; const dessine = () => { vif = true; };
   // structures
   const B = {}; let phase1 = false; const vu = {};
-  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (!phase1 || D.ph1.includes(g)); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); B[p.id].hidden = phase1 && !p.g.some(g => D.ph1.includes(g)); B[p.id].style.display = B[p.id].hidden ? 'none' : ''; } dessine(); };
+  const maj = () => { for (const p of D.parts) for (const g of p.g) G[g].visible = vu[p.id] && (!phase1 || D.ph1.includes(g)) && (!D.dep || !D.dep[g] || vu[D.dep[g]]); for (const p of D.parts) { B[p.id].setAttribute('aria-pressed', vu[p.id]); B[p.id].hidden = phase1 && !p.g.some(g => D.ph1.includes(g)); B[p.id].style.display = B[p.id].hidden ? 'none' : ''; } dessine(); };
+  let rt = false;
   for (const p of D.parts) {
+    if (p.route && !rt) { rt = true; const h = document.createElement('p'); h.className = 'grp'; h.textContent = 'Routes'; $('liste').append(h); }
     vu[p.id] = !p.off; const b = document.createElement('button'); b.className = 'part'; const i = document.createElement('i'); i.style.background = D.coul[p.g.includes(p.id) ? p.id : p.g[0]];
     b.append(i, p.nom); b.onclick = () => { vu[p.id] = !vu[p.id]; maj(); }; B[p.id] = b; $('liste').append(b);
   }
@@ -62,7 +67,7 @@ function demarrer(D) {
   const O = D.org, M = (x, y, z) => new THREE.Vector3(x + O[0], z, -(y + O[1]));
   const V = {
     'Ensemble': [M(82, 78, 66), M(20, -18, 1)], 'Dalot': [M(52, 44, 30), M(-2, 6, 3)], 'Tête ouest': [M(-68, 28, 20), M(-14, 5, 3)],
-    'Culée C0': [M(24, -52, 30), M(2, -4, 3)], 'Dans le dalot': [M(38, 5, 3.4), M(-40, 5, 3.2)], 'Dessus': [M(17, -13, 150), M(17, -12.9, 0)]
+    'Culée C0': [M(24, -52, 30), M(2, -4, 3)], 'Autoroute': [M(...D.vauto[0]), M(...D.vauto[1])], 'Dans le dalot': [M(38, 5, 3.4), M(-40, 5, 3.2)], 'Dessus': [M(17, -13, 150), M(17, -12.9, 0)]
   };
   let vol = null;
   const aller = n => {
