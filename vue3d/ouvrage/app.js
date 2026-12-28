@@ -45,14 +45,14 @@ function demarrer(D) {
   // un doigt ou clic gauche : tourner ou deplacer (pan)
   const geste = p => { ctl.mouseButtons.LEFT = p ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.mouseButtons.RIGHT = p ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; ctl.touches.ONE = p ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; ctl.touches.TWO = p ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN; $('deplacer').setAttribute('aria-pressed', p); $('tourner').setAttribute('aria-pressed', !p); cv.style.cursor = p ? 'move' : 'grab'; };
   $('tourner').onclick = () => geste(false); $('deplacer').onclick = () => geste(true); geste(false);
-  const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' });
+  const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' }), joint = new THREE.LineBasicMaterial({ color: '#a39b8a' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), tr = k === 'r2';
     if (k[0] === 'l' || k[0] === 'h') { // marquages au sol et hachures de talus : teinte unie, sans aretes
       o.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: D.coul[k], side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }))); G[k] = o; sc.add(o); continue;
     }
     o.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: D.coul[k], side: THREE.DoubleSide, transparent: tr, opacity: tr ? .55 : 1, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
-    if (k[0] !== 't' || k === 'te' || k === 'to') o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), trait)); G[k] = o; sc.add(o);
+    if (k[0] !== 't' || k === 'te' || k === 'to') o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), /^p[vw]$/.test(k) ? joint : trait)); G[k] = o; sc.add(o);
   }
   let vif = true; const dessine = () => { vif = true; };
   // structures
