@@ -68,8 +68,10 @@ function demarrer(D) {
   const A = new THREE.Vector3(), B = new THREE.Vector3();
   const sur = (q, d, r) => { d = Math.max(0, Math.min(q.L, d)); let j = 1; while (j < q.s.length - 1 && q.s[j] < d) j++; return r.lerpVectors(q.p[j - 1], q.p[j], (d - q.s[j - 1]) / (q.s[j] - q.s[j - 1])); };
   const roule = (F, dt) => { for (const q of F.V) { q.d = (q.d + q.v * dt) % q.L; const lo = q.m.children.length > 2 ? 14 : 4; sur(q, q.d, A); sur(q, q.d - lo, B); q.m.visible = q.d > lo + 1; q.m.position.copy(A); q.m.rotation.set(0, Math.atan2(-(A.z - B.z), A.x - B.x), 0); q.m.rotation.z = 0; } };
-  let remblai = true; const terre = g => /^h|^g2$|^t0r$|^z.*[rx]$|^[vwl]f$/.test(g), voir = g => D.etapes[k].g.includes(g) && (remblai || !terre(g));
+  $('pav').hidden = !D.faces.vf;
+  let remblai = true, paves = false; const terre = g => /^h|^g2$|^t0r$|^z.*[rx]$/.test(g), pave = g => /^[vwldk]f$/.test(g), voir = g => D.etapes[k].g.includes(g) && (remblai || !terre(g)) && (paves || !pave(g));
   $('rem').onclick = () => { remblai = !remblai; $('rem').setAttribute('aria-pressed', remblai); $('rem').textContent = remblai ? 'Masquer le remblai' : 'Afficher le remblai'; for (const g in G) G[g].visible = voir(g); };
+  $('pav').onclick = () => { paves = !paves; $('pav').setAttribute('aria-pressed', paves); $('pav').textContent = paves ? 'Masquer les pavés' : 'Afficher les pavés'; for (const g in G) G[g].visible = voir(g); };
   const FL = D.chemins.map((c, i) => flotte(c, i === 1 || i === 2 ? 9 : 14)), FA = flotte(D.auto, 22); FA.o.visible = true;
   // etapes
   const N = D.etapes.length, pts = D.etapes.map((e, i) => { const b = document.createElement('button'); b.setAttribute('aria-label', `Étape ${i + 1} : ${e.t}`); b.onclick = () => { stop(); va(i); }; $('points').append(b); return b; });
