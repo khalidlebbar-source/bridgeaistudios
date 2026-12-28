@@ -69,7 +69,7 @@ function demarrer(D) {
   }
   const plan = new THREE.Plane(), R = []; let h = 0;
   for (const g of D.g) for (const i of g.i) {
-    const teinte = [205, 340, 130, 265, 18, 175, 300, 95, 230, 0][h % 10] + (Math.floor(h / 10) * 7) % 21, r = { ...i, g, cd: i.c || COUL[i.t] || COUL.Tube, bb: null, cr: `hsl(${teinte}, 62%, ${36 + (h % 3) * 7}%)`, on: true }; h++;
+    const teinte = [205, 340, 130, 265, 18, 175, 300, 95, 230, 0][h % 10] + (Math.floor(h / 10) * 7) % 21, r = { ...i, g, cd: i.c || COUL[i.t] || COUL.Tube, bb: null, cr: `hsl(${teinte}, 62%, ${36 + (h % 3) * 7}%)`, on: !i.off }; h++;
     const tr = []; r.m = new THREE.Mesh(i.s ? prismes(i.s, tr) : tubes(i.b, i.d / 2000), new THREE.MeshStandardMaterial({ color: r.cd, roughness: .55, metalness: .15 })); r.m.userData.r = r; sc.add(r.m);
     if (i.s) { r.m.material.side = THREE.DoubleSide; r.m.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(tr), new THREE.LineBasicMaterial({ color: '#2b313c' }))); r.p = r.m.geometry.boundingBox.getCenter(new THREE.Vector3()); r.kg = 0; R.push(r); continue; }
     if (i.di) { r.m.geometry = tubes(i.b, i.d / 2000, true); r.m.material.side = THREE.DoubleSide; }
@@ -131,7 +131,7 @@ function demarrer(D) {
     s.setAttribute('aria-label', g.t + ' seul'); s.onclick = () => isoler(G, g); t.append(n, k, s); const liste = $(g.k === 'X' ? 'liste2' : 'liste'); liste.append(t);
     for (const r of G) {
       const d = el('div', 'rep'), l = el('button', 'ligne'), x = el('div', 'tx'), s = el('button', 'seul', 'Seul'); r.d_ = d; r.l_ = l; r.s_ = s;
-      l.append(el('span', 'num', r.n), x); if (r.nom) x.append(el('b', '', r.nom), el('span', '', r.det)); else x.append(el('b', '', r.di ? `Tube ${r.t.slice(5)}, ${r.par} par pieu` : r.par ? `${r.par} ${r.t} par pieu` : `${r.nb} ${r.t}`), el('span', '', `${r.e ? 'esp. ' + fr(r.e) + ' · ' : ''}L = ${fr(r.l)} m`));
+      l.append(el('span', 'num', r.n), x); if (r.nom) x.append(el('b', '', r.nom), el('span', '', r.det)); else x.append(el('b', '', r.di ? `Tube ${r.t.slice(5)}, ${r.par} par pieu` : r.par ? `${r.par} ${r.t} par pieu` : `${r.nb} ${r.t}`), el('span', '', `${r.e ? 'esp. ' + fr(r.e, Math.abs(r.e * 100 % 1) > .01 ? 3 : 2) + ' · ' : ''}L = ${fr(r.l)} m`));
       l.onclick = () => { quitte(); r.on = !r.on; if (!r.on && sel === r) choisir(null); maj(); }; s.setAttribute('aria-label', `Repère ${r.n} seul`); s.onclick = () => isoler([r], r); d.append(l, s); liste.append(d);
       r.e_ = r.e; r.e = el('i', '', r.n); etq.append(r.e);
     }
