@@ -66,13 +66,15 @@ function demarrer(D) {
   }
   // vues : [oeil, cible] en coordonnees du modele
   const O = D.org, M = (x, y, z) => new THREE.Vector3(x + O[0], z, -(y + O[1]));
-  const V = {
+  const V = D.vues ? Object.fromEntries(Object.entries(D.vues).map(([n, [e, c]]) => [n, [M(...e), M(...c)]])) : {
     'Ensemble': [M(82, 78, 66), M(20, -18, 1)], 'Dalot': [M(52, 44, 30), M(-2, 6, 3)], 'Tête ouest': [M(-68, 28, 20), M(-14, 5, 3)],
     'Culée C0': [M(24, -52, 30), M(2, -4, 3)], 'Autoroute': [M(...D.vauto[0]), M(...D.vauto[1])], 'Dans le dalot': [M(38, 5, 3.4), M(-40, 5, 3.2)], 'Dessus': [M(17, -13, 150), M(17, -12.9, 0)]
   };
-  let vol = null;
+  let vol = null, caches = []; // D.masque : structures masquees par une vue, rendues a la vue suivante
+  const masque = n => { if (!D.masque) return; for (const i of caches) vu[i] = true; caches = (D.masque[n] || []).filter(i => vu[i]); for (const i of caches) vu[i] = false; maj(); };
   const aller = n => {
-    const [e, c] = V[n]; const et = cam.aspect < 1 && n !== 'Dans le dalot' ? 1 + (1 / cam.aspect - 1) * 1.15 : 1;
+    masque(n);
+    const [e, c] = V[n]; const et = cam.aspect < 1 && !n.startsWith('Dans le') ? 1 + (1 / cam.aspect - 1) * 1.15 : 1;
     vol = { t: 0, e0: cam.position.clone(), c0: ctl.target.clone(), e: c.clone().add(e.clone().sub(c).multiplyScalar(et)), c: c.clone() }; dessine();
   };
   for (const n of Object.keys(V)) { const b = document.createElement('button'); b.textContent = n; b.onclick = () => aller(n); $('vues').append(b); }
@@ -80,7 +82,7 @@ function demarrer(D) {
   if (matchMedia('(hover:hover)').matches) $('aide').textContent = 'Glisser : tourner ou déplacer. Molette : zoomer.';
   const taille = () => { const w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dessine(); };
   new ResizeObserver(taille).observe(cv.parentElement); taille(); maj();
-  aller('Ensemble'); cam.position.copy(vol.e); ctl.target.copy(vol.c); vol = null; ctl.update();
+  aller(Object.keys(V)[0]); cam.position.copy(vol.e); ctl.target.copy(vol.c); vol = null; ctl.update();
   const boucle = () => {
     requestAnimationFrame(boucle);
     if (vol) { vol.t = Math.min(1, vol.t + .035); const s = vol.t * vol.t * (3 - 2 * vol.t); cam.position.lerpVectors(vol.e0, vol.e, s); ctl.target.lerpVectors(vol.c0, vol.c, s); vif = true; if (vol.t === 1) vol = null; }
