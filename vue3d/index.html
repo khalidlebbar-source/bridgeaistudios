@@ -118,6 +118,7 @@ canvas.main{cursor:grab}canvas.main:active{cursor:grabbing}
   <div class="haut">
     <div class="lig"><button class="bt" id="tout">Tout afficher</button><button class="bt" id="rien">Tout masquer</button><button class="bt" id="reg" aria-expanded="false">Réglages</button><span class="gr"></span><span id="total"></span></div>
     <div class="lig"><button class="bt on" data-coul="d" aria-pressed="true">Couleur par diamètre</button><button class="bt" data-coul="r" aria-pressed="false">Par repère</button></div>
+    <div class="lig" id="ctx" hidden><button class="bt" id="routes" aria-pressed="false" title="Afficher les routes autour de la pièce">Routes</button><button class="bt" id="remblai" aria-pressed="false" title="Afficher le remblai des routes">Remblai</button></div>
     <div id="leg"></div>
     <div class="regl">
       <label for="beton">Béton</label><input id="beton" type="range" min="0" max="100" value="14">

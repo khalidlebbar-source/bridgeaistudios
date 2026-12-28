@@ -89,6 +89,15 @@ function demarrer(D) {
   }
   const bt = new THREE.Box3(); for (const r of R) bt.union(r.bb || r.m.geometry.boundingBox);
 
+  // ------------------------------------------------------------ routes et remblai autour de la piece
+  const CTX = {}; let large = false;
+  if (D.ctx) {
+    const gr = (l, o) => { const P = new Float32Array(l.length); for (let i = 0; i < l.length; i += 3) { P[i] = l[i + 1]; P[i + 1] = l[i + 2]; P[i + 2] = -l[i]; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 1, depthWrite: !o.transparent, ...o })); m.renderOrder = o.transparent ? 3 : 0; return m; };
+    CTX.routes = new THREE.Group(); CTX.routes.add(gr(D.ctx.r, { color: '#6a7079', transparent: true, opacity: .5 }), gr(D.ctx.m, { color: '#ffffff', emissive: '#777777' })); CTX.remblai = gr(D.ctx.t, { color: '#96a66c', transparent: true, opacity: .4 });
+    $('ctx').hidden = false;
+    for (const k of ['routes', 'remblai']) { CTX[k].visible = false; sc.add(CTX[k]); $(k).onclick = () => { const v = CTX[k].visible = !CTX[k].visible; $(k).classList.toggle('on', v); $(k).setAttribute('aria-pressed', v); large = CTX.routes.visible || CTX.remblai.visible; dessiner(); }; }
+  }
+
   // ------------------------------------------------------------ rendu a la demande
   let sale = true; const dessiner = () => { sale = true; };
   const etq = $('etq'), pt = new THREE.Vector3(); let vol = null;
@@ -98,7 +107,7 @@ function demarrer(D) {
   function boucle(ts) {
     requestAnimationFrame(boucle);
     if (vol) { const k = Math.min((ts - (vol.t ??= ts)) / vol.d, 1), s = k * k * (3 - 2 * k); cam.position.lerpVectors(vol.p0, vol.p1, s); ctl.target.lerpVectors(vol.c0, vol.c1, s); if (k === 1) vol = null; sale = true; }
-    ctl.update(); if (!sale) return; sale = false; const dd = cam.position.distanceTo(ctl.target); cam.near = Math.max(.05, dd - 30); cam.far = dd + 40; cam.updateProjectionMatrix(); ren.render(sc, cam);
+    ctl.update(); if (!sale) return; sale = false; const dd = cam.position.distanceTo(ctl.target); cam.near = Math.max(large ? .2 : .05, dd - (large ? 60 : 30)); cam.far = dd + (large ? 90 : 40); cam.updateProjectionMatrix(); ren.render(sc, cam);
     if (!etq.hidden) for (const r of R) if (r.e) { pt.copy(r.p).project(cam); const vis = r.on && pt.z < 1 && (!coupe() || plan.distanceToPoint(r.p) > 0); r.e.hidden = !vis; if (vis) r.e.style.transform = `translate(${(pt.x + 1) / 2 * W()}px,${(1 - pt.y) / 2 * H()}px) translate(-50%,-50%)`; }
   }
   const calme = matchMedia('(prefers-reduced-motion:reduce)').matches;
