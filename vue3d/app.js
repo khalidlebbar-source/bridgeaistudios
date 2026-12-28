@@ -11,7 +11,7 @@ addEventListener('hashchange', () => location.reload());
 async function ouvrir() {
   const m = /^#([a-z0-9]{8,})\.([A-Za-z0-9]{16,})$/.exec(location.hash);
   if (!m) throw 'Ce lien est incomplet. Demande le lien entier à la personne qui te l’a transmis.';
-  const r = await fetch(`d/${m[1]}.bin`);
+  const r = await fetch(`d/${m[1]}.bin`, { cache: 'no-cache' });
   if (!r.ok) throw 'Cette maquette n’est plus disponible.';
   const b = await r.arrayBuffer();
   const k = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[2])), 'AES-GCM', false, ['decrypt']);
