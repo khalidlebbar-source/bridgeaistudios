@@ -54,6 +54,11 @@ function demarrer(D) {
     o.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: D.coul[k], side: THREE.DoubleSide, transparent: tr, opacity: tr ? .55 : 1, depthWrite: !tr, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 })));
     if (k[0] !== 't' || k === 'te' || k === 'to') o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 12), /^p[vw]$/.test(k) ? joint : trait)); G[k] = o; sc.add(o);
   }
+  // D.liens : autres maquettes du meme ouvrage, ouvertes sous le meme angle de vue
+  if (D.liens) {
+    const n = document.createElement('nav'); n.id = 'solutions'; n.setAttribute('aria-label', 'Solutions'); $('liste').before(n);
+    for (const l of D.liens) { const b = document.createElement('button'); b.textContent = l.nom; b.setAttribute('aria-pressed', !!l.ici); b.onclick = () => { if (l.ici) return; try { sessionStorage.setItem('angle', JSON.stringify([cam.position.toArray(), ctl.target.toArray()])); } catch {} location.hash = l.ref; }; n.append(b); }
+  }
   let vif = true; const dessine = () => { vif = true; };
   // structures
   const B = {}; const vu = {};
@@ -82,7 +87,9 @@ function demarrer(D) {
   if (matchMedia('(hover:hover)').matches) $('aide').textContent = 'Glisser : tourner ou déplacer. Molette : zoomer.';
   const taille = () => { const w = cv.parentElement.clientWidth, h = cv.parentElement.clientHeight; ren.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); dessine(); };
   new ResizeObserver(taille).observe(cv.parentElement); taille(); maj();
-  aller(Object.keys(V)[0]); cam.position.copy(vol.e); ctl.target.copy(vol.c); vol = null; ctl.update();
+  aller(Object.keys(V)[0]); cam.position.copy(vol.e); ctl.target.copy(vol.c); vol = null;
+  if (D.liens) try { const a = JSON.parse(sessionStorage.getItem('angle')); sessionStorage.removeItem('angle'); if (a) { cam.position.fromArray(a[0]); ctl.target.fromArray(a[1]); } } catch {}
+  ctl.update();
   const boucle = () => {
     requestAnimationFrame(boucle);
     if (vol) { vol.t = Math.min(1, vol.t + .035); const s = vol.t * vol.t * (3 - 2 * vol.t); cam.position.lerpVectors(vol.e0, vol.e, s); ctl.target.lerpVectors(vol.c0, vol.c, s); vif = true; if (vol.t === 1) vol = null; }
