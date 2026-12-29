@@ -45,11 +45,11 @@ function demarrer(D) {
   // un doigt ou clic gauche : tourner ou deplacer (pan)
   const geste = p => { ctl.mouseButtons.LEFT = p ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE; ctl.mouseButtons.RIGHT = p ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN; ctl.touches.ONE = p ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE; ctl.touches.TWO = p ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN; $('deplacer').setAttribute('aria-pressed', p); $('tourner').setAttribute('aria-pressed', !p); cv.style.cursor = p ? 'move' : 'grab'; };
   $('tourner').onclick = () => geste(false); $('deplacer').onclick = () => geste(true); geste(false);
-  const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' }), joint = new THREE.LineBasicMaterial({ color: '#a39b8a' });
+  const G = {}, trait = new THREE.LineBasicMaterial({ color: '#23272e' }), joint = new THREE.LineBasicMaterial({ color: '#a39b8a' }), gc = new THREE.LineBasicMaterial({ color: '#134a8c' });
   for (const [k, f] of Object.entries(D.faces)) {
     const g = geometrie(f), o = new THREE.Group(), sol = D.lisse.includes(k), pe = D.peint.includes(k);
     o.add(new THREE.Mesh(g, pe ? new THREE.MeshBasicMaterial({ color: D.coul[k], side: 2, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }) : new THREE.MeshLambertMaterial({ color: D.coul[k], side: 2, polygonOffset: true, polygonOffsetFactor: sol ? 2 : 1, polygonOffsetUnits: 1 })));
-    if (!sol && !pe) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), (D.joint || []).includes(k) || /^[vw](f|[oe][02])$/.test(k) ? joint : trait)); o.visible = false; G[k] = o; sc.add(o);
+    if (!sol && !pe) o.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 20), (D.joint || []).includes(k) || /^[vw](f|[oe][02])$/.test(k) ? joint : /^g[cxd]$/.test(k) ? gc : trait)); o.visible = false; G[k] = o; sc.add(o);
   }
   const P = p => new THREE.Vector3(p[0], p[2], -p[1]);
   // circulation : camions et voitures qui suivent les voies
