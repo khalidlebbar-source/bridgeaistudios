@@ -197,7 +197,7 @@ function demarrer(){
  $('b-c0').onclick=()=>culee('C0');$('b-c4').onclick=()=>culee('C4');
  const lis=()=>{const h=(/\.(C[04])$/.exec(location.hash)||[])[1];if((h==='C0'||h==='C4')&&h!==cul)culee(h,1)};addEventListener('hashchange',lis);
  const geste=m=>{mode=m;$('g-t').setAttribute('aria-pressed',m==='t');$('g-d').setAttribute('aria-pressed',m==='d')};$('g-t').onclick=()=>geste('t');$('g-d').onclick=()=>geste('d');
- taille();peindre(0);culee(/\.C4$/.test(location.hash)?'C4':'C0',1);maj();$('att').remove();window.maquettePrete=true;
+ taille();peindre(1);culee(/\.C4$/.test(location.hash)?'C4':'C0',1);maj();$('att').remove();window.maquettePrete=true;
 }
 }
 </script>
