@@ -113,7 +113,7 @@ function demarrer(){
   const im=x.getImageData(0,0,N,N);for(let i=0;i<im.data.length;i+=4){const d=(a()-.5)*bruit;for(let k=0;k<3;k++)im.data[i+k]+=d}x.putImageData(im,0,0);return c}
  const MAT={
   ballast:[.95,()=>pierres(512,17,.34,[[186,179,169],[166,161,155],[198,188,173],[151,147,142],[177,165,150]],7)],
-  gb:[.42,()=>grains(512,'44,42,41',16,[[900,3,9,['#6f6a64','#5c5854','#837b71','#4e4b48']],[260,8,15,['#6a645d','#7d756b','#57534f']],[70,2,5,['#a79c8c']]],11)],
+  gb:[.42,()=>grains(512,'104,74,52',14,[[900,3,9,['#8f6b4d','#7b5a40','#a5825f','#6b4d37']],[260,8,15,['#8a674b','#9f7d5c','#765740']],[70,2,5,['#c9ad88']]],11)],
   etan:[.5,()=>grains(256,'34,35,39',9,[[900,.4,1.1,['#4a4c52','#25262a']]],13)],
   mortier:[.55,()=>grains(512,'190,184,170',12,[[1500,1,2.6,['#a39c8b','#cfc9ba','#8f897b']],[130,3,7,['#aaa393','#c9c2b2']]],17)],
   hsup:[1.3,()=>grains(512,'203,204,201',10,[[420,1,2.4,['#b2b3b0','#a5a6a3']],[60,14,40,['rgba(180,182,180,.16)','rgba(225,226,224,.18)']]],19)]};
@@ -178,8 +178,8 @@ function demarrer(){
  PRE.forEach(([n,p],k)=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.id='p-'+k;b.onclick=()=>{clair=!!(p&&p.clair);for(const g of D){let v;if(!p)v=!PART.includes(g.id);else if(p.non)v=!p.non.includes(g.cat)&&!PART.includes(g.id);else v=(p.oui.includes(g.cat)&&!PART.includes(g.id))||(p.plus||[]).includes(g.id);if(p&&(p.moins||[]).includes(g.id))v=false;O[g.id].o.visible=v}maj()};$('pre').append(b)});
  // ---- peinture de la charpente : teintes RAL approchées à l'écran, béton au naturel pour juger
  const RAL=[['Couleurs de repérage',null],['RAL 5014 bleu pigeon',[99,125,150]],['RAL 7040 gris fenêtre',[157,163,166]],['RAL 7035 gris clair',[203,208,204]],['RAL 5024 bleu pastel',[96,147,172]],['RAL 7016 gris anthracite',[56,62,66]],['RAL 3009 rouge oxyde',[109,52,45]]];
- const BET={fut:1,chevetre:1,gg:1,mr:.98,masque:1.01,bossage:1.02,butee:1,gcm:1.07,ccm:1.03,cct:1.03,gct:1.07};
- function peindre(k){const c=RAL[k][1];for(const i in O){const g=O[i].g;let t=g.rgb;if(c){if(i==='poutre')t=c;else if(i==='raid'||i==='entre')t=c.map(x=>x*.96);else if(BET[i])t=[200,198,191].map(x=>x*BET[i])}if(!MAT[i])O[i].m.material.color.setRGB(...t.map(x=>Math.min(1,x/255)));const e=$('e-'+i);if(e)e.nextSibling.style.background=`rgb(${t.map(Math.round)})`}
+ const BET={fut:1,chevetre:1,gg:1,mr:.98,masque:1.01,bossage:1.02,butee:1,gcm:[238,233,221],ccm:1.03,cct:1.03,gct:[238,233,221]};
+ function peindre(k){const c=RAL[k][1];for(const i in O){const g=O[i].g;let t=g.rgb;if(c){if(i==='poutre')t=c;else if(i==='raid'||i==='entre')t=c.map(x=>x*.96);else if(BET[i])t=Array.isArray(BET[i])?BET[i]:[200,198,191].map(x=>x*BET[i])}if(!MAT[i])O[i].m.material.color.setRGB(...t.map(x=>Math.min(1,x/255)));const e=$('e-'+i);if(e)e.nextSibling.style.background=`rgb(${t.map(Math.round)})`}
   for(const p of plats){const i=p.userData.o.children[0].userData.g.id;if(!MAT[i])p.material.color.copy(O[i].m.material.color).multiplyScalar(.86)}
   [...$('ralb').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===k));$('raln').textContent=RAL[k][0]+(c?', béton au naturel':'');demande()}
  RAL.forEach(([n,c],k)=>{const b=document.createElement('button');b.type='button';b.id='r-'+k;b.title=n;b.setAttribute('aria-label',n);b.style.background=c?`rgb(${c})`:'linear-gradient(135deg,rgb(122,62,54) 33%,rgb(92,120,148) 33% 66%,rgb(58,104,94) 66%)';b.onclick=()=>peindre(k);$('ralb').append(b)});
